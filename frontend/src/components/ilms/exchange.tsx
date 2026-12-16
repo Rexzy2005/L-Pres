@@ -38,6 +38,7 @@ export function ExchangePanel({view,mode,run}:Props) {
   const [selected,setSelected]=useState("");
   const [editing,setEditing]=useState<TradeListing|"new"|null>(null);
   const [photo,setPhoto]=useState("");
+  const [listingCategory,setListingCategory]=useState<"Feed"|"Manure">("Manure");
   const [photoError,setPhotoError]=useState("");
   const [requestSelected,setRequestSelected]=useState("");
   const [complete,setComplete]=useState("");
@@ -72,13 +73,13 @@ export function ExchangePanel({view,mode,run}:Props) {
     if(!["image/jpeg","image/png","image/webp"].includes(f.type)||f.size>1500000){setPhotoError("Choose a JPEG, PNG or WebP file smaller than 1.5 MB.");return;}
     const reader=new FileReader();reader.onload=()=>setPhoto(String(reader.result));reader.onerror=()=>setPhotoError("The selected photo could not be opened.");reader.readAsDataURL(f);
   };
-  const showEdit=(x:TradeListing|"new")=>{setEditing(x);setPhoto("");setPhotoError("");setSelected("");setTab("listings");};
+  const showEdit=(x:TradeListing|"new")=>{setEditing(x);setListingCategory(x!=="new"&&x.resource==="Feed" || user.role==="crop" ? "Feed" : "Manure");setPhoto("");setPhotoError("");setSelected("");setTab("listings");};
   if(!roleAllowed) return null;
   return <section aria-label={market?"Institutional market":"Agricultural exchange"} className="min-w-0 space-y-5 text-slate-900">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><p className="mb-1 text-xs font-semibold uppercase tracking-wider text-emerald-800">{market?"Market linkages":"Farm resources"}</p><h2 className="text-2xl font-semibold">{market?"Institutional market":"Agricultural exchange"}</h2>
       <p className="mt-1 text-sm text-slate-600">{market?"Connect approved market partners with livestock farmers.":"Find available feed and manure, agree arrangements and track requests."}</p></div>
-      {owner && <button type="button" className={cta} onClick={()=>showEdit("new")}>{market?"Offer livestock":user.role==="crop"?"List feed":"List manure"}</button>}
+      {owner && <button type="button" className={cta} onClick={()=>showEdit("new")}>{market?"Offer livestock":user.role==="crop"?"List feed":"List resource"}</button>}
     </div>
     <nav aria-label="Exchange views" className="flex flex-wrap gap-2">
       {(["browse","listings","requests"] as const).filter(x=>!(x==="listings"&&!owner&&!oversight)&&!(x==="browse"&&market&&user.role==="farmer")).map(x=><button key={x} type="button" aria-pressed={x===tab} className={x===tab?cta:basic} onClick={()=>{setTab(x);setSelected("");setEditing(null);setRequestSelected("");}}>{x==="browse"?"Browse":x==="listings"?(oversight?"Manage listings":"My listings"):(oversight?"Request oversight":"Requests")}</button>)}
@@ -87,21 +88,22 @@ export function ExchangePanel({view,mode,run}:Props) {
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-900">{error}</p>}
     {editing && <form key={editItem?.id??"new"} className="space-y-4 rounded-xl bg-slate-50 p-4" onSubmit={async e=>{
       e.preventDefault();if(photoError)return;
-      const v=values(e);v.resource=market?"Livestock":user.role==="crop"?"Feed":"Manure";if(editItem)v.id=editItem.id;if(photo)v.photo=photo;
+      const v=values(e);v.resource=market?"Livestock":listingCategory;if(editItem)v.id=editItem.id;if(photo)v.photo=photo;
       if(await doRun("trade.save",v,"Listing saved.")){setEditing(null);setPhoto("");}
     }}>
       <h3 className="text-lg font-semibold">{editItem?"Edit listing":"Create listing"}</h3>
       <div className="grid gap-4 md:grid-cols-2">
         <Field title="Listing title"><input className={field} name="title" maxLength={120} defaultValue={editItem?.title} required /></Field>
+        {!market&&user.role==="farmer"&&!editItem&&<Field title="Category"><select className={field} value={listingCategory} onChange={e=>setListingCategory(e.target.value==="Feed"?"Feed":"Manure")}><option>Feed</option><option>Manure</option></select></Field>}
         {market?<Field title="Livestock or group"><select className={field} name="animal" defaultValue={editItem?.animal??""} required>
           <option value="">Select from inventory</option>
           {view.animals.filter(a=>a.owner===user.id&&a.state==="active"&&!view.incidents.some(x=>x.animal===a.id&&x.reason==="Reported missing"&&x.state==="Open")).map(a=><option key={a.id} value={a.id}>{a.name} · {a.species} ({a.tag?1:a.untagged})</option>)}
-        </select></Field>:<Field title="Resource type"><input className={field} name="type" defaultValue={editDetails?.type} placeholder={user.role==="crop"?"e.g. Maize stalk residue":"e.g. Composted cattle manure"} required /></Field>}
+        </select></Field>:<Field title="Resource type"><input className={field} name="type" defaultValue={editDetails?.type} placeholder={listingCategory==="Feed"?"e.g. Maize stalk residue":"e.g. Composted cattle manure"} required /></Field>}
         <Field title="Remaining offered quantity"><input className={field} name="quantity" type="number" min={market?1:0.01} step={market?1:"any"} defaultValue={editItem?.quantity} required /></Field>
         {!market&&<Field title="Unit"><select name="unit" className={field} defaultValue={editItem?.unit??"kg"}><option>kg</option><option>bags</option><option>bales</option><option>tonnes</option></select></Field>}
         <Field title="General location (no precise address)"><input className={field} name="location" defaultValue={editDetails?.location??user.area} required /></Field>
         <Field title={"Price per "+(market?"head":"listed unit")+" (₦, leave blank if negotiable)"}><input className={field} name="price" type="number" min="0" step="0.01" defaultValue={editDetails?.price} /></Field>
-        <Field title={market?"Grade or condition (optional)":user.role==="crop"?"Condition and storage":"Manure source, processing and condition"}><input className={field} name="condition" defaultValue={editDetails?.condition} required={!market} /></Field>
+        <Field title={market?"Grade or condition (optional)":listingCategory==="Feed"?"Condition and storage":"Manure source, processing and condition"}><input className={field} name="condition" defaultValue={editDetails?.condition} required={!market} /></Field>
         {market&&<><Field title="Average weight in kg (optional)"><input className={field} name="weight" type="number" min="0.01" step="any" defaultValue={editDetails?.weight} /></Field>
           <Field title="Available from (optional)"><input className={field} name="readyOn" type="date" defaultValue={editDetails?.readyOn} /></Field></>}
         <Field title="Description (optional)"><textarea className={field} name="description" rows={2} maxLength={500} defaultValue={editDetails?.description} /></Field>
@@ -110,7 +112,7 @@ export function ExchangePanel({view,mode,run}:Props) {
         {editDetails?.photo&&!photo&&<label className={label}><input name="removePhoto" type="checkbox" value="yes" /> Remove existing photo</label>}
         <Field title="Visibility"><select className={field} name="status" defaultValue={editDetails?.status==="Paused"?"Paused":editDetails?.status==="Active"?"Active":"Draft"}><option value="Draft">Draft (private)</option><option value="Active">Publish</option><option value="Paused">Paused</option></select></Field>
       </div>
-      {!market&&<p className="text-sm text-slate-600">{user.role==="crop"?"Describe storage and condition accurately. Listings do not certify feed suitability.":"List appropriately processed manure only. Describe how it was processed; listings are not safety certifications."}</p>}
+      {!market&&<p className="text-sm text-slate-600">{listingCategory==="Feed"?"Describe storage and condition accurately. Listings do not certify feed suitability.":"List appropriately processed manure only. Describe how it was processed; listings are not safety certifications."}</p>}
       <div className="flex flex-wrap gap-2"><button className={cta} disabled={pending||!!photoError}>Save listing</button><button type="button" className={basic} onClick={()=>setEditing(null)}>Cancel</button></div>
     </form>}
     {tab==="browse"&&!item&&<>
