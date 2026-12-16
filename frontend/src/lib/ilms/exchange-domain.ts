@@ -39,7 +39,7 @@ export function listingDetails(listing: TradeListing) {
 }
 
 export function photoFor(listing: TradeListing) {
-  return listing.details?.photo || (listing.id === "feed" ? "/ilms/exchange/maize.jpg" : listing.id === "manure" ? "/ilms/exchange/compost.jpg" : listing.id === "market-goats" ? "/ilms/exchange/goats.jpg" : listing.id === "market-cattle" ? "/ilms/exchange/cattle.jpg" : undefined);
+  return listing.details?.photo || (listing.id === "feed" ? "/ilms/exchange/maize.jpg" : listing.id === "manure" ? "/ilms/exchange/compost.jpg" : listing.id === "market-goats" ? "/ilms/exchange/goats.jpg" : undefined);
 }
 
 export function reservedFor(exchanges: Exchange[], listing: string, except?: string) {
@@ -108,7 +108,7 @@ export function exchangeTransition(previous: State, actor: string, action: strin
     case "trade.save": {
       const resource = i.resource;
       if (resource !== "Feed" && resource !== "Manure" && resource !== "Livestock") throw new Error("Choose a valid category.");
-      check((resource === "Feed" && user.role === "crop") || ((resource === "Manure" || resource === "Livestock") && user.role === "farmer"), "You cannot publish this category.");
+      check((resource === "Feed" && user.role === "crop") || user.role === "farmer", "You cannot publish this category.");
       check(!i.id || (listing?.owner === actor && listing.resource === resource), "Listing unavailable.");
       check(!listing || !["Closed","Exhausted"].includes(listingDetails(listing).status), "Create a new listing instead.");
       const animal = resource === "Livestock" ? state.animals.find(x => x.id === i.animal && x.owner === actor && x.state === "active") : undefined;
