@@ -1,88 +1,35 @@
 import Link from "next/link";
-import { LpresLogo } from "@/components/brand/jari-logo";
+import { LpresBrand } from "@/components/brand/lpres-brand";
 
-type PublicFooterProps = {
-  includeHeroPhotoCredit?: boolean;
-};
-
-export function PublicFooter({ includeHeroPhotoCredit = false }: PublicFooterProps) {
+export function PublicFooter() {
   return (
-    <footer className="bg-[#e9ede5] px-5 pb-6 pt-10 sm:px-8 sm:pb-7 sm:pt-14">
-      <div className="mx-auto grid max-w-7xl gap-9 sm:grid-cols-2 lg:grid-cols-[1.25fr_.75fr_.85fr_1.1fr] lg:gap-12">
+    <footer className="bg-[#e9eee5] px-5 py-10 sm:px-8 sm:py-12">
+      <div className="mx-auto grid max-w-7xl gap-7 sm:grid-cols-[1.4fr_1fr_1fr]">
         <div>
-          <Link href="/" aria-label="L-PRES home">
-            <LpresLogo size={30} />
+          <Link href="/" aria-label="L-PRES ILMS home" className="inline-flex min-h-11 items-center">
+            <LpresBrand size={34} />
           </Link>
-          <p className="mt-4 max-w-xs text-sm leading-6 text-[#657064]">
-            One connected livestock platform for farm records, early health support, safe drug tracking, extension advice, security, insurance access, and weather alerts.
+          <p className="mt-3 max-w-xs text-sm leading-6 text-[#465747]">
+            Livestock records, farmer services and institutional coordination in one place.
           </p>
         </div>
-        <div>
-          <h2 className="text-xs font-semibold uppercase tracking-[.12em] text-[#3b4a3d]">Explore</h2>
-          <ul className="mt-4 space-y-2.5 text-sm text-[#657064]">
-            <li>
-              <Link className="transition-colors hover:text-[#244b35]" href="/#features">
-                Platform features
-              </Link>
-            </li>
-            <li>
-              <Link className="transition-colors hover:text-[#244b35]" href="/#how-it-connects">
-                How it works together
-              </Link>
-            </li>
-            <li>
-              <Link className="transition-colors hover:text-[#244b35]" href="/#who-it-is-for">
-                Who it&apos;s built for
-              </Link>
-            </li>
-            <li>
-              <Link className="transition-colors hover:text-[#244b35]" href="/about">
-                About L-PRES
-              </Link>
-            </li>
-          </ul>
-        </div>
-        <div>
-          <h2 className="text-xs font-semibold uppercase tracking-[.12em] text-[#3b4a3d]">Get started</h2>
-          <ul className="mt-4 space-y-2.5 text-sm text-[#657064]">
-            <li>
-              <Link className="transition-colors hover:text-[#244b35]" href="/register">
-                Create a farm account
-              </Link>
-            </li>
-            <li>
-              <Link className="transition-colors hover:text-[#244b35]" href="/login">
-                Sign in
-              </Link>
-            </li>
-            <li>
-              <Link className="transition-colors hover:text-[#244b35]" href="/#faq">
-                Common questions
-              </Link>
-            </li>
-          </ul>
-        </div>
-        <div>
-          <h2 className="text-xs font-semibold uppercase tracking-[.12em] text-[#3b4a3d]">Contact</h2>
-          <ul className="mt-4 space-y-2.5 text-sm text-[#657064]">
-            <li>
-              <a className="transition-colors hover:text-[#244b35]" href="mailto:info@lpres.ng">
-                info@lpres.ng
-              </a>
-            </li>
-            <li>
-              <a className="transition-colors hover:text-[#244b35]" href="tel:+2348133153568">
-                0813 315 3568
-              </a>
-            </li>
-            <li className="pt-1 leading-5">Livestock &amp; Agricultural Intelligence Platform · Nigeria</li>
-          </ul>
-        </div>
+        <nav aria-label="Explore ILMS" className="flex flex-col items-start text-sm text-[#465747]">
+          <h2 className="font-sans font-semibold text-[#244a35]">Explore</h2>
+          <Link href="/#features" className="inline-flex min-h-11 items-center hover:underline">Platform features</Link>
+          <Link href="/#who-it-is-for" className="inline-flex min-h-11 items-center hover:underline">Who it’s for</Link>
+          <Link href="/about" className="inline-flex min-h-11 items-center hover:underline">About ILMS</Link>
+        </nav>
+        <nav aria-label="Account and external resources" className="flex flex-col items-start text-sm text-[#465747]">
+          <h2 className="font-sans font-semibold text-[#244a35]">Get started</h2>
+          <Link href="/register" className="inline-flex min-h-11 items-center hover:underline">Create a farmer account</Link>
+          <Link href="/login" className="inline-flex min-h-11 items-center hover:underline">Sign in</Link>
+          <a href="https://lpresnigeria.gov.ng/" className="inline-flex min-h-11 items-center hover:underline">L-PRES Nigeria website</a>
+        </nav>
       </div>
-      <div className="mx-auto mt-10 flex max-w-7xl flex-col items-center justify-center gap-1 pt-5 text-center text-[11px] leading-5 text-[#7a8378]">
-        <p>&copy; {new Date().getFullYear()} L-PRES. All rights reserved.</p>
-        {includeHeroPhotoCredit ? <p></p> : null}
-      </div>
+      <p className="mx-auto mt-6 max-w-7xl text-xs leading-relaxed text-[#465747]">
+        <a className="min-h-11 underline" href="https://commons.wikimedia.org/wiki/File:Coat_of_arms_of_Nigeria.svg">Coat of Arms artwork: Lumia1234 and contributors</a>,{" "}
+        <a className="underline" href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> (resized).
+      </p>
     </footer>
   );
 }

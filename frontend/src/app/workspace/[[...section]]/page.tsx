@@ -1,0 +1,115 @@
+"use client";
+
+import { useCallback,useEffect,useRef,useState } from "react";
+import Link from "next/link";
+import { useParams,useRouter } from "next/navigation";
+import { ArrowRight, Bell, BookOpen, CircleHelp, ClipboardList, DoorOpen, House, MapPin, Menu, MessageSquare, ShieldCheck, Stethoscope, Store, Tractor, UserRound, Wallet, X, type LucideIcon } from "lucide-react";
+import { LpresBrand } from "@/components/brand/lpres-brand";
+import { getIlmsSession,signOutIlms,type IlmsSession } from "@/lib/ilms-auth";
+import { workspaceService,type WorkspaceSnapshot } from "@/lib/ilms/workspace-service";
+import { roles,type Input,type Role } from "@/lib/ilms/domain";
+import { AccessPanel } from "@/components/ilms/access-panel";
+import { AdvisoryPanel,Empty,ExtensionPanel,HealthPanel,MessagesPanel,NotificationsPanel,overviewRows,Panel } from "@/components/ilms/operations-panel";
+import { LivestockPanel } from "@/components/ilms/livestock";
+import { InstitutionReport } from "@/components/ilms/institution-report";
+import { CustodyPanel } from "@/components/ilms/custody-panel";
+import { ExchangePanel } from "@/components/ilms/exchange";
+import { TrackingWorkspace } from "@/components/ilms/tracking/tracking-workspace";
+import "./workspace.css";
+
+type Section="overview"|"livestock"|"records"|"finance"|"reports"|"institutional-reports"|"health"|"advisories"|"exchange"|"market"|"tracking"|"support"|"messages"|"notifications"|"access";
+const modules:Record<Section,{label:string;icon:LucideIcon;summary:string}>={
+ overview:{label:"Overview",icon:House,summary:"Your activity and next steps."},
+ livestock:{label:"Livestock",icon:Tractor,summary:"Register and manage your animals and groups."},
+ records:{label:"Farm records",icon:ClipboardList,summary:"Log activities and review your record history."},
+ finance:{label:"Finances",icon:Wallet,summary:"Track farm income, expenses and outstanding balances."},
+ reports:{label:"Reports",icon:BookOpen,summary:"Review and export records you are authorized to use."},
+ "institutional-reports":{label:"Reports",icon:BookOpen,summary:"Review and export scoped operational indicators."},
+ health:{label:"Animal health",icon:Stethoscope,summary:"Report concerns and follow up on livestock health."},
+ advisories:{label:"Advisories",icon:BookOpen,summary:"Review important updates for your area."},
+ exchange:{label:"Resource exchange",icon:Store,summary:"Find feed resources and share processed manure."},
+ market:{label:"Available livestock",icon:Store,summary:"Manage availability and authorized institutional enquiries."},
+ tracking:{label:"Tracking and security",icon:MapPin,summary:"See recorded locations and manage livestock security incidents."},
+ support:{label:"Extension support",icon:CircleHelp,summary:"Get assistance, coordinate visits and follow up on requests."},
+ messages:{label:"Messages",icon:MessageSquare,summary:"Communicate with contacts linked to your work."},
+ notifications:{label:"Notifications",icon:Bell,summary:"Stay up to date on important activity."},
+ access:{label:"Access management",icon:ShieldCheck,summary:"Manage authorized accounts and review the audit history."},
+};
+const permitted:Record<Role,Section[]>={
+ farmer:["overview","livestock","records","health","tracking","exchange","market","finance","reports","support","advisories","messages","notifications"],
+ crop:["exchange","support","advisories","messages","notifications"],
+ partner:["market","messages","notifications"],
+ extension:["overview","support","health","tracking","messages","notifications"],
+ health:["overview","health","advisories","messages","notifications"],
+ supervisor:["overview","health","advisories","support","exchange","market","institutional-reports","access","messages","notifications"],
+ value:["overview","exchange","market","messages","notifications"],
+ coordinator:["overview","support","messages","notifications"],
+ security:["overview","tracking","messages","notifications"],
+ admin:["overview","access","notifications"],
+};
+const href=(s:Section)=>s==="overview"?"/workspace":"/workspace/"+s;
+
+export default function WorkspacePage(){
+ const router=useRouter(),{section:parts}=useParams<{section?:string[]}>();
+ const [session,setSession]=useState<IlmsSession|null>(null);
+ const [snapshot,setSnapshot]=useState<WorkspaceSnapshot|null>(null);
+ const [error,setError]=useState("");
+ const [status,setStatus]=useState("");
+ const [menu,setMenu]=useState(false);
+ const pending=useRef(false);
+ const refresh=useCallback(async()=>{
+  const s=getIlmsSession();
+  if(!s){router.replace("/login");return}
+  if(!s.onboardingComplete){router.replace("/onboarding");return}
+  setSession(s);
+  try{setSnapshot(await workspaceService.get());setError("");}catch(err){setSnapshot(null);setError((err as Error).message)}
+ },[router]);
+ useEffect(()=>{void refresh();const sync=(e:StorageEvent)=>{if(e.key==="lpres.ilms.workspace.v1"||e.key==="lpres.ilms.accounts.v1")void refresh()};window.addEventListener("storage",sync);return()=>window.removeEventListener("storage",sync)},[refresh]);
+ const run=async(action:string,input:Input)=>{
+   if(pending.current)return false;pending.current=true;setStatus("");setError("");
+   try{setSnapshot(await workspaceService.perform(action,input));setStatus("Saved.");return true;}catch(err){setError((err as Error).message);return false;}finally{pending.current=false;}
+ };
+ if(!snapshot||!session)return <main className="ilms-opening"><LpresBrand/>{error?<><p role="alert">{error}</p><button type="button" className="ilms-secondary" onClick={()=>{signOutIlms();router.replace("/login")}}>Return to sign in</button></>:<p role="status">Opening your workspace…</p>}</main>;
+ const {data,ops,custody,conversations}=snapshot,role=data.user.role,items=permitted[role];
+ const slug=parts?.length===1?parts[0] as Section:parts?.length?"unknown":items[0];
+ const current=items.includes(slug as Section)?slug as Section:null;
+ const currentMeta=current?modules[current]:null;
+ const unread=data.notifications.filter(n=>!n.read).length;
+ const nav=items.filter(s=>s!=="notifications");
+ const rows=overviewRows(data,ops);
+ const name=session.fullName.split(" ")[0];
+ return <div className="ilms-workspace">
+ <a className="ilms-skip" href="#workspace-content">Skip to content</a>
+ <header className="ilms-top">
+  <Link href="/workspace" aria-label="ILMS workspace"><LpresBrand size={36}/></Link>
+  <div className="ilms-top-actions"><Link href={href("notifications")} aria-label={unread?"Notifications, "+unread+" unread":"Notifications"} className="ilms-icon"><Bell size={20} aria-hidden/>{unread>0&&<i/>}</Link><Link href="/workspace/messages" aria-label="Messages" className="ilms-icon ilms-header-messages"><MessageSquare size={19} aria-hidden/></Link><Link href="/account" aria-label="Your account" className="ilms-account"><UserRound size={17} aria-hidden/><span>{name}</span></Link><button type="button" className="ilms-icon ilms-menu" aria-label={menu?"Close navigation":"Open navigation"} aria-expanded={menu} aria-controls="workspace-nav" onClick={()=>setMenu(!menu)}>{menu?<X size={22}/>:<Menu size={22}/>}</button></div>
+ </header>
+ <div className={role==="farmer"?"ilms-grid ilms-farmer":"ilms-grid"}>
+ <aside className={menu?"ilms-side show":"ilms-side"}>
+  <div className="ilms-role"><small>YOUR WORKSPACE</small><strong>{roles[role]}</strong></div>
+  <nav id="workspace-nav" aria-label="Workspace navigation">{nav.map(s=>{const Icon=modules[s].icon;return <Link key={s} href={href(s)} aria-current={current===s?"page":undefined} onClick={()=>{setMenu(false);setError("");setStatus("")}}><Icon size={18} aria-hidden/>{modules[s].label}</Link>})}</nav>
+  <button type="button" className="ilms-signout" onClick={()=>{signOutIlms();router.replace("/login")}}><DoorOpen size={18} aria-hidden/> Sign out</button>
+ </aside>
+ <main id="workspace-content" className="ilms-content">
+  <header className="ilms-title"><p>{data.user.farm||session.organization||roles[role]}{data.user.area!=="Unassigned"&&" · "+data.user.area}</p><h1>{current==="overview"&&role==="farmer"?"Welcome, "+name:currentMeta?.label??"Page unavailable"}</h1><p>{currentMeta?.summary??"This section is not available for your account."}</p></header>
+  {error&&<p role="alert" className="ilms-feedback error">{error}</p>}{status&&<p role="status" className="ilms-feedback">{status}</p>}
+  {!current&&<Link className="ilms-primary" href="/workspace">Return to your workspace</Link>}
+  {current==="overview"&&<div className="ilms-stack">
+   <div className="ilms-metrics">{rows.map(x=><Link href={href(x.href as Section)} key={x.title}><x.icon size={20} aria-hidden/><strong>{x.count}</strong><span>{x.title}</span><ArrowRight size={16} aria-hidden/></Link>)}</div>
+   {role==="farmer"&&<Panel title="Quick actions"><div className="ilms-actions"><Link href="/workspace/records">Add a farm record</Link><Link href="/workspace/livestock">Register livestock</Link><Link href="/workspace/health">Report illness</Link><Link href="/workspace/tracking">View tracking</Link></div></Panel>}
+   <Panel title="Needs your attention">{data.notifications.filter(n=>!n.read).length===0?<Empty>No unread notifications.</Empty>:<div className="ilms-list">{data.notifications.filter(n=>!n.read).slice(0,4).map(n=><Link className="ilms-entry" key={n.id} href="/workspace/notifications">{n.text}</Link>)}</div>}</Panel>
+  </div>}
+  {(current==="livestock"||current==="records"||current==="finance"||current==="reports")&&<div className="ilms-stack"><LivestockPanel key={current} section={current} data={data} run={run}/>{current==="livestock"&&<CustodyPanel data={data} transfer={custody} run={run}/>}</div>}
+  {current==="institutional-reports"&&<InstitutionReport data={data} ops={ops} run={run}/>}
+  {current==="health"&&<HealthPanel data={data} ops={ops} run={run}/>}
+  {current==="advisories"&&<AdvisoryPanel data={data} ops={ops} run={run}/>}
+  {(current==="exchange"||current==="market")&&<ExchangePanel key={current} view={data} mode={current} run={run}/>}
+  {current==="tracking"&&<TrackingWorkspace data={data} onAction={async(a,i)=>{if(!await run(a,i))throw Error("Could not save this update. Check the workspace message.")}}/>}
+  {current==="support"&&<ExtensionPanel data={data} ops={ops} run={run}/>}
+  {current==="messages"&&<MessagesPanel data={data} conversations={conversations} run={run}/>}
+  {current==="notifications"&&<NotificationsPanel data={data} run={run}/>}
+  {current==="access"&&<AccessPanel data={data} session={session}/>}
+ </main>
+ </div>{role==="farmer"&&<nav className="ilms-bottom" aria-label="Quick navigation">{(["overview","livestock","records","exchange"] as const).map(s=>{const Icon=modules[s].icon;return <Link key={s} href={href(s)} aria-current={current===s?"page":undefined} onClick={()=>{setMenu(false);setStatus("");setError("")}}><Icon size={19} aria-hidden/><span>{s==="overview"?"Home":s==="records"?"Records":s==="exchange"?"Exchange":"Livestock"}</span></Link>})}
+ <button type="button" aria-expanded={menu} aria-controls="workspace-nav" onClick={()=>setMenu(!menu)}>{menu?<X size={19} aria-hidden/>:<Menu size={19} aria-hidden/>}<span>{menu?"Close":"More"}</span></button></nav>}</div>
+}

@@ -1,0 +1,41 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type InputHTMLAttributes } from "react";
+import { getIlmsSession, ilmsEntry } from "@/lib/ilms-auth";
+
+export const fieldClass = "min-h-11 w-full rounded-lg border border-[#b9c6b6] bg-white px-3.5 py-2.5 text-base text-[#20291f] focus:border-[#2d6447] focus:outline-2 focus:outline-[#2d6447]";
+export const actionClass = "inline-flex min-h-11 items-center justify-center rounded-lg bg-[#244b35] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#193d2b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244b35] disabled:opacity-60";
+export const linkClass = "font-semibold text-[#285b40] underline underline-offset-4";
+export const errorMessage = (error: unknown) => error instanceof Error ? error.message : "We couldn't save this. Please try again.";
+
+export function AuthHeading({ title, subtitle }: { title: string; subtitle: string }) {
+  return <div className="mb-6"><h1 className="font-serif text-4xl leading-tight tracking-tight">{title}</h1><p className="mt-2 text-[15px] leading-6 text-[#526451]">{subtitle}</p></div>;
+}
+
+export function AuthField({ label, ...input }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+  return <label className="grid gap-1.5 text-sm font-semibold">{label}<input {...input} className={fieldClass} /></label>;
+}
+
+export function AuthError({ error }: { error: string }) {
+  return error ? <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-800">{error}</p> : null;
+}
+
+export function PrivacyAgreement() {
+  const [show, setShow] = useState(false);
+  return <div className="space-y-2">
+    <label className="flex items-start gap-2.5 text-sm leading-6"><input className="mt-1.5 h-4 w-4 accent-[#244b35]" type="checkbox" name="privacy" required /><span>I have read the privacy notice.</span></label>
+    <button type="button" aria-expanded={show} onClick={() => setShow(!show)} className={`text-sm ${linkClass}`}>{show ? "Hide privacy notice" : "Read privacy notice"}</button>
+    {show && <p className="rounded-lg bg-[#f3f6ef] p-3 text-sm leading-6 text-[#405341]">Account and farm information is used to operate the services you choose. Private farm records and precise tracking locations are restricted to authorized parties. For access or correction requests, use <Link href="/forgot-password" className={linkClass}>account support</Link>.</p>}
+  </div>;
+}
+
+export function useRedirectSignedIn() {
+  const router = useRouter();
+  useEffect(() => {
+    const session = getIlmsSession();
+    if (session) router.replace(ilmsEntry(session));
+  }, [router]);
+  return router;
+}

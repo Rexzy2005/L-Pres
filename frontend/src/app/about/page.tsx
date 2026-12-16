@@ -1,292 +1,56 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ClipboardList, HeartPulse, Landmark, MapPin, ShieldCheck, Sprout } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { ILMS_PRODUCT_NAME } from "@/components/brand/lpres-brand";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { PublicHeader } from "@/components/layout/public-header";
-import { ScrollReveal } from "@/components/landing/scroll-reveal";
 
 export const metadata: Metadata = {
-  title: "About L-PRES | Livestock Management & Agricultural Intelligence",
-  description:
-    "Learn how L-PRES helps livestock farmers keep clear records, spot health risks early, track medicines safely, and connect with veterinary and extension support.",
+  title: "About ILMS | L-PRES",
+  description: "About the L-PRES Integrated Livestock Management System initiative in Plateau State.",
 };
 
-const steps = [
-  {
-    number: "01",
-    icon: ClipboardList,
-    title: "Bring farm records together",
-    description:
-      "Keep cattle, poultry, goat, and sheep details, feeding, vaccinations, and expenses in one organized place.",
-  },
-  {
-    number: "02",
-    icon: HeartPulse,
-    title: "Spot risks and act early",
-    description:
-      "Report animal symptoms early, track medicines safely, and watch for movement or weather warnings.",
-  },
-  {
-    number: "03",
-    icon: ShieldCheck,
-    title: "Connect with trusted support",
-    description:
-      "Work more easily with veterinary officers, extension officers, and livestock insurance resources.",
-  },
-];
-
-const teamMembers = [
-  {
-    name: "Pererat Timothy",
-    role: "Founder",
-    profession: "Software Engineer",
-    image: "/images/team/pererat.jpeg",
-    cardStyle: "bg-[#e7eddf] lg:-rotate-1",
-  },
-  {
-    name: "Japhet John",
-    role: "Co-founder",
-    profession: "Blockchain Developer",
-    image: "/images/team/japhet.jpeg",
-    cardStyle: "bg-[#f2e8d9] lg:rotate-1",
-  },
-  {
-    name: "Fatima .S. Abubakar",
-    role: "Co-founder",
-    profession: "Product Manager",
-    image: "/images/team/fatima.jpeg",
-    cardStyle: "bg-[#e9e6f0] lg:-rotate-1",
-  },
+const purpose = [
+  { title: "Keep dependable farm records", detail: "Bring animal registration, herd counts and daily records together across cattle, sheep, goats, poultry and other supported livestock." },
+  { title: "Connect farmers and field teams", detail: "Direct health reports and extension requests to the appropriate people. Give farmers access to relevant advice, notices and follow-ups." },
+  { title: "Improve access to resources and markets", detail: "Help crop and livestock farmers find useful by-products and processed manure, and help livestock farmers connect with authorized commodity marketing partners." },
+  { title: "Support livestock security", detail: "Bring animal identification, supported tracking devices and missing-livestock reporting together without making private locations public." },
 ];
 
 export default function AboutPage() {
   return (
-    <main className="min-h-screen overflow-hidden bg-[#fbfbf8] text-[#20291f]">
+    <div className="min-h-screen bg-[#fbfbf8] text-[#20291f]">
       <PublicHeader currentPage="about" />
-
-      <section className="jari-landing-hero px-5 pb-12 pt-10 sm:px-8 sm:pb-16 sm:pt-14">
-        <div className="mx-auto grid max-w-7xl items-center gap-9 lg:grid-cols-[.95fr_1.05fr] lg:gap-14">
-          <ScrollReveal>
-            <div className="max-w-2xl">
-              <p className="inline-flex items-center gap-2 rounded-full bg-[#edf1e8] px-3.5 py-2 text-[10px] font-bold uppercase tracking-[.15em] text-[#4b6749]">
-                <MapPin size={13} /> Livestock &amp; Agricultural Intelligence
-              </p>
-              <h1 className="mt-5 font-serif text-[2.5rem] font-medium leading-[1.04] tracking-[-.04em] sm:text-5xl lg:text-6xl">
-                Helping livestock farmers keep animals safe, healthy, and organized.
-              </h1>
-              <p className="mt-5 max-w-xl text-sm leading-6 text-[#657064] sm:text-base sm:leading-7">
-                L-PRES is a connected livestock management platform. We bring farm records, early health checks, safe drug tracking, extension advice, hardware security, insurance guides, and weather updates into one easy tool.
-              </p>
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                <Link
-                  href="/#features"
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#244b35] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#193d2b]"
-                >
-                  See all 7 features <ArrowRight size={14} />
-                </Link>
-                <Link
-                  href="#contact"
-                  className="inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2.5 text-xs font-semibold text-[#49634a] transition-colors hover:bg-[#edf1e8]"
-                >
-                  Talk with L-PRES
-                </Link>
-              </div>
-            </div>
-          </ScrollReveal>
-
-          <ScrollReveal delay={100}>
-            <div className="about-photo-scene relative mx-auto h-[340px] w-full max-w-[570px] sm:h-[430px]">
-              <div className="about-farm-photo absolute inset-x-[9%] inset-y-0 overflow-hidden rounded-[2rem] sm:inset-x-[12%]">
-                <Image
-                  src="/images/taraba-cattle-herd.webp"
-                  alt="Livestock farmers and veterinary officer with cattle herd in Nigeria"
-                  fill
-                  sizes="(max-width: 1024px) 86vw, 42vw"
-                  className="hero-farm-photo object-cover object-center"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#17291c]/45 via-transparent to-transparent" />
-              </div>
-              <div className="hero-float-card absolute bottom-5 left-0 z-10 w-[48%] max-w-[225px] rounded-[1.25rem] bg-white p-4 shadow-[0_20px_52px_-32px_rgba(23,44,27,.45)] sm:bottom-8 sm:left-1 sm:p-5">
-                <p className="text-[9px] font-bold uppercase tracking-[.15em] text-[#71806a]">
-                  One connected farm
-                </p>
-                <div className="mt-3 space-y-2">
-                  {[
-                    { icon: ClipboardList, label: "Farm records" },
-                    { icon: HeartPulse, label: "Animal health" },
-                    { icon: Landmark, label: "Security & support" },
-                  ].map(({ icon: Icon, label }) => (
-                    <p key={label} className="flex items-center gap-2 text-[10px] font-medium text-[#4b584b]">
-                      <Icon size={13} className="text-[#597455]" />
-                      {label}
-                    </p>
-                  ))}
-                </div>
-              </div>
-              <div className="hero-float-note absolute right-0 top-8 z-10 w-[37%] max-w-[170px] rounded-[1.1rem] bg-[#d9e5cc] p-3.5 shadow-[0_18px_44px_-30px_rgba(23,44,27,.4)] sm:right-1 sm:top-10 sm:p-4">
-                <Sprout size={17} className="text-[#4e704b]" />
-                <p className="mt-2 font-serif text-sm font-medium leading-snug text-[#2d4530] sm:text-base">
-                  Built for cattle, poultry, goats &amp; sheep.
-                </p>
-              </div>
-            </div>
-          </ScrollReveal>
-        </div>
-      </section>
-
-      <section id="how-it-works" className="scroll-mt-24 bg-[#f1f2f0] px-5 py-14 sm:px-8 sm:py-20">
-        <div className="mx-auto max-w-7xl">
-          <ScrollReveal className="max-w-2xl">
+      <main>
+        <section className="bg-[#edf1e7] px-5 py-14 sm:px-8 sm:py-20">
+          <div className="mx-auto max-w-7xl">
+            <p className="text-xs font-bold uppercase tracking-[.13em] text-[#4d644b]">About ILMS</p>
+            <h1 className="mt-4 max-w-4xl text-[clamp(2.4rem,5vw,4.3rem)] leading-[1.05] tracking-tight">{ILMS_PRODUCT_NAME}</h1>
+            <p className="mt-5 max-w-2xl text-base leading-7 text-[#435442] sm:text-lg">
+              ILMS is being developed for livestock and crop farmers and the teams that support them in Plateau State. It brings existing farm work and institutional coordination together without replacing a farmer’s own judgement or an officer’s professional review.
+            </p>
+          </div>
+        </section>
+        <section aria-labelledby="about-purpose" className="px-5 py-12 sm:px-8 sm:py-16">
+          <div className="mx-auto grid max-w-7xl gap-7 lg:grid-cols-[.8fr_1.2fr]">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#5c795d]">
-                What L-PRES does
-              </p>
-              <h2 className="mt-3 font-serif text-3xl leading-[1.05] tracking-[-.035em] sm:text-5xl">
-                From daily records to stronger farms.
-              </h2>
-              <p className="mt-4 max-w-xl text-sm leading-6 text-[#697268]">
-                Farmers add information step by step. L-PRES connects it so farmers, vets, and extension officers can act faster and make better choices.
-              </p>
+              <h2 id="about-purpose" className="text-4xl leading-tight tracking-tight">What the system is for</h2>
+              <Link href="/#features" className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#244a35] hover:underline">
+                Explore the features <ArrowRight size={16} aria-hidden="true" />
+              </Link>
             </div>
-          </ScrollReveal>
-          <div className="mt-8 grid gap-3 md:mt-11 md:grid-cols-3 md:gap-4">
-            {steps.map(({ number, icon: Icon, title, description }, index) => (
-              <ScrollReveal key={number} delay={index * 100}>
-                <article className="flex h-full flex-col rounded-[1.35rem] bg-white p-5 sm:p-7">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[12px] font-bold tracking-[.16em] text-[#82907c]">{number}</span>
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#edf1e8] text-[#52744e]">
-                      <Icon size={18} />
-                    </span>
-                  </div>
-                  <h3 className="mt-8 font-serif text-xl font-medium text-[#29352a] sm:text-2xl">{title}</h3>
-                  <p className="mt-2 text-xs leading-5 text-[#687166] sm:text-sm sm:leading-6">{description}</p>
-                </article>
-              </ScrollReveal>
-            ))}
+            <ul>
+              {purpose.map(({ title, detail }) => (
+                <li key={title} className="py-4 shadow-[0_-1px_0_#e0e6dc]">
+                  <h3 className="font-sans font-semibold text-[#1c3d28]">{title}</h3>
+                  <p className="mt-1 max-w-prose text-sm leading-6 text-[#465747]">{detail}</p>
+                </li>
+              ))}
+            </ul>
           </div>
-        </div>
-      </section>
-
-      <section className="px-5 py-14 sm:px-8 sm:py-20">
-        <div className="mx-auto grid max-w-7xl items-center gap-9 lg:grid-cols-[.9fr_1.1fr] lg:gap-16">
-          <ScrollReveal>
-            <div className="relative min-h-[300px] overflow-hidden rounded-[1.6rem] bg-[#e4e8df] sm:min-h-[400px]">
-              <Image
-                src="/images/nigerian-poultry-uyo.jpg"
-                alt="Broiler chickens at a poultry farm in Nigeria"
-                fill
-                sizes="(max-width: 1024px) 90vw, 42vw"
-                className="object-cover object-center"
-              />
-            </div>
-          </ScrollReveal>
-          <ScrollReveal delay={100}>
-            <div className="max-w-xl">
-              <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#5c795d]">
-                Why we are here
-              </p>
-              <h2 className="mt-3 font-serif text-3xl leading-[1.05] tracking-[-.035em] sm:text-5xl">
-                Good decisions start with clear information.
-              </h2>
-              <p className="mt-4 text-sm leading-6 text-[#687166] sm:text-base sm:leading-7">
-                Every livestock farm holds important details in daily work. When those details are kept in one safe place, farmers lose fewer animals, use medicines responsibly, and reach support faster.
-              </p>
-              <div className="mt-6 rounded-[1.2rem] bg-[#e9ede5] p-4 sm:p-5">
-                <p className="text-[9px] font-bold uppercase tracking-[.14em] text-[#71806a]">Our goal</p>
-                <p className="mt-2 font-serif text-lg leading-snug text-[#344536] sm:text-xl">
-                  Make livestock management simple, organized, informed, and secure for every farmer.
-                </p>
-              </div>
-            </div>
-          </ScrollReveal>
-        </div>
-      </section>
-
-      <section id="team" className="scroll-mt-24 bg-[#f7f5ed] px-5 py-14 sm:px-8 sm:py-20">
-        <div className="mx-auto max-w-7xl">
-          <ScrollReveal className="max-w-2xl">
-            <div>
-              <p className="inline-flex -rotate-2 rounded-full bg-[#dce8d3] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.12em] text-[#4b6749]">
-                Small team, big mission
-              </p>
-              <h2 className="mt-4 font-serif text-3xl leading-[1.05] tracking-[-.035em] sm:text-5xl">
-                The people behind L-PRES.
-              </h2>
-              <p className="mt-3 max-w-xl text-sm leading-6 text-[#697268]">
-                Working together to build practical tools for livestock farmers, vets, and agricultural teams.
-              </p>
-            </div>
-          </ScrollReveal>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:mt-12 lg:grid-cols-3 lg:items-start lg:gap-7">
-            {teamMembers.map((member, index) => (
-              <ScrollReveal key={member.name} delay={index * 90}>
-                <article
-                  className={`team-card group relative grid min-h-[180px] grid-cols-[38%_1fr] overflow-hidden rounded-[1.6rem] ${member.cardStyle} sm:block sm:min-h-0 sm:rounded-[2rem] sm:p-3`}
-                >
-                  <div className="team-headshot relative min-h-full overflow-hidden bg-white/40 sm:aspect-[4/3] sm:min-h-0 sm:rounded-[1.35rem]">
-                    <Image
-                      src={member.image}
-                      alt={`${member.name}, ${member.role} at L-PRES`}
-                      fill
-                      sizes="(max-width: 640px) 38vw, (max-width: 1024px) 44vw, 30vw"
-                      className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-                    />
-                  </div>
-                  <div className="flex flex-col justify-center px-3 py-4 sm:px-3 sm:pb-3 sm:pt-4">
-                    <span className="w-fit rounded-full bg-white/75 px-2.5 py-1 text-[8px] font-bold uppercase tracking-[.12em] text-[#55714f] sm:text-[9px]">
-                      {member.role}
-                    </span>
-                    <h3 className="mt-2 font-serif text-base font-medium leading-tight tracking-[-.02em] text-[#29352a] sm:mt-3 sm:text-xl">
-                      {member.name}
-                    </h3>
-                    <p className="mt-1.5 text-[10px] font-medium leading-snug text-[#71806a] sm:text-xs">
-                      {member.profession}
-                    </p>
-                  </div>
-                </article>
-              </ScrollReveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section id="contact" className="scroll-mt-24 px-5 py-12 sm:px-8 sm:py-16">
-        <ScrollReveal>
-          <div className="mx-auto flex max-w-7xl flex-col justify-between gap-5 rounded-[1.4rem] bg-[#e9ede5] px-5 py-6 sm:flex-row sm:items-center sm:gap-10 sm:px-8 sm:py-8">
-            <div className="max-w-xl">
-              <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#5c795d]">
-                Talk with L-PRES
-              </p>
-              <h2 className="mt-2 font-serif text-2xl leading-tight tracking-[-.025em] sm:text-3xl">
-                Let&apos;s start with your farm.
-              </h2>
-              <p className="mt-2 text-xs leading-5 text-[#697268] sm:text-sm sm:leading-6">
-                Ask us about getting started, farm records, or partnering with L-PRES.
-              </p>
-            </div>
-            <div className="flex flex-col gap-2 sm:min-w-[240px]">
-              <a
-                href="mailto:info@lpres.ng"
-                className="rounded-xl bg-white/70 px-4 py-3 text-xs font-semibold text-[#344536] transition-colors hover:bg-white"
-              >
-                Email <span className="ml-2 font-medium text-[#697268]">info@lpres.ng</span>
-              </a>
-              <a
-                href="tel:+2348133153568"
-                className="rounded-xl bg-white/70 px-4 py-3 text-xs font-semibold text-[#344536] transition-colors hover:bg-white"
-              >
-                Call <span className="ml-2 font-medium text-[#697268]">0813 315 3568</span>
-              </a>
-            </div>
-          </div>
-        </ScrollReveal>
-      </section>
-
-      <ScrollReveal>
-        <PublicFooter includeHeroPhotoCredit />
-      </ScrollReveal>
-    </main>
+        </section>
+      </main>
+      <PublicFooter />
+    </div>
   );
 }

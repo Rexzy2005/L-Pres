@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Newsreader, Source_Sans_3 } from "next/font/google";
+import { ILMS_PRODUCT_NAME } from "@/components/brand/lpres-brand";
 import { BackToTop } from "@/components/layout/back-to-top";
 import { Providers } from "@/app/providers";
 import "./globals.css";
@@ -17,13 +18,13 @@ const newsreader = Newsreader({
 });
 
 export const metadata: Metadata = {
-  title: "L-PRES | Livestock Management & Agricultural Intelligence",
+  title: ILMS_PRODUCT_NAME,
   description:
-    "Manage cattle, poultry, goats, and sheep records, spot animal health risks early, track medications, and connect with extension officers and livestock support on L-PRES.",
+    "The integrated livestock management system for farm records, animal health, tracking, agricultural exchange and extension in Plateau State.",
   icons: {
-    icon: { url: "/logo/jari-mark.svg", type: "image/svg+xml" },
-    shortcut: { url: "/logo/jari-mark.svg", type: "image/svg+xml" },
-    apple: { url: "/logo/jari-mark.svg", type: "image/svg+xml" },
+    icon: { url: "/logo/nigerian-coat-of-arms.svg", type: "image/svg+xml" },
+    shortcut: { url: "/logo/nigerian-coat-of-arms.svg", type: "image/svg+xml" },
+    apple: { url: "/logo/nigerian-coat-of-arms.svg", type: "image/svg+xml" },
   },
 };
 
