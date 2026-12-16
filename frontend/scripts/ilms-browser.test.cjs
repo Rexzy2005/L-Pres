@@ -29,6 +29,22 @@ test("guest lands on sign-in and can register without institutional privileges",
   await page.goto(base+"/register");
   await page.getByText("I rear livestock",{exact:true}).waitFor();
   assert.equal(await page.getByText("Administrator",{exact:true}).count(),0);
+  await page.getByRole("radio",{name:/I rear livestock/}).check();
+  await page.getByLabel("Full name").fill("Registry Test Farmer");
+  await page.getByLabel("Phone number").fill("08012345678");
+  await page.getByLabel(/Password/).fill("fictional-review-password");
+  await page.getByRole("checkbox",{name:"I have read the privacy notice."}).check();
+  await page.getByRole("button",{name:"Continue",exact:true}).click();
+  await page.waitForURL("**/onboarding");
+  await page.reload();
+  await page.getByRole("heading",{name:"Set up your farm"}).waitFor();
+  await page.getByLabel("Farm name").fill("Review Farm");
+  await page.getByLabel("Local government area").selectOption("Bassa");
+  await page.getByLabel("Community").fill("Rukuba");
+  await page.getByRole("checkbox",{name:"Cattle",exact:true}).check();
+  await page.getByRole("button",{name:"Go to workspace"}).click();
+  await page.getByRole("heading",{name:"Welcome, Registry"}).waitFor();
+  assert.equal(await noOverflow(page),true);
  }finally{await browser.close()}
 });
 test("farmer report persists and reaches only an authorized health workspace", {timeout:50000}, async ()=>{

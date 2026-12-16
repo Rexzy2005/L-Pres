@@ -4,6 +4,7 @@ import { operationTransition,operationView } from "./operations";
 import { applyTracking,initialTracking,isReportedMissing,isTrackingAction,scopeTracking,type TrackingState,type TrackingDevice } from "../../components/ilms/tracking/tracking-domain";
 
 import { exchangeTransition,initializeTrade,isExchangeAction,reconcileTrade,tradeView } from "./exchange-domain";
+import { custodyTransition,custodyView } from "./custody";
 import { livestockTransition,scopedLivestockDetail } from "./livestock";
 
 type ProductState = State & TrackingState;
@@ -56,7 +57,7 @@ function snapshot(s:ProductState,session:IlmsSession,role:Role){
    support:ops.requests,messages:data.messages,notifications:data.notifications,
    audit:data.audit.filter(x=>privileged||jurisdiction(s,session,x.actor)),feed:data.feed,assignments:ops.assignments,
  };
- return {data:{...filtered,livestockDetail:scopedLivestockDetail(s,filtered)},ops};
+ return {data:{...filtered,livestockDetail:scopedLivestockDetail(s,filtered)},ops,custody:custodyView(s,a)};
 }
 export type WorkspaceSnapshot=ReturnType<typeof snapshot>;
 
@@ -79,7 +80,7 @@ export const workspaceService={
    s.audit.unshift({id:uid(),actor,event:action,at:now()});next=s;
   } else {
    if(action==="listing"&&input.resource==="Livestock"&&isReportedMissing(s,input.animal))throw Error("Resolve the missing livestock report before publishing availability.");
-   next=(isExchangeAction(action)?exchangeTransition(s,actor,action,input):operationTransition(s,actor,action,input)??livestockTransition(s,actor,action,input)??transition(s,actor,action,input)) as ProductState;
+   next=(isExchangeAction(action)?exchangeTransition(s,actor,action,input):operationTransition(s,actor,action,input)??custodyTransition(s,actor,action,input)??livestockTransition(s,actor,action,input)??transition(s,actor,action,input)) as ProductState;
   }
   for(const d of next.devices as TrackingDevice[]){
    const animal=next.animals.find(a=>a.id===d.animal&&a.owner===d.owner&&a.state==="active");

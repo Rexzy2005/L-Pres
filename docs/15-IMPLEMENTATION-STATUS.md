@@ -5,7 +5,7 @@ The fork's earlier standalone /ilms demonstration is removed by this replacement
 | Area | Implemented for review |
 |---|---|
 | Public and identity | Institutional branding and authorized imagery, login, registration, role-specific onboarding and account profiles, scoped institutional invitations |
-| Livestock | Multi-species groups/individuals, identification, activity records, finance and partial settlement, feed stock, history/corrections and farmer CSV |
+| Livestock | Multi-species groups/individuals, identification, activity records, finance and partial settlement, feed stock, history/corrections, individual custody handoffs with recipient approval, and farmer CSV |
 | Crop and market | Crop by-products, manure, livestock availability, requests, reservations and outcomes, listing photos and communication |
 | Health and extension | Illness reports, priority flags, professional review/referral, advisory approval/publication/acknowledgment, assigned farmers and scoped requests, visits and outcomes |
 | Tracking | Registered device association and reassignment, location history on an interactive coordinate view, private owner/authorized officer access, missing incidents and resolution |
@@ -15,6 +15,6 @@ Review data and actions use a temporary browser adapter. Browser authorization i
 
 Still required before production: server authentication/account recovery, authorization and auditing, durable data and cross-device synchronization, operational onboarding, approved external channels and institutional data feeds. For GPS, obtain the agreed device protocol, authentication/provisioning and event schema before implementing ingestion or claiming verified hardware connectivity. No device communications, diagnosis, official data feed, external messages or payments are executed by this code.
 
-Known frontend gaps: cross-farm custody acceptance, independently approved professional verification and official directory, contextual thread separation and attachments, notification external delivery and scheduled reminders, complete granular staff delegation and organization lifecycle editing, and full institutional exports. Do not treat this PR as 100% workbook acceptance.
+Known frontend gaps: independently approved professional verification and official directory, group-level cross-farm transfers, contextual thread separation and attachments, notification external delivery and scheduled reminders, complete granular staff delegation and organization lifecycle editing, and full institutional exports. Do not treat this PR as 100% workbook acceptance.
 
 Verification runs only in GitHub Actions. CI covers TypeScript, domain and legacy regression suites, production build and browser entry-point checks; look at the PR's checks for the result on the current commit.

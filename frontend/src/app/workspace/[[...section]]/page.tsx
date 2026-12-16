@@ -11,6 +11,7 @@ import { roles,type Input,type Role } from "@/lib/ilms/domain";
 import { AccessPanel } from "@/components/ilms/access-panel";
 import { AdvisoryPanel,Empty,ExtensionPanel,HealthPanel,MessagesPanel,NotificationsPanel,overviewRows,Panel } from "@/components/ilms/operations-panel";
 import { LivestockPanel } from "@/components/ilms/livestock";
+import { CustodyPanel } from "@/components/ilms/custody-panel";
 import { ExchangePanel } from "@/components/ilms/exchange";
 import { TrackingWorkspace } from "@/components/ilms/tracking/tracking-workspace";
 import "./workspace.css";
@@ -67,7 +68,7 @@ export default function WorkspacePage(){
    try{setSnapshot(await workspaceService.perform(action,input));setStatus("Saved.");return true;}catch(err){setError((err as Error).message);return false;}finally{pending.current=false;}
  };
  if(!snapshot||!session)return <main className="ilms-opening"><LpresBrand/>{error?<><p role="alert">{error}</p><button type="button" className="ilms-secondary" onClick={()=>{signOutIlms();router.replace("/login")}}>Return to sign in</button></>:<p role="status">Opening your workspace…</p>}</main>;
- const {data,ops}=snapshot,role=data.user.role,items=permitted[role];
+ const {data,ops,custody}=snapshot,role=data.user.role,items=permitted[role];
  const slug=parts?.length===1?parts[0] as Section:parts?.length?"unknown":items[0];
  const current=items.includes(slug as Section)?slug as Section:null;
  const currentMeta=current?modules[current]:null;
@@ -96,7 +97,7 @@ export default function WorkspacePage(){
    {role==="farmer"&&<Panel title="Quick actions"><div className="ilms-actions"><Link href="/workspace/records">Add a farm record</Link><Link href="/workspace/livestock">Register livestock</Link><Link href="/workspace/health">Report illness</Link><Link href="/workspace/tracking">View tracking</Link></div></Panel>}
    <Panel title="Needs your attention">{data.notifications.filter(n=>!n.read).length===0?<Empty>No unread notifications.</Empty>:<div className="ilms-list">{data.notifications.filter(n=>!n.read).slice(0,4).map(n=><Link className="ilms-entry" key={n.id} href="/workspace/notifications">{n.text}</Link>)}</div>}</Panel>
   </div>}
-  {(current==="livestock"||current==="records"||current==="finance"||current==="reports")&&<LivestockPanel key={current} section={current} data={data} run={run}/>}
+  {(current==="livestock"||current==="records"||current==="finance"||current==="reports")&&<div className="ilms-stack"><LivestockPanel key={current} section={current} data={data} run={run}/>{current==="livestock"&&<CustodyPanel data={data} transfer={custody} run={run}/>}</div>}
   {current==="health"&&<HealthPanel data={data} ops={ops} run={run}/>}
   {current==="advisories"&&<AdvisoryPanel data={data} ops={ops} run={run}/>}
   {(current==="exchange"||current==="market")&&<ExchangePanel key={current} view={data} mode={current} run={run}/>}
