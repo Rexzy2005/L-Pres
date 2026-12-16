@@ -1,7 +1,7 @@
 export type Role = "farmer" | "crop" | "partner" | "extension" | "health" | "supervisor" | "value" | "coordinator" | "security" | "admin";
-export type Species = "Cattle" | "Goats" | "Sheep" | "Poultry" | "Pigs";
+export type Species = "Cattle" | "Goats" | "Sheep" | "Poultry" | "Pigs" | "Rabbits" | "Other";
 export type Kind = "Feeding" | "Feed purchase" | "Production" | "Vaccination" | "Medication" | "Breeding" | "Birth" | "Acquisition" | "Mortality" | "Sale" | "Income" | "Expense";
-export const speciesList: Species[] = ["Cattle", "Goats", "Sheep", "Poultry", "Pigs"];
+export const speciesList: Species[] = ["Cattle", "Goats", "Sheep", "Poultry", "Pigs", "Rabbits", "Other"];
 export const kinds: Kind[] = ["Feeding","Feed purchase","Production","Vaccination","Medication","Breeding","Birth","Acquisition","Mortality","Sale","Income","Expense"];
 export const roles: Record<Role,string> = {farmer:"Livestock farmer",crop:"Crop farmer",partner:"Market partner",extension:"Extension worker",health:"Animal health officer",supervisor:"Institutional supervisor",value:"Value chain officer",coordinator:"Extension coordinator",security:"Security focal officer",admin:"System administrator"};
 type Profile = {id:string; role:Role; name:string; area:string; farm:string; enabled:boolean};
@@ -11,15 +11,14 @@ type Case = {id:string; owner:string; animal:string; detail:string; stage:"Submi
 type Notice = {id:string; area:string; species:Species|"All"; title:string; text:string; state:"Draft"|"Published"; source:string};
 type Listing = {id:string; owner:string; title:string; resource:"Feed"|"Manure"|"Livestock"; animal:string; quantity:number; unit:string; available:boolean};
 type Exchange = {id:string; listing:string; from:string; to:string; quantity:number; state:"Requested"|"Accepted"|"Declined"|"Completed"|"Cancelled"};
-type Point = {at:string; x:number; y:number};
-type Device = {id:string; owner:string; animal:string; serial:string; points:Point[]};
-type Incident = {id:string; owner:string; animal:string; reason:string; state:"Open"|"Recovered"; at:string};
+type Point = {at:string; x?:number; y?:number; latitude?:number; longitude?:number; receivedAt?:string; id?:string};
+type Device = {id:string; owner:string; animal:string; serial:string; points:Point[]; capabilities?:{coordinates:boolean;battery:boolean;siteEvents:boolean}; connection?:"reporting"|"offline"|"unknown"; battery?:number; detachedAt?:string};
+type Incident = {id:string; owner:string; animal:string; reason:string; state:"Open"|"Recovered"; at:string; kind?:"missing"|"suspected-theft"|"boundary"|"device"; quantity?:number; details?:string; resolvedAt?:string};
 type Support = {id:string; owner:string; detail:string; assigned:string; state:"Open"|"Scheduled"|"Closed"; note:string};
 type Message = {id:string; from:string; to:string; text:string; at:string};
 type Notification = {id:string; to:string; text:string; read:boolean; at:string};
 export type State = {users:Profile[]; animals:Animal[]; records:Entry[]; cases:Case[]; notices:Notice[]; listings:Listing[]; exchanges:Exchange[]; devices:Device[]; incidents:Incident[]; support:Support[]; messages:Message[]; notifications:Notification[]; audit:{id:string; actor:string; event:string; at:string}[]; feed:Record<string,number>; assignments:Record<string,string>};
 export type Input=Record<string,string>;
-const key="ilms-demo-v1";
 const date=()=>new Date().toISOString();
 const id=()=>globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
 const ensure=(ok:unknown, message:string):void=>{if(!ok)throw new Error(message)};
@@ -29,26 +28,26 @@ function qty(input:Input,key:string,minimum=1,max=1000000){const n=Number(label(
 const count=(i:Input,k:string)=>{const n=qty(i,k);ensure(Number.isInteger(n),"Animal counts must be whole numbers.");return n};
 const species=(value:string)=>req(speciesList.find(x=>x===value),"Choose a valid species.");
 const users:Profile[]=([
-["farmer","farmer","Dara Musa","North field","North Field Farm"],
-["neighbour","farmer","Tani Davou","East field","East Field Farm"],
-["crop","crop","Miri Yakubu","North field","Meadow Crop Farm"],
-["partner","partner","Demo Market Office","North field","Demo Partner"],
-["extension","extension","Ladi Danjuma","North field","Extension Desk"],
-["health","health","Animal Health Desk","North field","L-PRES Demo"],
-["supervisor","supervisor","Review Desk","North field","L-PRES Demo"],
-["value","value","Value Chain Desk","North field","L-PRES Demo"],
-["coordinator","coordinator","Extension Coordination Desk","North field","L-PRES Demo"],
-["security","security","Security Desk","North field","L-PRES Demo"],
-["admin","admin","Access Desk","North field","L-PRES Demo"]
+["farmer","farmer","Dara Musa","Bassa","Rukuba Farm"],
+["neighbour","farmer","Tani Davou","Jos South","Bukuru Farm"],
+["crop","crop","Miri Yakubu","Bassa","Meadow Crop Farm"],
+["partner","partner","Musa Yakubu","Bassa","Plateau Produce Cooperative"],
+["extension","extension","Ladi Danjuma","Bassa","Extension Desk"],
+["health","health","Animal Health Desk","Bassa","L-PRES Plateau"],
+["supervisor","supervisor","Review Desk","Bassa","L-PRES Plateau"],
+["value","value","Value Chain Desk","Bassa","L-PRES Plateau"],
+["coordinator","coordinator","Extension Coordination Desk","Bassa","L-PRES Plateau"],
+["security","security","Security Desk","Bassa","L-PRES Plateau"],
+["admin","admin","Access Desk","Bassa","L-PRES Plateau"]
 ] as [string,Role,string,string,string][]).map(([id,role,name,area,farm])=>({id,role,name,area,farm,enabled:true}));
 export function seed():State {
  const at="2026-12-16T09:15:00.000Z";
- return {users:users.map(x=>({...x})),animals:[{id:"cow",owner:"farmer",name:"Karu",species:"Cattle",tag:"IL-024",untagged:0,state:"active"},{id:"goats",owner:"farmer",name:"North goat herd",species:"Goats",tag:"",untagged:12,state:"active"},{id:"sheep",owner:"neighbour",name:"East sheep group",species:"Sheep",tag:"",untagged:7,state:"active"}],records:[{id:"entry",owner:"farmer",at,animal:"cow",kind:"Feed purchase",quantity:40,amount:12500,note:"Demo feed replenishment"}],cases:[],notices:[],listings:[{id:"feed",owner:"crop",title:"Maize stalk residue",resource:"Feed",animal:"",quantity:40,unit:"kg",available:true},{id:"manure",owner:"farmer",title:"Bagged farm manure",resource:"Manure",animal:"",quantity:12,unit:"bags",available:true}],exchanges:[],devices:[{id:"gps",animal:"cow",owner:"farmer",serial:"DEMO-024",points:[{at,x:28,y:68}]}],incidents:[],support:[],messages:[],notifications:[],audit:[],feed:{farmer:40},assignments:{farmer:"extension"}};
+ return {users:users.map(x=>({...x})),animals:[{id:"cow",owner:"farmer",name:"Karu",species:"Cattle",tag:"IL-024",untagged:0,state:"active"},{id:"goats",owner:"farmer",name:"Rukuba goat herd",species:"Goats",tag:"",untagged:12,state:"active"},{id:"sheep",owner:"neighbour",name:"Bukuru sheep group",species:"Sheep",tag:"",untagged:7,state:"active"}],records:[{id:"entry",owner:"farmer",at,animal:"cow",kind:"Feed purchase",quantity:40,amount:12500,note:"Maize bran replenishment"}],cases:[],notices:[],listings:[{id:"feed",owner:"crop",title:"Maize stalk residue",resource:"Feed",animal:"",quantity:40,unit:"kg",available:true},{id:"manure",owner:"farmer",title:"Bagged farm manure",resource:"Manure",animal:"",quantity:12,unit:"bags",available:true}],exchanges:[],devices:[{id:"gps",animal:"cow",owner:"farmer",serial:"IL-GPS-024",points:[{at,x:28,y:68}]}],incidents:[],support:[],messages:[],notifications:[],audit:[],feed:{farmer:40},assignments:{farmer:"extension"}};
 }
 export function population(animals:Animal[]){return animals.reduce((n,a)=>n+(a.state==="active"?(a.tag ? 1 : a.untagged):0),0)}
 const ops=["health","supervisor","value"] as Role[];
 export function view(s:State,actor:string) {
- const u=req(s.users.find(x=>x.id===actor&&x.enabled),"Choose an enabled demo account.");
+ const u=req(s.users.find(x=>x.id===actor&&x.enabled),"This account is not active.");
  const assigned=(owner:string)=>s.assignments[owner]===actor;
  const farmVisible=(owner:string)=>owner===actor||ops.includes(u.role)||(u.role==="extension"&&assigned(owner));
  const healthVisible=(owner:string)=>owner===actor||u.role==="health"||u.role==="supervisor"||(u.role==="extension"&&assigned(owner));
@@ -114,7 +113,7 @@ export function transition(previous:State,actor:string,action:string,i:Input):St
    notify(c.owner,"Health report: "+c.stage+".");break;
  }
  case "notice":{allow("health","supervisor");s.notices.unshift({id:id(),area:label(i,"area"),species:i.species==="All"?"All":species(i.species),title:label(i,"title"),text:label(i,"detail"),source:label(i,"source"),state:"Draft"});break}
- case "publish":{allow("supervisor");const n=req(s.notices.find(x=>x.id===i.id&&x.state==="Draft"),"Only draft notices can be published.");n.state="Published";s.users.filter(x=>x.role==="farmer"&&(x.area===n.area||n.area==="All")&&(n.species==="All"||s.animals.some(a=>a.owner===x.id&&a.species===n.species))).forEach(x=>notify(x.id,"New demo advisory: "+n.title));break}
+ case "publish":{allow("supervisor");const n=req(s.notices.find(x=>x.id===i.id&&x.state==="Draft"),"Only draft notices can be published.");n.state="Published";s.users.filter(x=>x.role==="farmer"&&(x.area===n.area||n.area==="All")&&(n.species==="All"||s.animals.some(a=>a.owner===x.id&&a.species===n.species))).forEach(x=>notify(x.id,"New advisory: "+n.title));break}
  case "listing":{
    allow("crop","farmer");const resource=u.role==="crop"?"Feed":i.resource==="Livestock"?"Livestock":"Manure";
    const a=resource==="Livestock"?animal(i.animal):undefined;
@@ -151,18 +150,10 @@ export function transition(previous:State,actor:string,action:string,i:Input):St
  case "assign":{allow("coordinator");const farmer=req(s.users.find(x=>x.role==="farmer"&&x.id===i.farmer&&x.enabled),"Choose an enabled farmer.");const worker=req(s.users.find(x=>x.role==="extension"&&x.id===i.worker&&x.enabled),"Choose an enabled extension worker.");s.assignments[farmer.id]=worker.id;s.support.filter(x=>x.owner===farmer.id&&x.state!=="Closed").forEach(x=>{x.assigned=worker.id});notify(worker.id,"A farmer was assigned to your desk.");break}
  case "access":{allow("admin");const x=req(s.users.find(x=>x.id===i.id&&x.id!==actor),"Account unavailable.");x.enabled=!x.enabled;break}
  case "message":{const recipient=req(s.users.find(x=>x.enabled&&x.id===i.to&&x.id!==actor),"Choose a recipient.");
-   const pair=[actor,recipient.id];const linked=s.exchanges.some(x=>pair.includes(x.from)&&pair.includes(x.to))||s.assignments[actor]===recipient.id||s.assignments[recipient.id]===actor||(u.role==="health"&&s.cases.some(c=>c.owner===recipient.id))||(recipient.role==="health"&&s.cases.some(c=>c.owner===actor));
+   const pair=[actor,recipient.id];const linked=s.exchanges.some(x=>pair.includes(x.from)&&pair.includes(x.to))||s.assignments[actor]===recipient.id||s.assignments[recipient.id]===actor||s.support.some(x=>pair.includes(x.owner)&&pair.includes(x.assigned))||(u.role==="health"&&s.cases.some(c=>c.owner===recipient.id))||(recipient.role==="health"&&s.cases.some(c=>c.owner===actor));
    ensure(linked,"Messages require an assigned or shared workflow.");s.messages.unshift({id:id(),from:actor,to:recipient.id,at:date(),text:label(i,"detail")});notify(recipient.id,"You have a new message.");break}
  case "read":{const n=req(s.notifications.find(x=>x.id===i.id&&x.to===actor),"Notification unavailable.");n.read=true;break}
  default:throw new Error("Unknown operation.");
  }
  s.audit.unshift({id:id(),actor,event:action,at:date()});return s;
 }
-export function readState():State {const raw=window.localStorage.getItem(key);if(!raw)return seed();try{return JSON.parse(raw) as State}catch{return seed()}}
-export const demoService = {
- async load(actor:string){return view(readState(),actor)},
- async act(actor:string,action:string,input:Input){const s=transition(readState(),actor,action,input);window.localStorage.setItem(key,JSON.stringify(s));return view(s,actor)},
- async accounts(){return readState().users.filter(x=>x.enabled).map(({id,name,role})=>({id,name,role}))},
- async register(input:Input){const s=readState();const u:Profile={id:id(),role:input.role==="crop"?"crop":"farmer",name:label(input,"name"),farm:label(input,"farm"),area:label(input,"area"),enabled:true};s.users.push(u);window.localStorage.setItem(key,JSON.stringify(s));return view(s,u.id)},
- async reset(){window.localStorage.removeItem(key)}
-};

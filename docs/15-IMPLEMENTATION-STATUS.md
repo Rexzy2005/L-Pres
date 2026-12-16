@@ -1,0 +1,20 @@
+# ILMS implementation status
+
+The fork's earlier standalone /ilms demonstration is removed by this replacement. ILMS is the public product at `/`. The existing Next.js app now enters the connected ILMS workspaces through `/login`, `/register`, and `/onboarding`. The established FastAPI source, poultry data and prior deployment configuration are unchanged. Legacy routes are not part of the ILMS navigation.
+
+| Area | Implemented for review |
+|---|---|
+| Public and identity | Institutional branding and authorized imagery, login, registration, role-specific onboarding and account profiles, scoped institutional invitations |
+| Livestock | Multi-species groups/individuals, identification, activity records, finance and partial settlement, feed stock, history/corrections and farmer CSV |
+| Crop and market | Crop by-products, manure, livestock availability, requests, reservations and outcomes, listing photos and communication |
+| Health and extension | Illness reports, priority flags, professional review/referral, advisory approval/publication/acknowledgment, assigned farmers and scoped requests, visits and outcomes |
+| Tracking | Registered device association and reassignment, location history on an interactive coordinate view, private owner/authorized officer access, missing incidents and resolution |
+| L-PRES operations | Role-aware workspaces, farmer verification references, extension assignments, alerts, governance and audit |
+
+Review data and actions use a temporary browser adapter. Browser authorization is for the review only, not a server security boundary. Do not use live credentials, institutional information, actual livestock locations or real farmer records. Browser activity is not synchronized between separate devices. Institutional accounts require an authorized bootstrap account or review fixtures provisioned outside the product interface.
+
+Still required before production: server authentication/account recovery, authorization and auditing, durable data and cross-device synchronization, operational onboarding, approved external channels and institutional data feeds. For GPS, obtain the agreed device protocol, authentication/provisioning and event schema before implementing ingestion or claiming verified hardware connectivity. No device communications, diagnosis, official data feed, external messages or payments are executed by this code.
+
+Known frontend gaps: cross-farm custody acceptance, independently approved professional verification and official directory, contextual thread separation and attachments, notification external delivery and scheduled reminders, complete granular staff delegation and organization lifecycle editing, and full institutional exports. Do not treat this PR as 100% workbook acceptance.
+
+Verification runs only in GitHub Actions. CI covers TypeScript, domain and legacy regression suites, production build and browser entry-point checks; look at the PR's checks for the result on the current commit.

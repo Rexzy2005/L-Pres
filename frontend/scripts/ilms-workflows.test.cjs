@@ -3,7 +3,7 @@ const assert=require("node:assert/strict");
 const ts=require("typescript");
 const fs=require("node:fs");
 const m={exports:{}};
-new Function("module","exports",ts.transpileModule(fs.readFileSync("src/app/ilms/service.ts","utf8"),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText)(m,m.exports);
+new Function("module","exports",ts.transpileModule(fs.readFileSync("src/lib/ilms/domain.ts","utf8"),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText)(m,m.exports);
 const {seed,transition:t,view:v,population}=m.exports;
 test("identifying grouped livestock preserves headcount; invalid writes preserve input",()=>{
  const s=seed();const a=t(s,"farmer","animal",{mode:"Identify in group",group:"goats",name:"Teg",tag:"DEMO-G1"});
@@ -29,7 +29,7 @@ test("health report reaches officer and a supervisor-published advisory is targe
  assert.throws(()=>t(s,"extension","case",{id:c,stage:"Closed"}),/officer/i);
  s=t(s,"health","case",{id:c,stage:"In review"});
  s=t(s,"health","case",{id:c,stage:"Closed",note:"Demo review completed"});
- s=t(s,"health","notice",{area:"North field",species:"Cattle",title:"Demo notice",detail:"Contact your assigned officer",source:"Fixture bulletin"});
+ s=t(s,"health","notice",{area:"Bassa",species:"Cattle",title:"Demo notice",detail:"Contact your assigned officer",source:"Fixture bulletin"});
  assert.equal(v(s,"farmer").notices.length,0);
  assert.throws(()=>t(s,"health","publish",{id:s.notices[0].id}),/cannot/i);
  s=t(s,"supervisor","publish",{id:s.notices[0].id});

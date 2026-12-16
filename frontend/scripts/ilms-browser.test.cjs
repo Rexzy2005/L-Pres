@@ -2,27 +2,61 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {chromium} = require("playwright");
 
-test("farmer report survives refresh and reaches the health workspace", {timeout:45000}, async () => {
- const browser = await chromium.launch();
- try {
-  const page = await browser.newPage({viewport:{width:360,height:780}});
-  await page.goto("http://127.0.0.1:3000/ilms");
-  await page.getByRole("heading",{name:"North Field Farm"}).waitFor();
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),false);
-  const navigation=page.getByRole("navigation").filter({has:page.getByRole("button",{name:"Registry",exact:true})});
-  await navigation.getByRole("button",{name:"Health",exact:true}).click();
+const base = "http://127.0.0.1:3000";
+const accounts = [
+ {id:"farmer",role:"livestock-farmer",fullName:"Dara Musa",farmName:"Rukuba Farm",lga:"Bassa",species:["Cattle","Goats"]},
+ {id:"health",role:"lpres-admin",domainRole:"health",fullName:"Animal Health Desk",organization:"L-PRES Plateau",lga:"Bassa"},
+ {id:"partner",role:"market-partner",fullName:"Musa Yakubu",organization:"Plateau Produce Cooperative",lga:"Bassa"},
+].map(x=>({phone:"08000000000",salt:"",verifier:"",species:[],onboardingComplete:true,active:true,...x}));
+async function setAccount(page,id) {
+ await page.evaluate(({accounts,id})=>{
+   localStorage.setItem("lpres.ilms.accounts.v1",JSON.stringify({accounts,invites:[]}));
+   sessionStorage.setItem("lpres.ilms.session.v1",id);
+ },{accounts,id});
+}
+function noOverflow(page){return page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)}
+
+test("guest lands on sign-in and can register without institutional privileges", {timeout:45000}, async ()=>{
+ const browser=await chromium.launch();
+ try{
+  const page=await browser.newPage({viewport:{width:360,height:780}});
+  await page.goto(base);
+  await page.getByText("L-PRES Integrated Livestock Management System (ILMS)",{exact:true}).first().waitFor();
+  assert.equal(await noOverflow(page),true);
+  assert.equal(await page.locator('a[href="/ilms"]').count(),0);
+  await page.goto(base+"/workspace/health");
+  await page.waitForURL("**/login");
+  await page.goto(base+"/register");
+  await page.getByText("I rear livestock",{exact:true}).waitFor();
+  assert.equal(await page.getByText("Administrator",{exact:true}).count(),0);
+ }finally{await browser.close()}
+});
+test("farmer report persists and reaches only an authorized health workspace", {timeout:50000}, async ()=>{
+ const browser=await chromium.launch();
+ try{
+  const page=await browser.newPage({viewport:{width:360,height:780}});
+  await page.goto(base+"/login");
+  await setAccount(page,"farmer");
+  await page.goto(base+"/workspace/health");
+  await page.getByRole("heading",{name:"Animal health",exact:true}).waitFor();
+  assert.equal(await noOverflow(page),true);
   await page.getByLabel("Animal or group").selectOption("cow");
-  await page.getByLabel("What did you observe?").fill("Fictional smoke-test report");
-  await page.getByRole("button",{name:"Send demo health report"}).click();
-  await page.getByText("Fictional smoke-test report",{exact:true}).waitFor();
+  await page.getByLabel("Observed symptoms").fill("Reduced appetite this morning");
+  await page.getByLabel("Number affected").fill("1");
+  await page.getByRole("button",{name:"Submit health report"}).click();
+  await page.getByText("Reduced appetite this morning",{exact:true}).waitFor();
   await page.reload();
-  await page.getByRole("button",{name:"Switch account",exact:true}).click();
-  await page.getByLabel("Demo account").selectOption("health");
-  await page.getByRole("button",{name:"Open workspace"}).click();
-  await page.getByRole("navigation").getByRole("button",{name:"Health",exact:true}).click();
-  await page.getByText("Fictional smoke-test report",{exact:true}).waitFor();
+  await page.getByText("Reduced appetite this morning",{exact:true}).waitFor();
+  await setAccount(page,"partner");
+  await page.reload();
+  await page.getByRole("heading",{name:"Page unavailable"}).waitFor();
+  assert.equal(await page.getByText("Reduced appetite this morning",{exact:true}).count(),0);
+  await setAccount(page,"health");
+  await page.setViewportSize({width:1280,height:900});
+  await page.reload();
+  await page.getByText("Reduced appetite this morning",{exact:true}).waitFor();
   await page.getByRole("button",{name:"Start review"}).click();
   await page.getByText("In review",{exact:true}).waitFor();
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),false);
- } finally { await browser.close(); }
+  assert.equal(await noOverflow(page),true);
+ }finally{await browser.close()}
 });
