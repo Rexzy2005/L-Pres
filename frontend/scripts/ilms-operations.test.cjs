@@ -54,3 +54,18 @@ test("approval, publication, targeting and acknowledgment are separate",()=>{
  assert.equal(v(s,"supervisor").notices[0].acknowledgedCount,1);
  assert.equal(s.notifications[0].read,false);
 });
+
+test("only exchange participants can access contextual messages; sent and read are distinct",()=>{
+ const {transition}=load("domain");
+ const {communicate:m,conversationView:threads}=load("communications");
+ let s=transition(seed(),"farmer","request",{id:"feed",quantity:"2"});
+ const ref=s.exchanges[0].id;
+ assert.throws(()=>m(s,"partner","trade.message",{id:ref,detail:"Not a participant"}),/not available/i);
+ s=m(s,"farmer","trade.message",{id:ref,detail:"Can you confirm availability?"});
+ const thread=threads(s,"crop").find(x=>x.id==="exchange:"+ref);
+ assert.equal(thread.unread,1);
+ assert.equal(threads(s,"partner").length,0);
+ s=m(s,"crop","conversation.read",{context:thread.id});
+ assert.equal(threads(s,"crop").find(x=>x.id===thread.id).unread,0);
+ assert.equal(s.notifications[0].read,false);
+});

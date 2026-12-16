@@ -15,8 +15,8 @@ type Point = {at:string; x?:number; y?:number; latitude?:number; longitude?:numb
 type Device = {id:string; owner:string; animal:string; serial:string; points:Point[]; capabilities?:{coordinates:boolean;battery:boolean;siteEvents:boolean}; connection?:"reporting"|"offline"|"unknown"; battery?:number; detachedAt?:string};
 type Incident = {id:string; owner:string; animal:string; reason:string; state:"Open"|"Recovered"; at:string; kind?:"missing"|"suspected-theft"|"boundary"|"device"; quantity?:number; details?:string; resolvedAt?:string};
 type Support = {id:string; owner:string; detail:string; assigned:string; state:"Open"|"Scheduled"|"Closed"; note:string};
-type Message = {id:string; from:string; to:string; text:string; at:string};
-type Notification = {id:string; to:string; text:string; read:boolean; at:string};
+type Message = {id:string; from:string; to:string; text:string; at:string; context?:string; contextTitle?:string; contextHref?:string; readAt?:string};
+type Notification = {id:string; to:string; text:string; read:boolean; at:string; link?:string};
 export type State = {users:Profile[]; animals:Animal[]; records:Entry[]; cases:Case[]; notices:Notice[]; listings:Listing[]; exchanges:Exchange[]; devices:Device[]; incidents:Incident[]; support:Support[]; messages:Message[]; notifications:Notification[]; audit:{id:string; actor:string; event:string; at:string}[]; feed:Record<string,number>; assignments:Record<string,string>};
 export type Input=Record<string,string>;
 const date=()=>new Date().toISOString();

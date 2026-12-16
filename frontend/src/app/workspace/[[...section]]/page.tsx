@@ -68,7 +68,7 @@ export default function WorkspacePage(){
    try{setSnapshot(await workspaceService.perform(action,input));setStatus("Saved.");return true;}catch(err){setError((err as Error).message);return false;}finally{pending.current=false;}
  };
  if(!snapshot||!session)return <main className="ilms-opening"><LpresBrand/>{error?<><p role="alert">{error}</p><button type="button" className="ilms-secondary" onClick={()=>{signOutIlms();router.replace("/login")}}>Return to sign in</button></>:<p role="status">Opening your workspace…</p>}</main>;
- const {data,ops,custody}=snapshot,role=data.user.role,items=permitted[role];
+ const {data,ops,custody,conversations}=snapshot,role=data.user.role,items=permitted[role];
  const slug=parts?.length===1?parts[0] as Section:parts?.length?"unknown":items[0];
  const current=items.includes(slug as Section)?slug as Section:null;
  const currentMeta=current?modules[current]:null;
@@ -103,7 +103,7 @@ export default function WorkspacePage(){
   {(current==="exchange"||current==="market")&&<ExchangePanel key={current} view={data} mode={current} run={run}/>}
   {current==="tracking"&&<TrackingWorkspace data={data} onAction={async(a,i)=>{if(!await run(a,i))throw Error("Could not save this update. Check the workspace message.")}}/>}
   {current==="support"&&<ExtensionPanel data={data} ops={ops} run={run}/>}
-  {current==="messages"&&<MessagesPanel data={data} ops={ops} run={run}/>}
+  {current==="messages"&&<MessagesPanel data={data} conversations={conversations} run={run}/>}
   {current==="notifications"&&<NotificationsPanel data={data} run={run}/>}
   {current==="access"&&<AccessPanel data={data} session={session}/>}
  </main>

@@ -187,7 +187,7 @@ export function ExchangePanel({view,mode,run}:Props) {
         </form>}
         {requestView?.id===q.id&&(inbound||outbound)&&<div className="space-y-2 rounded-lg bg-slate-50 p-3">
           <h4 className="font-medium">Listing conversation</h4>
-          <ul className="space-y-2">{view.messages.filter(x=>x.text.startsWith("[Exchange "+q.id+"] ")).slice().reverse().map(m=><li key={m.id} className="text-sm"><strong>{m.from===user.id?"You":view.users.find(x=>x.id===m.from)?.name??"Participant"}:</strong> {m.text.split("] ").slice(1).join("] ")}</li>)}</ul>
+          <ul className="space-y-2">{view.messages.filter(x=>x.context==="exchange:"+q.id||x.text.startsWith("[Exchange "+q.id+"] ")).sort((a,b)=>a.at.localeCompare(b.at)).map(m=><li key={m.id} className="text-sm"><strong>{m.from===user.id?"You":view.users.find(x=>x.id===m.from)?.name??"Participant"}:</strong> {m.context?m.text:m.text.split("] ").slice(1).join("] ")}</li>)}</ul>
           <form className="space-y-2" onSubmit={async e=>{e.preventDefault();const f=e.currentTarget;if(await doRun("trade.message",{...values(e),id:q.id},"Message sent."))f.reset();}}><Field title="Message"><textarea rows={2} name="detail" maxLength={438} className={field} required /></Field><button disabled={pending} className={cta}>Send message</button></form>
         </div>}
       </li>;

@@ -2,6 +2,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { Bell, CalendarDays, CircleHelp, ClipboardList, Mail, Send, ShieldCheck, Stethoscope, Users } from "lucide-react";
+import type { ConversationView } from "@/lib/ilms/communications";
 import { type Input,type View,roles,speciesList } from "@/lib/ilms/domain";
 import { type OperationsView,assistanceCategories,noticeSeverity } from "@/lib/ilms/operations";
 export type Run=(action:string,input:Input)=>Promise<boolean>;
@@ -33,7 +34,7 @@ export function HealthPanel({data,ops,run}:{data:View;ops:OperationsView;run:Run
  <Panel title={isFarmer?"Your health reports":"Health case queue"}>
  <label className="ilms-search">Find a health report<input type="search" value={term} onChange={e=>setTerm(e.target.value)} placeholder="Search by symptoms, status or reference"/></label>
  {list.length===0&&<Empty>No health reports to show.</Empty>}
- <div className="ilms-list">{list.map(c=><article key={c.id} className="ilms-entry"><header><div><h3>{data.animals.find(a=>a.id===c.animal)?.name??"Livestock health report"}</h3><small>Reference {c.id.slice(0,8).toUpperCase()}</small></div><span className="ilms-tag">{c.stage}</span></header>
+ <div className="ilms-list">{list.map(c=><article key={c.id} id={"case-"+c.id} className="ilms-entry"><header><div><h3>{data.animals.find(a=>a.id===c.animal)?.name??"Livestock health report"}</h3><small>Reference {c.id.slice(0,8).toUpperCase()}</small></div><span className="ilms-tag">{c.stage}</span></header>
  <p>{c.detail}</p>{c.info&&<small>{c.info.affected} affected · {c.info.deaths} deaths · Onset {display(c.info.onset)}</small>}
  {c.priority&&<p className="ilms-warn">Priority review requested. This is not a confirmed diagnosis.</p>}
  {c.verification&&<p><strong>Assessment:</strong> {c.verification}</p>}
@@ -76,23 +77,22 @@ export function ExtensionPanel({data,ops,run}:{data:View;ops:OperationsView;run:
  {role==="coordinator"&&<details><summary>Assign extension worker</summary><Form run={run} action="assign" base={{farmer:f.id}} submit="Save assignment"><Choice label="Worker" name="worker" options={workers}/></Form></details>}
  {role==="extension"&&<details><summary>Assist with recording livestock</summary><Form run={run} action="ops.assist" base={{farmer:f.id,kind:"animal",mode:"Group"}} submit="Register group" reset><label>Group name<input name="name" required/></label><Choice label="Species" name="species" options={simple(speciesList)}/><label>Animal count<input name="quantity" type="number" min={1} required/></label></Form><Form run={run} action="ops.assist" base={{farmer:f.id,kind:"record"}} submit="Save assisted observation" reset><Choice name="animal" label="Animal or group" options={data.animals.filter(a=>a.owner===f.id&&a.state==="active").map(a=>({value:a.id,label:a.name}))}/><Choice label="Record kind" name="activityKind" options={simple(["Production","Vaccination","Medication"])}/><label>Quantity<input name="quantity" type="number" min={1} required/></label>{note("Observation")}</Form></details>}
  </article>)}</div></Panel>}
- <Panel title={farmer?"Your support requests":"Support and field visits"}>{!ops.requests.length&&<Empty>No support requests to show.</Empty>}<div className="ilms-list">{ops.requests.map(r=><article key={r.id} className="ilms-entry"><header><h3>{r.info?.category??"Assistance request"}</h3><span className="ilms-tag">{r.info?.stage??r.state}</span></header><p>{r.detail}</p>{r.info?.due&&<small>Scheduled visit: {display(r.info.due)}</small>}{r.note&&<p>{r.note}</p>}
+ <Panel title={farmer?"Your support requests":"Support and field visits"}>{!ops.requests.length&&<Empty>No support requests to show.</Empty>}<div className="ilms-list">{ops.requests.map(r=><article key={r.id} id={"request-"+r.id} className="ilms-entry"><header><h3>{r.info?.category??"Assistance request"}</h3><span className="ilms-tag">{r.info?.stage??r.state}</span></header><p>{r.detail}</p>{r.info?.due&&<small>Scheduled visit: {display(r.info.due)}</small>}{r.note&&<p>{r.note}</p>}
  {r.info?.history.length?<details><summary>Request history</summary><ol>{r.info.history.map((h,i)=><li key={i}>{display(h.at)} · {h.event}{h.note&&": "+h.note}</li>)}</ol></details>:null}
  {farmer&&r.info?.stage==="Awaiting farmer response"&&<Form run={run} action="ops.request" base={{id:r.id,event:"Reply"}} submit="Send reply" reset>{note("Reply")}</Form>}
  {["extension","coordinator"].includes(role)&&r.info?.stage!=="Closed"&&<details><summary>Manage request</summary><Form run={run} action="ops.request" base={{id:r.id}} submit="Save update" reset><Choice label="Next action" name="event" options={simple(r.info?.stage==="Resolved"?["Closed"]:[...(role==="coordinator"?["Assign"]:[]),"In progress","Schedule visit","Awaiting farmer response","Referred","Resolved"])}/>{role==="coordinator"&&<label>Worker (for assignment)<select name="worker"><option value="">Select worker</option>{workers.map(w=><option key={w.value} value={w.value}>{w.label}</option>)}</select></label>}<label>Visit date (if scheduling)<input name="due" type="date" min={today()}/></label>{note("Update notes")}</Form></details>}
  </article>)}</div></Panel></div>
 }
-export function MessagesPanel({data,ops,run}:{data:View;ops:OperationsView;run:Run}){
+export function MessagesPanel({data,conversations,run}:{data:View;conversations:ConversationView;run:Run}){
  const [selected,setSelected]=useState("");
- const people=ops.contacts;
- const active=people.some(x=>x.id===selected)?selected:people[0]?.id;
- const messages=data.messages.filter(m=>m.from===active||m.to===active).sort((a,b)=>a.at.localeCompare(b.at));
- return <Panel title="Conversations">{people.length===0?<Empty>Contacts appear when you have an assignment, report or exchange request.</Empty>:<div className="ilms-chat"><label>Contact<select value={active} onChange={e=>setSelected(e.target.value)}>{people.map(p=><option key={p.id} value={p.id}>{p.name} · {roles[p.role]}</option>)}</select></label>
- <div className="ilms-messages" aria-label="Message history">{messages.length===0&&<Empty>No messages yet.</Empty>}{messages.map(m=><p key={m.id} className={m.from===data.user.id?"sent":""}><small>{m.from===data.user.id?"You":people.find(p=>p.id===m.from)?.name} · {display(m.at)}</small>{m.text}</p>)}</div>
- {active&&<Form run={run} action="message" base={{to:active}} submit="Send message" reset><label>Message<textarea name="detail" required maxLength={500} rows={2}/></label></Form>}</div>}</Panel>
+ const active=conversations.find(c=>c.id===selected)??conversations[0];
+ return <Panel title="Conversations">{!active?<Empty>Contacts appear when you have an assignment, report or exchange request.</Empty>:<div className="ilms-chat"><label>Conversation<select value={active.id} onChange={e=>setSelected(e.target.value)}>{conversations.map(c=><option key={c.id} value={c.id}>{c.title} · {c.person}{c.unread?" ("+c.unread+" unread)":""}</option>)}</select></label>
+ <div className="ilms-actions">{active.href&&<Link href={active.href}>Open related activity</Link>}{active.unread>0&&<button type="button" className="ilms-secondary" onClick={()=>void run("conversation.read",{context:active.id})}>Mark messages as read</button>}</div>
+ <div className="ilms-messages" aria-label="Message history">{!active.messages.length&&<Empty>No messages yet.</Empty>}{active.messages.map(m=><p key={m.id} className={m.from===data.user.id?"sent":""}><small>{m.from===data.user.id?"You":active.person} · {new Date(m.at).toLocaleString("en-NG",{timeZone:"Africa/Lagos"})}</small>{m.text}</p>)}</div>
+ {active.open?<Form key={active.id} run={run} action="conversation.send" base={{context:active.id}} submit="Send message" reset><label>Message<textarea name="detail" required maxLength={500} rows={2}/></label></Form>:<Empty>This conversation is preserved in your history.</Empty>}</div>}</Panel>
 }
 export function NotificationsPanel({data,run}:{data:View;run:Run}){
- return <Panel title="Activity notifications">{!data.notifications.length&&<Empty>You’re all caught up.</Empty>}<div className="ilms-list">{data.notifications.map(n=><article className="ilms-entry" key={n.id}><header><p>{n.text}</p><small>{display(n.at)}</small></header>{!n.read&&<button type="button" className="ilms-secondary" onClick={()=>void run("read",{id:n.id})}>Mark as read</button>}</article>)}</div></Panel>
+ return <Panel title="Activity notifications">{!data.notifications.length&&<Empty>You’re all caught up.</Empty>}<div className="ilms-list">{data.notifications.map(n=><article className="ilms-entry" key={n.id}><header><p>{n.text}</p><small>{display(n.at)}</small></header>{n.link&&<Link href={n.link}>Open activity</Link>}{!n.read&&<button type="button" className="ilms-secondary" onClick={()=>void run("read",{id:n.id})}>Mark as read</button>}</article>)}</div></Panel>
 }
 export function overviewRows(data:View,ops:OperationsView){
  if(data.user.role==="farmer")return [{title:"Livestock",count:data.animals.filter(a=>a.owner===data.user.id&&a.state==="active").reduce((n,a)=>n+(a.tag?1:a.untagged),0),icon:ClipboardList,href:"livestock"},{title:"Unresolved health reports",count:ops.health.filter(c=>c.stage!=="Closed").length,icon:Stethoscope,href:"health"},{title:"Assistance requests",count:ops.requests.filter(c=>c.state!=="Closed").length,icon:CircleHelp,href:"support"}];
