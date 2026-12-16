@@ -44,6 +44,10 @@ function jurisdiction(s:ProductState,session:IlmsSession,owner:string){
 function snapshot(s:ProductState,session:IlmsSession,role:Role){
  const a=session.id;
  const data=tradeView(s,a);
+ if(role==="value"||role==="supervisor"){
+  data.listings=data.listings.filter(l=>jurisdiction(s,session,l.owner));
+  data.exchanges=data.exchanges.filter(e=>data.listings.some(l=>l.id===e.listing));
+ }
  const track=scopeTracking(s,a);
  const ops=operationView(s,a);
  const privileged=role==="admin";
@@ -73,6 +77,7 @@ export const workspaceService={
   const {session,role}=scopedSession();
   const s=loadState();synchronize(s,session,role);const actor=session.id;
   if(["ping","access","profile","report","case","notice","publish","support","visit","announce"].includes(action))throw Error("This action is unavailable in the workspace.");
+  if((role==="value"||role==="supervisor")&&action==="trade.status"){const l=s.listings.find(x=>x.id===input.id);if(!l||!jurisdiction(s,session,l.owner))throw Error("Listing outside your jurisdiction.");}
   if(action==="assign"&&(!jurisdiction(s,session,input.worker)||!jurisdiction(s,session,input.farmer)))throw Error("Choose users in your jurisdiction.");
   if(action==="message"&&!operationView(s,actor).contacts.some(x=>x.id===input.to))throw Error("This contact is outside your assignment.");
   let next:ProductState;

@@ -80,9 +80,9 @@ export default function WorkspacePage(){
  <a className="ilms-skip" href="#workspace-content">Skip to content</a>
  <header className="ilms-top">
   <Link href="/workspace" aria-label="ILMS workspace"><LpresBrand size={36}/></Link>
-  <div className="ilms-top-actions"><Link href={href("notifications")} aria-label={unread?"Notifications, "+unread+" unread":"Notifications"} className="ilms-icon"><Bell size={20} aria-hidden/>{unread>0&&<i/>}</Link><Link href="/account" aria-label="Your account" className="ilms-account"><UserRound size={17} aria-hidden/><span>{name}</span></Link><button type="button" className="ilms-icon ilms-menu" aria-label={menu?"Close navigation":"Open navigation"} aria-expanded={menu} aria-controls="workspace-nav" onClick={()=>setMenu(!menu)}>{menu?<X size={22}/>:<Menu size={22}/>}</button></div>
+  <div className="ilms-top-actions"><Link href={href("notifications")} aria-label={unread?"Notifications, "+unread+" unread":"Notifications"} className="ilms-icon"><Bell size={20} aria-hidden/>{unread>0&&<i/>}</Link><Link href="/workspace/messages" aria-label="Messages" className="ilms-icon ilms-header-messages"><MessageSquare size={19} aria-hidden/></Link><Link href="/account" aria-label="Your account" className="ilms-account"><UserRound size={17} aria-hidden/><span>{name}</span></Link><button type="button" className="ilms-icon ilms-menu" aria-label={menu?"Close navigation":"Open navigation"} aria-expanded={menu} aria-controls="workspace-nav" onClick={()=>setMenu(!menu)}>{menu?<X size={22}/>:<Menu size={22}/>}</button></div>
  </header>
- <div className="ilms-grid">
+ <div className={role==="farmer"?"ilms-grid ilms-farmer":"ilms-grid"}>
  <aside className={menu?"ilms-side show":"ilms-side"}>
   <div className="ilms-role"><small>YOUR WORKSPACE</small><strong>{roles[role]}</strong></div>
   <nav id="workspace-nav" aria-label="Workspace navigation">{nav.map(s=>{const Icon=modules[s].icon;return <Link key={s} href={href(s)} aria-current={current===s?"page":undefined} onClick={()=>{setMenu(false);setError("");setStatus("")}}><Icon size={18} aria-hidden/>{modules[s].label}</Link>})}</nav>
@@ -107,5 +107,6 @@ export default function WorkspacePage(){
   {current==="notifications"&&<NotificationsPanel data={data} run={run}/>}
   {current==="access"&&<AccessPanel data={data} session={session}/>}
  </main>
- </div></div>
+ </div>{role==="farmer"&&<nav className="ilms-bottom" aria-label="Quick navigation">{(["overview","livestock","records","exchange"] as const).map(s=>{const Icon=modules[s].icon;return <Link key={s} href={href(s)} aria-current={current===s?"page":undefined} onClick={()=>{setMenu(false);setStatus("");setError("")}}><Icon size={19} aria-hidden/><span>{s==="overview"?"Home":s==="records"?"Records":s==="exchange"?"Exchange":"Livestock"}</span></Link>})}
+ <button type="button" aria-expanded={menu} aria-controls="workspace-nav" onClick={()=>setMenu(!menu)}>{menu?<X size={19} aria-hidden/>:<Menu size={19} aria-hidden/>}<span>{menu?"Close":"More"}</span></button></nav>}</div>
 }
