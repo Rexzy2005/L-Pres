@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { kinds, population, speciesList, type Input, type View } from "@/lib/ilms/domain";
 import {
   accountTotals, activities, formatNaira, livestockCount, livestockDetails, localToday, productionOptions, stockRows,
@@ -170,19 +170,24 @@ export function LivestockPanel({data,run,section}:Props) {
 function Operation({title,action,run,close,children}:{title:string;action:string;run:Props["run"];close:()=>void;children:ReactNode}) {
   const [sending,setSending]=useState(false);
   const [error,setError]=useState("");
+  const inFlight=useRef(false);
+  const attempt=useRef({ fingerprint:"", token:"" });
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
-    if(sending)return;
+    if(inFlight.current)return;
+    inFlight.current=true;
     setSending(true);setError("");
     try{
       const fields:Input={};
       new FormData(e.currentTarget).forEach((value,key)=>{fields[key]=String(value);});
-      fields.token=globalThis.crypto.randomUUID();
+      const fingerprint=JSON.stringify(fields);
+      if(attempt.current.fingerprint!==fingerprint)attempt.current={fingerprint,token:globalThis.crypto.randomUUID()};
+      fields.token=attempt.current.token;
       const result=await run(action,fields);
       if(result===false){setError("Could not save. Review the fields and try again.");return;}
       close();
     }catch(e){setError(e instanceof Error?e.message:"Could not save. Try again.");}
-    finally{setSending(false);}
+    finally{inFlight.current=false;setSending(false);}
   }
   return <form className={surface} onSubmit={submit}>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h3 className="text-lg font-semibold">{title}</h3><button type="button" className={secondary} onClick={close}>Cancel</button></div>
