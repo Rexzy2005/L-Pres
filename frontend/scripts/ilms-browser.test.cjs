@@ -20,13 +20,13 @@ test("guest lands on sign-in and can register without institutional privileges",
  const browser=await chromium.launch();
  try{
   const page=await browser.newPage({viewport:{width:360,height:780}});
-  await page.goto(base);
+  await page.goto(base,{waitUntil:"domcontentloaded"});
   await page.getByText("L-PRES Integrated Livestock Management System (ILMS)",{exact:true}).first().waitFor();
   assert.equal(await noOverflow(page),true);
   assert.equal(await page.locator('a[href="/ilms"]').count(),0);
-  await page.goto(base+"/workspace/health");
+  await page.goto(base+"/workspace/health",{waitUntil:"domcontentloaded"});
   await page.waitForURL("**/login");
-  await page.goto(base+"/register");
+  await page.goto(base+"/register",{waitUntil:"domcontentloaded"});
   await page.getByText("I rear livestock",{exact:true}).waitFor();
   assert.equal(await page.getByText("Administrator",{exact:true}).count(),0);
   await page.getByRole("radio",{name:/I rear livestock/}).check();
@@ -36,7 +36,7 @@ test("guest lands on sign-in and can register without institutional privileges",
   await page.getByRole("checkbox",{name:"I have read the privacy notice."}).check();
   await page.getByRole("button",{name:"Continue",exact:true}).click();
   await page.waitForURL("**/onboarding");
-  await page.reload();
+  await page.reload({waitUntil:"domcontentloaded"});
   await page.getByRole("heading",{name:"Set up your farm"}).waitFor();
   await page.getByLabel("Farm name").fill("Review Farm");
   await page.getByLabel("Local government area").selectOption("Bassa");
@@ -51,9 +51,9 @@ test("farmer report persists and reaches only an authorized health workspace", {
  const browser=await chromium.launch();
  try{
   const page=await browser.newPage({viewport:{width:360,height:780}});
-  await page.goto(base+"/login");
+  await page.goto(base+"/login",{waitUntil:"domcontentloaded"});
   await setAccount(page,"farmer");
-  await page.goto(base+"/workspace/health");
+  await page.goto(base+"/workspace/health",{waitUntil:"domcontentloaded"});
   await page.getByRole("heading",{name:"Animal health",exact:true}).waitFor();
   assert.equal(await noOverflow(page),true);
   await page.getByLabel("Animal or group").selectOption("cow");
@@ -61,15 +61,15 @@ test("farmer report persists and reaches only an authorized health workspace", {
   await page.getByLabel("Number affected").fill("1");
   await page.getByRole("button",{name:"Submit health report"}).click();
   await page.getByText("Reduced appetite this morning",{exact:true}).waitFor();
-  await page.reload();
+  await page.reload({waitUntil:"domcontentloaded"});
   await page.getByText("Reduced appetite this morning",{exact:true}).waitFor();
   await setAccount(page,"partner");
-  await page.reload();
+  await page.reload({waitUntil:"domcontentloaded"});
   await page.getByRole("heading",{name:"Page unavailable"}).waitFor();
   assert.equal(await page.getByText("Reduced appetite this morning",{exact:true}).count(),0);
   await setAccount(page,"health");
   await page.setViewportSize({width:1280,height:900});
-  await page.reload();
+  await page.reload({waitUntil:"domcontentloaded"});
   await page.getByText("Reduced appetite this morning",{exact:true}).waitFor();
   await page.getByRole("button",{name:"Start review"}).click();
   await page.getByText("In review",{exact:true}).waitFor();

@@ -13,7 +13,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
     <main className="min-h-dvh bg-[#f4f5ee] p-0 text-[#20291f] sm:p-4 lg:p-6">
       <div className="mx-auto grid min-h-[calc(100dvh-3rem)] max-w-[1320px] overflow-hidden bg-white sm:rounded-3xl lg:grid-cols-[.85fr_1.15fr]">
         <aside className="relative hidden flex-col justify-end overflow-hidden bg-[#173a28] p-10 text-white lg:flex xl:p-14">
-          <Image src="/images/taraba-cattle-herd.webp" alt="Cattle and farmers on a Nigerian livestock farm" fill priority sizes="40vw" className="object-cover" />
+          <Image src="/images/lpres-grazing-livestock.svg" alt="Cattle and goats grazing on Nigerian farmland" fill unoptimized sizes="40vw" className="object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#102d20] via-[#102d20]/35 to-transparent" />
           <div className="relative max-w-lg">
             <p className="mb-5 text-sm font-semibold tracking-wide text-[#dce9c9]">L-PRES ILMS</p>
