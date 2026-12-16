@@ -137,7 +137,7 @@ export function LivestockPanel({data,run,section}:Props) {
           <Field label="Lifecycle"><select className={field} value={status} onChange={e=>setStatus(e.target.value)}><option value="">Any status</option><option value="active">Active</option><option value="sold">Sold</option><option value="deceased">Deceased</option></select></Field>
           <Field label="Tracking"><select className={field} value={trackingFilter} onChange={e=>setTrackingFilter(e.target.value)}><option value="">Any tracking status</option><option value="paired">With device</option><option value="unpaired">Without device</option></select></Field>
         </>:<>
-          <Field label="Activity"><select className={field} value={kind} onChange={e=>setKind(e.target.value)}><option value="">Any activity</option>{[...new Set([...activities,...kinds,"Initial registration","Individual identification"])].map(k=><option key={k}>{k}</option>)}</select></Field>
+          <Field label="Activity"><select className={field} value={kind} onChange={e=>setKind(e.target.value)}><option value="">Any activity</option>{Array.from(new Set([...activities,...kinds,"Initial registration","Individual identification"])).map(k=><option key={k}>{k}</option>)}</select></Field>
           <Field label="From"><input type="date" className={field} value={from} onChange={e=>setFrom(e.target.value)}/></Field>
           <Field label="To"><input type="date" className={field} value={to} min={from} onChange={e=>setTo(e.target.value)}/></Field>
         </>}
@@ -176,7 +176,7 @@ function Operation({title,action,run,close,children}:{title:string;action:string
     setSending(true);setError("");
     try{
       const fields:Input={};
-      for(const [key,value] of new FormData(e.currentTarget).entries())fields[key]=String(value);
+      new FormData(e.currentTarget).forEach((value,key)=>{fields[key]=String(value);});
       fields.token=globalThis.crypto.randomUUID();
       const result=await run(action,fields);
       if(result===false){setError("Could not save. Review the fields and try again.");return;}
