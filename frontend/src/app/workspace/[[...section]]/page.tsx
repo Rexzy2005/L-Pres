@@ -11,18 +11,20 @@ import { roles,type Input,type Role } from "@/lib/ilms/domain";
 import { AccessPanel } from "@/components/ilms/access-panel";
 import { AdvisoryPanel,Empty,ExtensionPanel,HealthPanel,MessagesPanel,NotificationsPanel,overviewRows,Panel } from "@/components/ilms/operations-panel";
 import { LivestockPanel } from "@/components/ilms/livestock";
+import { InstitutionReport } from "@/components/ilms/institution-report";
 import { CustodyPanel } from "@/components/ilms/custody-panel";
 import { ExchangePanel } from "@/components/ilms/exchange";
 import { TrackingWorkspace } from "@/components/ilms/tracking/tracking-workspace";
 import "./workspace.css";
 
-type Section="overview"|"livestock"|"records"|"finance"|"reports"|"health"|"advisories"|"exchange"|"market"|"tracking"|"support"|"messages"|"notifications"|"access";
+type Section="overview"|"livestock"|"records"|"finance"|"reports"|"institutional-reports"|"health"|"advisories"|"exchange"|"market"|"tracking"|"support"|"messages"|"notifications"|"access";
 const modules:Record<Section,{label:string;icon:LucideIcon;summary:string}>={
  overview:{label:"Overview",icon:House,summary:"Your activity and next steps."},
  livestock:{label:"Livestock",icon:Tractor,summary:"Register and manage your animals and groups."},
  records:{label:"Farm records",icon:ClipboardList,summary:"Log activities and review your record history."},
  finance:{label:"Finances",icon:Wallet,summary:"Track farm income, expenses and outstanding balances."},
  reports:{label:"Reports",icon:BookOpen,summary:"Review and export records you are authorized to use."},
+ "institutional-reports":{label:"Reports",icon:BookOpen,summary:"Review and export scoped operational indicators."},
  health:{label:"Animal health",icon:Stethoscope,summary:"Report concerns and follow up on livestock health."},
  advisories:{label:"Advisories",icon:BookOpen,summary:"Review important updates for your area."},
  exchange:{label:"Resource exchange",icon:Store,summary:"Find feed resources and share processed manure."},
@@ -39,7 +41,7 @@ const permitted:Record<Role,Section[]>={
  partner:["market","messages","notifications"],
  extension:["overview","support","health","tracking","messages","notifications"],
  health:["overview","health","advisories","messages","notifications"],
- supervisor:["overview","health","advisories","support","exchange","market","access","messages","notifications"],
+ supervisor:["overview","health","advisories","support","exchange","market","institutional-reports","access","messages","notifications"],
  value:["overview","exchange","market","messages","notifications"],
  coordinator:["overview","support","messages","notifications"],
  security:["overview","tracking","messages","notifications"],
@@ -98,6 +100,7 @@ export default function WorkspacePage(){
    <Panel title="Needs your attention">{data.notifications.filter(n=>!n.read).length===0?<Empty>No unread notifications.</Empty>:<div className="ilms-list">{data.notifications.filter(n=>!n.read).slice(0,4).map(n=><Link className="ilms-entry" key={n.id} href="/workspace/notifications">{n.text}</Link>)}</div>}</Panel>
   </div>}
   {(current==="livestock"||current==="records"||current==="finance"||current==="reports")&&<div className="ilms-stack"><LivestockPanel key={current} section={current} data={data} run={run}/>{current==="livestock"&&<CustodyPanel data={data} transfer={custody} run={run}/>}</div>}
+  {current==="institutional-reports"&&<InstitutionReport data={data} ops={ops} run={run}/>}
   {current==="health"&&<HealthPanel data={data} ops={ops} run={run}/>}
   {current==="advisories"&&<AdvisoryPanel data={data} ops={ops} run={run}/>}
   {(current==="exchange"||current==="market")&&<ExchangePanel key={current} view={data} mode={current} run={run}/>}

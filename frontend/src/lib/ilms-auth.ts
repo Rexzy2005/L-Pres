@@ -159,6 +159,18 @@ export const ilmsAuth = {
     const state = data();
     persist({ ...state, accounts: state.accounts.map(account => account.id === id ? { ...account, active } : account) });
   },
+  async updateManagedScope(id: string, area: string, role?: IlmsDomainRole): Promise<void> {
+    const manager = getIlmsSession();
+    if (manager?.domainRole !== "admin" || !manager.permissions?.includes("manage-accounts") || manager.id === id) throw new Error("Only a separate account administrator can change account assignments.");
+    const target = (await ilmsAuth.listAccounts()).find(account => account.id === id);
+    if (!target || !["market-partner", "extension-worker", "lpres-admin"].includes(target.role)) throw new Error("Choose an institutional account in your scope.");
+    if (!(plateauLgas as readonly string[]).includes(area) || manager.jurisdiction?.length && !manager.jurisdiction.includes(area)) throw new Error("Choose a jurisdiction within your authorization.");
+    if (target.role === "lpres-admin" && (!role || !["health","supervisor","value","coordinator","security","admin"].includes(role))) throw new Error("Select an authorized staff responsibility.");
+    if (target.role === "lpres-admin" && target.domainRole === "admin" && role !== "admin") throw new Error("Remove account delegation through the designated governance process before reassigning the administrator.");
+    if (role === "admin" && target.domainRole !== "admin") throw new Error("Administrator delegation cannot be granted by this form.");
+    const state = data();
+    persist({...state,accounts:state.accounts.map(x=>x.id===id?{...x,jurisdiction:[area],lga:undefined,domainRole:x.role==="lpres-admin"?role:undefined}:x)});
+  },
   async updateProfile(fullName: string): Promise<IlmsSession> {
     const session = getIlmsSession();
     const name = fullName.trim();

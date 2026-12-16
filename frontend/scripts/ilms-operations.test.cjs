@@ -69,3 +69,15 @@ test("only exchange participants can access contextual messages; sent and read a
  assert.equal(threads(s,"crop").find(x=>x.id===thread.id).unread,0);
  assert.equal(s.notifications[0].read,false);
 });
+
+test("group transfer moves only the approved unidentified quantity",()=>{
+ let s=c(seed(),"neighbour","custody.code",{});
+ const code=cv(s,"neighbour").code;
+ assert.throws(()=>c(s,"farmer","custody.offer",{animal:"goats",code,quantity:"13"}),/quantity/i);
+ s=c(s,"farmer","custody.offer",{animal:"goats",code,quantity:"3"});
+ const transfer=cv(s,"neighbour").offers[0];
+ s=c(s,"neighbour","custody.accept",{id:transfer.id});
+ assert.equal(s.animals.find(a=>a.id==="goats").untagged,9);
+ assert.equal(s.animals.find(a=>a.owner==="neighbour"&&a.species==="Goats").untagged,3);
+ assert.equal(population(s.animals),population(seed().animals));
+});

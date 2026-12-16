@@ -124,6 +124,7 @@ export function operationTransition(previous:State, actor:string, action:string,
   const note=required(input.note,"request note");
   d.history.push(event(next,note));r.note=note;break;
  }
+ case "ops.export": allow("supervisor"); break;
  case "ops.verify":{
   allow("supervisor");const f=s.users.find(x=>x.id===input.id&&x.role==="farmer");
   assert(f&&inArea(f.id),"Farmer outside your jurisdiction.");ops.verified[f.id]=required(input.note,"verification reference",160);break;
