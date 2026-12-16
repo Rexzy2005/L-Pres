@@ -141,7 +141,7 @@ export function livestockTransition(previous:State,actor:string,action:string,i:
     if(due&&due<effective)fail("The follow-up date must be on or after the activity.");
     const active=s.incidents.some(x=>x.animal===animal?.id&&x.state==="Open");
     if(activity==="Livestock sale"&&active)fail("Resolve the missing livestock report before confirming a sale.");
-    const unit=trim(i.unit,30); let quantity=1; let stock:string|undefined; let kind:Entry["kind"]=legacyKind[activity]??"Production";
+    let unit=trim(i.unit,30); let quantity=1; let stock:string|undefined; let kind:Entry["kind"]=legacyKind[activity]??"Production";
     let entryNote=note;
     if(activity==="Group movement"){
       if(!animal)fail("Choose the source animal or group.");
@@ -175,7 +175,8 @@ export function livestockTransition(previous:State,actor:string,action:string,i:
         const next=Math.round((row.quantity+change)*1000)/1000;
         if(next<0)fail("Not enough stock for this activity. Record a missing purchase or an authorized correction first.");
         if(stock==="farm-kg")s.feed[actor]=next;else row.quantity=next;
-        entryNote=row.name+" ("+row.unit+")"+(note?" · "+note:"");
+        unit=row.unit;
+        entryNote=row.name+(note?" · "+note:"");
       }
     }else if(activity==="Illness"){
       entryNote=required(i.note,"what you observed");
