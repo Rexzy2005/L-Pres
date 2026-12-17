@@ -13,7 +13,7 @@ function attachment(input:Input):CaseAttachment|undefined {
  const raw=input.attachment.slice(prefix.length);
  assert(/^[A-Za-z0-9+/]+={0,2}$/.test(raw)&&raw.length%4===0,"Invalid attachment encoding.");
  const signature=atob(raw.slice(0,16));
- const verified=mime==="image/jpeg"?signature.startsWith("\xFF\xD8\xFF"):mime==="image/png"?signature.startsWith("\x89PNG\r\n\x1a\\n"):mime==="image/webp"?signature.startsWith("RIFF")&&signature.slice(8)==="WEBP":signature.startsWith("%PDF-");
+ const verified=mime==="image/jpeg"?signature.startsWith("\xFF\xD8\xFF"):mime==="image/png"?signature.startsWith("\x89PNG\r\n\x1a\n"):mime==="image/webp"?signature.startsWith("RIFF")&&signature.slice(8)==="WEBP":signature.startsWith("%PDF-");
  assert(verified,"The attachment content does not match its file type.");
  return {name:required(input.attachmentName,"attachment name",160),mime,data:input.attachment};
 }
@@ -43,7 +43,7 @@ export function operationTransition(previous:State, actor:string, action:string,
  const inArea=(owner:string)=>s.users.some(x=>x.id===owner&&x.area===u.area);
  const inScope=(owner:string)=>owner===actor||inArea(owner);
  const event=(name:string,note?:string):History=>({by:actor,at:now(),event:name,note});
- const notify=(to:string,text:string)=>s.notifications.unshift({id:id(),to,text,at:now(),read:false});
+ const notify=(to:string,text:string,link?:string)=>s.notifications.unshift({id:id(),to,text,at:now(),read:false,link});
  switch(action){
  case "ops.report": {
   allow("farmer");
@@ -57,7 +57,7 @@ export function operationTransition(previous:State, actor:string, action:string,
   const caseId=id();
   s.cases.unshift({id:caseId,owner:actor,animal:animal.id,detail:required(input.detail,"symptoms",500),stage:"Submitted",verification:""});
   ops.health[caseId]={affected,deaths,onset,severity:input.severity,attachment:attachment(input),history:[event("Submitted")]};
-  s.users.filter(x=>x.enabled&&x.role==="health"&&x.area===u.area).forEach(x=>notify(x.id,"An animal health report is awaiting review."));
+  s.users.filter(x=>x.enabled&&x.role==="health"&&x.area===u.area).forEach(x=>notify(x.id,"An animal health report is awaiting review.","/workspace/health#case-"+caseId));
   break;
  }
  case "ops.health": {
@@ -71,19 +71,19 @@ export function operationTransition(previous:State, actor:string, action:string,
    assert(c.stage!=="Closed"&&(h.worker===actor||s.assignments[c.owner]===actor),"This case is not assigned to you.");
    const reviewer=s.users.find(x=>x.id===input.reviewer&&x.enabled&&x.role==="health"&&x.area===u.area);
    assert(reviewer,"Choose an animal health officer in your jurisdiction.");
-   h.reviewer=reviewer.id;c.stage="Referred";notify(reviewer.id,"An extension worker referred an animal health case.");
+   h.reviewer=reviewer.id;c.stage="Referred";notify(reviewer.id,"An extension worker referred an animal health case.","/workspace/health#case-"+c.id);
   }
   else if(op==="Field observation"){allow("extension");assert((h.worker===actor||s.assignments[c.owner]===actor)&&c.stage!=="Closed","This case is not assigned to you.");}
   else {
    allow("health");assert(c.stage!=="Closed","This report is closed.");
    if(op==="Start review"){assert(c.stage==="Submitted","This report is already being reviewed.");c.stage="In review";}
-   else if(op==="Refer to extension"){assert(c.stage!=="Submitted","Start the review first.");const officer=s.users.find(x=>x.id===input.worker&&x.enabled&&x.role==="extension"&&x.area===u.area);assert(officer,"Choose a worker in your jurisdiction.");h.worker=officer.id;c.stage="Referred";notify(officer.id,"You have an animal health follow-up.");}
+   else if(op==="Refer to extension"){assert(c.stage!=="Submitted","Start the review first.");const officer=s.users.find(x=>x.id===input.worker&&x.enabled&&x.role==="extension"&&x.area===u.area);assert(officer,"Choose a worker in your jurisdiction.");h.worker=officer.id;c.stage="Referred";notify(officer.id,"You have an animal health follow-up.","/workspace/health#case-"+c.id);}
    else if(op==="Close report"){assert(c.stage!=="Submitted","Start the review first.");c.stage="Closed";c.verification=required(input.note,"professional assessment");}
    else {assert(c.stage!=="Submitted","Start the review first.");assert(["Information requested","Professional assessment"].includes(op),"Unknown case action.");}
   }
   h.history.push(event(op,op==="Start review"?undefined:required(input.note,"case note")));
-  if(c.owner!==actor)notify(c.owner,"Health report: "+op.toLowerCase()+".");
-  else s.users.filter(x=>x.enabled&&x.role==="health"&&x.area===u.area).forEach(x=>notify(x.id,"The farmer responded to a health report."));
+  if(c.owner!==actor)notify(c.owner,"Health report: "+op.toLowerCase()+".","/workspace/health#case-"+c.id);
+  else s.users.filter(x=>x.enabled&&x.role==="health"&&x.area===u.area).forEach(x=>notify(x.id,"The farmer responded to a health report.","/workspace/health#case-"+c.id));
   break;
  }
  case "ops.risk": {
@@ -127,23 +127,23 @@ export function operationTransition(previous:State, actor:string, action:string,
   const assigned=s.assignments[actor]??"", request=id();
   s.support.unshift({id:request,owner:actor,detail:required(input.detail,"request description"),assigned,state:"Open",note:""});
   ops.requests[request]={category,stage:assigned?"Assigned":"Submitted",history:[event("Submitted")]};
-  if(assigned)notify(assigned,"A farmer has requested assistance.");
-  else s.users.filter(x=>x.enabled&&x.role==="coordinator"&&x.area===u.area).forEach(x=>notify(x.id,"An assistance request is awaiting assignment."));
+  if(assigned)notify(assigned,"A farmer has requested assistance.","/workspace/support#request-"+request);
+  else s.users.filter(x=>x.enabled&&x.role==="coordinator"&&x.area===u.area).forEach(x=>notify(x.id,"An assistance request is awaiting assignment.","/workspace/support#request-"+request));
   break;
  }
  case "ops.request":{
   const r=s.support.find(x=>x.id===input.id);assert(r,"Request unavailable.");
   const d=ops.requests[r.id]??={category:"Other assistance",stage:"Submitted",history:[]};
   const next=input.event;
-  if(next==="Reply"){assert(r.owner===actor&&d.stage==="Awaiting farmer response","No response is requested.");d.stage="In progress";if(r.assigned)notify(r.assigned,"The farmer replied to an assistance request.");}
+  if(next==="Reply"){assert(r.owner===actor&&d.stage==="Awaiting farmer response","No response is requested.");d.stage="In progress";if(r.assigned)notify(r.assigned,"The farmer replied to an assistance request.","/workspace/support#request-"+r.id);}
   else {
    allow("extension","coordinator");
    assert(r.assigned===actor||u.role==="coordinator"&&inArea(r.owner),"Request outside your assignment.");
    assert(!["Closed","Resolved"].includes(d.stage)||d.stage==="Resolved"&&next==="Closed","This request is resolved.");
    if(next==="Schedule visit"){d.due=calendar(input.due,"visit date");assert(d.due>=now().slice(0,10),"Choose today or a future visit date.");r.state="Scheduled";d.stage="In progress";}
-   else if(next==="Assign"){allow("coordinator");const w=s.users.find(x=>x.id===input.worker&&x.enabled&&x.role==="extension"&&x.area===u.area);assert(w,"Choose a worker in your jurisdiction.");r.assigned=w.id;d.stage="Assigned";notify(w.id,"An assistance request has been assigned to you.");}
+   else if(next==="Assign"){allow("coordinator");const w=s.users.find(x=>x.id===input.worker&&x.enabled&&x.role==="extension"&&x.area===u.area);assert(w,"Choose a worker in your jurisdiction.");r.assigned=w.id;d.stage="Assigned";notify(w.id,"An assistance request has been assigned to you.","/workspace/support#request-"+r.id);}
    else {assert(["In progress","Awaiting farmer response","Referred","Resolved","Closed"].includes(next),"Invalid request status.");d.stage=next;r.state=["Resolved","Closed"].includes(next)?"Closed":"Open";}
-   notify(r.owner,"Assistance request: "+d.stage.toLowerCase()+".");
+   notify(r.owner,"Assistance request: "+d.stage.toLowerCase()+".","/workspace/support#request-"+r.id);
   }
   const note=required(input.note,"request note");
   d.history.push(event(next,note));r.note=note;break;
