@@ -12,7 +12,7 @@ export type TrackingEventKind = "gate-entry" | "gate-exit" | "boundary-exit" | "
 export type TrackingEvent = {id:string; kind:TrackingEventKind; at:string};
 export type TrackingBoundary = {id:string; owner:string; device:string; name:string; latitude:number; longitude:number; metres:number; enabled:boolean};
 export type IncidentOutcome = "recovered" | "not-recovered" | "referred" | "duplicate";
-export type IncidentUpdate = {id:string; at:string; role:"Farmer"|"Security officer"|"Extension worker"; kind:"reported"|"update"|"resolved"; text:string};
+export type IncidentUpdate = {id:string; at:string; role:"Farmer"|"Security officer"|"Extension worker"; kind:"reported"|"update"|"resolved"|"reopened"; text:string};
 export type TrackingDevice = {
   id: string;
   owner: string;
@@ -128,7 +128,7 @@ export function locationHistory(points: TrackingPoint[]) {
   });
 }
 
-export const trackingActions = ["pair", "detach-tracker", "reassign-tracker", "missing", "recover", "incident-update", "boundary-save", "boundary-remove", "tracking-preferences"] as const;
+export const trackingActions = ["pair", "detach-tracker", "reassign-tracker", "missing", "recover", "incident-update", "incident-reopen", "boundary-save", "boundary-remove", "tracking-preferences"] as const;
 export type TrackingAction = (typeof trackingActions)[number];
 
 export function isTrackingAction(action: string): action is TrackingAction {
@@ -222,14 +222,22 @@ export function applyTracking(data: TrackingState, context: Context) {
     if (worker) notify(worker, "An assigned farm reported missing livestock.");
     return;
   }
-  if (action === "recover" || action === "incident-update") {
+  if (action === "recover" || action === "incident-update" || action === "incident-reopen") {
     const scope = user.role === "security" ? data.trackingScopes?.[actor] : undefined;
-    const incident = data.incidents.find(x => x.id === input.id && x.state === "Open" &&
+    const incident = data.incidents.find(x => x.id === input.id && (action==="incident-reopen"?x.state==="Closed"&&x.outcome!=="duplicate":x.state==="Open") &&
       ((farmer && x.owner === actor) || scope?.ownerIds.includes(x.owner) || action==="incident-update"&&user.role==="extension"&&data.assignments[x.owner]===actor));
     if (!incident) throw new Error("This incident is not available to your account.");
     const role=farmer?"Farmer":user.role==="security"?"Security officer":"Extension worker";
     const comment=(input.note??"").trim(), at=now();
-    if(comment.length>500||action==="incident-update"&&!comment)throw new Error("Enter an update of 500 characters or fewer.");
+    if(comment.length>500||(action==="incident-update"||action==="incident-reopen")&&!comment)throw new Error("Enter an update of 500 characters or fewer.");
+    if(action==="incident-reopen"){
+      incident.state="Open";
+      incident.resolvedAt=undefined;
+      incident.outcome=undefined;
+      (incident.timeline??=[]).push({id:id(),at,role,kind:"reopened",text:comment});
+      if(actor!==incident.owner&&(data.trackingPreferences?.[incident.owner]??defaults).incidentNotifications)notify(incident.owner,"A livestock security incident was reopened.");
+      return;
+    }
     if(action==="incident-update"){
       (incident.timeline??=[]).push({id:id(),at,role,kind:"update",text:comment});
       if(actor!==incident.owner&&(data.trackingPreferences?.[incident.owner]??defaults).incidentNotifications)notify(incident.owner,"A livestock security incident has an update.");
