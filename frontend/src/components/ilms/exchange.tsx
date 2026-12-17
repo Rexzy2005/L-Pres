@@ -53,8 +53,10 @@ export function ExchangePanel({view,mode,run}:Props) {
   const requestView=requests.find(x=>x.id===requestSelected);
   useEffect(()=>{
     const openRequested=()=>{
-      const id=new URLSearchParams(window.location.search).get("request");
+      const params=new URLSearchParams(window.location.search);
+      const id=params.get("request"), listing=params.get("listing");
       if(id){setRequestSelected(id);setTab("requests");setSelected("");setEditing(null);}
+      else if(listing){setSelected(listing);setTab("listings");setEditing(null);setRequestSelected("");}
     };
     openRequested();window.addEventListener("popstate",openRequested);
     return ()=>window.removeEventListener("popstate",openRequested);
