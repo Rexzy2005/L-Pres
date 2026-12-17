@@ -58,6 +58,7 @@ export function StaffPanel({panel,data,staff,session,run}:{panel:"registry"|"org
     {!entries.length&&<Empty>No organizations match your filters.</Empty>}<ul className="ilms-list">{entries.map(o=>{
      const memberships=staff.memberships.filter(m=>m.organization===o.id);
      return <li className="ilms-entry" key={o.id}><header><div><h3>{o.name}</h3><small>{o.area} · Updated {time(o.updatedAt)}</small></div><span className="ilms-tag">{o.status}</span></header><p>{o.reason}</p>
+      <details><summary>Edit organization</summary><ActionForm run={run} action="staff.organization.edit" base={{id:o.id}} button="Save organization"><div className="ilms-fields"><label>Organization name<input name="name" defaultValue={o.name} required maxLength={100}/></label><Select label="Jurisdiction" name="area" defaultValue={o.area} options={opts(places)} required/></div></ActionForm></details>
       <details><summary>{o.status==="Approved"?"Suspend organization":"Approve organization"}</summary><ActionForm run={run} action="staff.organization.status" base={{id:o.id,status:o.status==="Approved"?"Suspended":"Approved"}} button={o.status==="Approved"?"Suspend organization":"Approve organization"}><label>Decision reason<textarea name="reason" rows={2} required maxLength={500}/></label></ActionForm></details>
       <details><summary>Manage representatives ({memberships.length})</summary><div className="mt-3 space-y-3">
         {memberships.map(m=><div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2.5" key={m.person}><div><strong>{m.name}</strong><p className={small}>{m.active?"Active membership":"Suspended membership"}</p></div><button type="button" className="ilms-secondary" disabled={!m.active&&o.status!=="Approved"} onClick={()=>void run("staff.membership",{id:o.id,person:m.person,active:String(!m.active)})}>{m.active?"Suspend membership":"Restore membership"}</button></div>)}
@@ -77,10 +78,11 @@ export function StaffPanel({panel,data,staff,session,run}:{panel:"registry"|"org
    {!entries.length&&<Empty>No reports match these filters.</Empty>}
    <ul className="ilms-list">{entries.map(c=><li className="ilms-entry" key={c.id}><header><div><h3>{c.subject}</h3><small>{c.category} · {time(c.openedAt)} · {c.id.slice(0,8).toUpperCase()}</small></div><span className="ilms-tag">{c.state}</span></header><p>{c.detail}</p>
     {c.replies.length>0&&<details><summary>Report history ({c.replies.length})</summary><ol>{c.replies.map((r,i)=><li key={i}><time dateTime={r.at}>{time(r.at)}</time> · {r.by===session.id?"You":r.by===c.reportBy?"Reporter":r.by===c.listedBy?"Other participant":"Review officer"}: {r.text}</li>)}</ol></details>}
+    {staff.mayReview&&<Link className="ilms-secondary" href={"/workspace/"+(c.resource==="Livestock"?"market":"exchange")+"?listing="+encodeURIComponent(c.listing)}>Open reported listing</Link>}
     {["Submitted","In review"].includes(c.state)&&staff.mayReview&&<details><summary>Review report</summary><ActionForm run={run} action="staff.complaint.review" base={{id:c.id}} button="Save review"><Select label="Review outcome" name="event" options={[{value:"review",label:"Start or continue review"},{value:"request-reply",label:"Request other participant’s response"},{value:"resolved",label:"Resolve"},{value:"dismissed",label:"Dismiss"}]} required/><label>Explain the decision<textarea name="note" rows={2} maxLength={500} required/></label></ActionForm></details>}
     {["Submitted","In review"].includes(c.state)&&(c.self||c.respondent)&&<details><summary>Add a response</summary><ActionForm run={run} action="staff.complaint.reply" base={{id:c.id}} button="Send response"><label>Response<textarea name="note" rows={2} maxLength={500} required/></label></ActionForm></details>}
    </li>)}</ul>
-   {!staff.mayReview&&<Link href="/workspace/exchange" className="ilms-secondary">Go to exchange</Link>}
+   {!staff.mayReview&&<Link href={session.role==="market-partner"?"/workspace/market":"/workspace/exchange"} className="ilms-secondary">Return to listings</Link>}
   </Panel>
  </div>;
 }
