@@ -3,7 +3,7 @@ import type { Input, State } from "./domain";
 
 type Organization = {id:string; name:string; area:string; status:"Pending"|"Approved"|"Suspended"; reason:string; updatedAt:string};
 type Membership = {organization:string; person:string; active:boolean; updatedAt:string};
-type Complaint = {id:string; reportBy:string; listedBy:string; area:string; subject:string; listing:string; exchange?:string; category:string; detail:string; openedAt:string; state:"Submitted"|"In review"|"Resolved"|"Dismissed"; ownerCanRespond:boolean; replies:{by:string; at:string; text:string}[]};
+type Complaint = {id:string; reportBy:string; listedBy:string; area:string; subject:string; listing:string; resource?:State["listings"][number]["resource"]; exchange?:string; category:string; detail:string; openedAt:string; state:"Submitted"|"In review"|"Resolved"|"Dismissed"; ownerCanRespond:boolean; replies:{by:string; at:string; text:string}[]};
 type StaffStore = {organizations:Organization[]; memberships:Membership[]; grants:Record<string,string[]>; complaints:Complaint[]};
 type Extended = State & {staffAdministration?:StaffStore};
 export const permissions = ["manage-accounts","manage-organizations","manage-staff-permissions"] as const;
@@ -34,6 +34,7 @@ export function staffPermissions(s:State,session:IlmsSession):string[]{
 }
 const has=(s:State,session:IlmsSession,permission:string)=>staffPermissions(s,session).includes(permission);
 const organizationsAllowed=(s:State,session:IlmsSession)=>has(s,session,"manage-organizations")||has(s,session,"manage-accounts");
+const canDelegate=(s:State,session:IlmsSession)=>!session.jurisdiction?.length&&(has(s,session,"manage-staff-permissions")||has(s,session,"manage-accounts"));
 export function assertMarketAccess(s:State,session:IlmsSession){
  if(session.role!=="market-partner")return;
  const store=data(s);
@@ -59,6 +60,7 @@ export function staffView(s:State,session:IlmsSession){
   complaints:store.complaints.filter(c=>c.reportBy===session.id||c.listedBy===session.id&&c.ownerCanRespond||staff&&scope(s,session,c.area)).map(c=>({...c,self:c.reportBy===session.id,respondent:c.listedBy===session.id})),
   delegates:has(s,session,"manage-staff-permissions")||has(s,session,"manage-accounts")?Object.fromEntries(Object.entries(store.grants).filter(([id])=>{const area=areaFor(s,id);return !!area&&scope(s,session,area)})):{},
   mayReview:staff,
+  mayDelegate:canDelegate(s,session),
   mayManageOrganizations:organizationsAllowed(s,session),
   permissions:staffPermissions(s,session),
  };
@@ -80,6 +82,16 @@ export function staffTransition(previous:State,session:IlmsSession,action:string
   check(!store.organizations.some(o=>o.name.toLowerCase()===name.toLowerCase()&&o.area===area),"This organization already exists in this area.");
   store.organizations.push({id:uid(),name,area,status:"Pending",reason:"Awaiting review",updatedAt:stamp()});
   audit="Created organization for approval";
+ }else if(action==="staff.organization.edit"){
+  check(organizationsAllowed(s,session),"Organization administration is not available to this account.");
+  const org=store.organizations.find(o=>o.id===input.id&&scope(s,session,o.area));
+  check(org,"Organization unavailable.");
+  const name=field(input.name,"organization name",100),area=field(input.area,"jurisdiction",60);
+  check(scope(s,session,area),"Choose an authorized jurisdiction.");
+  check(!store.organizations.some(o=>o.id!==org.id&&o.name.toLowerCase()===name.toLowerCase()&&o.area===area),"This organization already exists in this area.");
+  check(area===org.area||!store.memberships.some(m=>m.organization===org.id&&m.active),"Suspend active memberships before moving this organization to another jurisdiction.");
+  org.name=name;org.area=area;org.updatedAt=stamp();
+  audit="Updated organization profile";
  }else if(action==="staff.organization.status"){
   check(organizationsAllowed(s,session),"Organization administration is not available to this account.");
   const org=store.organizations.find(o=>o.id===input.id&&scope(s,session,o.area));
@@ -105,7 +117,7 @@ export function staffTransition(previous:State,session:IlmsSession,action:string
   audit=(active?"Activated":"Suspended")+" organization representative";
  }else if(action==="staff.permissions"){
   const held=staffPermissions(s,session);
-  check(held.includes("manage-staff-permissions")||held.includes("manage-accounts"),"Permission delegation is not available to this account.");
+  check(canDelegate(s,session),"Only a statewide account administrator can delegate permissions.");
   const target=s.users.find(u=>u.id===input.id&&u.role==="admin"&&u.enabled&&u.id!==actor);
   check(target&&scope(s,session,target.area),"Choose another administrator in your jurisdiction.");
   const permission=permissions.find(x=>x===input.permission);
@@ -126,7 +138,7 @@ export function staffTransition(previous:State,session:IlmsSession,action:string
   check(category,"Choose a report reason.");
   const area=areaFor(s,l.owner)??"Unassigned";
   const listedBy=e?(e.from===actor?e.to:e.from):l.owner;
-  store.complaints.unshift({id:uid(),reportBy:actor,listedBy,area,subject:l.title,listing:l.id,exchange:e?.id,category,detail:field(input.detail,"report details"),openedAt:stamp(),state:"Submitted",ownerCanRespond:false,replies:[]});
+  store.complaints.unshift({id:uid(),reportBy:actor,listedBy,area,subject:l.title,listing:l.id,resource:l.resource,exchange:e?.id,category,detail:field(input.detail,"report details"),openedAt:stamp(),state:"Submitted",ownerCanRespond:false,replies:[]});
   s.users.filter(u=>u.enabled&&["value","supervisor"].includes(u.role)&&u.area===area).forEach(u=>notify(u.id,"A listing or exchange report is awaiting review.","/workspace/complaints"));
   audit="Submitted listing or exchange report";
  }else if(action==="staff.complaint.review"||action==="staff.complaint.reply"){
