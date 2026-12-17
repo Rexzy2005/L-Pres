@@ -275,7 +275,7 @@ def institutional(db, now, farm_id, cow_id, buck_id):
     db.flush()
     db.add(ExtensionActivity(id=uid("visit"), farmer_id=user_id("crop"), worker_id=user_id("extension"),
                              district=DISTRICT, support_id=uid("support"), kind="visit", title="Dry-season record-keeping visit",
-                             note="Review the farm input log and collection schedule.", status="scheduled",
+                             note="Review the farm input log and collection schedule.", status="pending",
                              due_at=now+timedelta(days=2)))
 
 
