@@ -114,7 +114,7 @@ export default function WorkspacePage(){
   {current==="institutional-reports"&&<InstitutionReport data={data} ops={ops} run={run}/>}
   {current==="health"&&<HealthPanel data={data} ops={ops} run={run}/>}
   {current==="advisories"&&<AdvisoryPanel data={data} ops={ops} run={run}/>}
-  {(current==="exchange"||current==="market")&&(marketAvailable?<ExchangePanel key={current} view={data} mode={current} run={run}/>:<Panel title="Market access is not active"><Empty>Your organization and representative account must be approved before you can use this workspace.</Empty></Panel>)}}
+  {(current==="exchange"||current==="market")&&(marketAvailable?<ExchangePanel key={current} view={data} mode={current} run={run}/>:<Panel title="Market access is not active"><Empty>Your organization and representative account must be approved before you can use this workspace.</Empty></Panel>)}
   {current==="tracking"&&<TrackingWorkspace data={data} onAction={async(a,i)=>{if(!await run(a,i))throw Error("Could not save this update. Check the workspace message.")}}/>}
   {current==="support"&&<ExtensionPanel data={data} ops={ops} run={run}/>}
   {current==="messages"&&<ConversationCenter data={data} conversations={conversations} run={run}/>}
