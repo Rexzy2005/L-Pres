@@ -186,7 +186,11 @@ test("the normal mobile sign-in loads seeded accounts without crossing into live
     assert(cookies.every(c=>c.httpOnly&&c.sameSite==="Strict"));
     assert.equal((await api(page,"/auth/refresh","POST")).status,200);
     // The same browser subsequently authorizes as a normal account and clears the pitch cookies.
-    await register(page,"08002347184");
+    const setup=await browser.newPage();
+    await register(setup,"08002347184");
+    await setup.close();
+    const normalLogin=await api(page,"/auth/login","POST",{phone:"08002347184",password});
+    assert.equal(normalLogin.status,200);
     const regular=await api(page,"/farms");
     assert.equal(regular.status,200);
     assert(!farmssafe(regular.body).some(f=>f.id===seeded.id));
