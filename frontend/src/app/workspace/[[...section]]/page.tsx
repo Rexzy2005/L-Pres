@@ -65,6 +65,11 @@ export default function WorkspacePage(){
  const [menu,setMenu]=useState(false);
  const pending=useRef(false);
  const content=useRef<HTMLElement>(null);
+ const drawer=useRef<HTMLElement>(null);
+ const closeButton=useRef<HTMLButtonElement>(null);
+ const menuButton=useRef<HTMLButtonElement>(null);
+ const returnFocus=useRef<HTMLElement|null>(null);
+ const toggleDrawer=(trigger:HTMLElement)=>{if(!menu)returnFocus.current=trigger;setMenu(!menu)};
  const refresh=useCallback(async()=>{
   const s=getIlmsSession();
   if(!s){router.replace("/login");return}
@@ -74,7 +79,24 @@ export default function WorkspacePage(){
  },[router]);
  useEffect(()=>{void refresh();const sync=(e:StorageEvent)=>{if(e.key==="lpres.ilms.workspace.v1"||e.key==="lpres.ilms.accounts.v1")void refresh()};window.addEventListener("storage",sync);return()=>window.removeEventListener("storage",sync)},[refresh]);
  useEffect(()=>{if(!window.location.hash)content.current?.scrollTo({top:0});else requestAnimationFrame(()=>{const id=window.location.hash.slice(1);document.getElementById(id)?.scrollIntoView({block:"start"});});},[parts?.join("/")]);
- useEffect(()=>{if(!menu)return;const close=(e:KeyboardEvent)=>{if(e.key==="Escape")setMenu(false)};window.addEventListener("keydown",close);return()=>window.removeEventListener("keydown",close);},[menu]);
+ useEffect(()=>{
+  if(!menu)return;
+  const mobile=window.matchMedia("(max-width:720px)");
+  const collapse=()=>{if(!mobile.matches)setMenu(false)};
+  const frame=requestAnimationFrame(()=>closeButton.current?.focus());
+  const handle=(e:KeyboardEvent)=>{
+    if(e.key==="Escape"){e.preventDefault();setMenu(false);return;}
+    if(e.key!=="Tab")return;
+    const controls=drawer.current?.querySelectorAll<HTMLElement>("a[href],button:not([disabled]),nav[tabindex]");
+    if(!controls?.length)return;
+    const first=controls[0], last=controls[controls.length-1];
+    if(e.shiftKey&&(document.activeElement===first||!drawer.current?.contains(document.activeElement))){e.preventDefault();last.focus()}
+    else if(!e.shiftKey&&(document.activeElement===last||!drawer.current?.contains(document.activeElement))){e.preventDefault();first.focus()}
+  };
+  mobile.addEventListener("change",collapse);
+  window.addEventListener("keydown",handle);
+  return()=>{cancelAnimationFrame(frame);mobile.removeEventListener("change",collapse);window.removeEventListener("keydown",handle);if(mobile.matches){const target=returnFocus.current??menuButton.current;target?.focus({preventScroll:true});}};
+ },[menu]);
  const run=async(action:string,input:Input)=>{
    if(pending.current)return false;pending.current=true;setStatus("");setError("");
    try{setSnapshot(await workspaceService.perform(action,input));setStatus("Saved.");return true;}catch(err){setError((err as Error).message);return false;}finally{pending.current=false;}
@@ -88,17 +110,19 @@ export default function WorkspacePage(){
  const nav=items.filter(s=>s!=="notifications");
  const rows=overviewRows(data,ops);
  const name=session.fullName.split(" ")[0];
- return <div className="ilms-workspace">
+ return <div className={menu?"ilms-workspace ilms-drawer-open":"ilms-workspace"}>
  <a className="ilms-skip" href="#workspace-content">Skip to content</a>
  <header className="ilms-top">
   <div className="ilms-top-identity"><Link href="/workspace" aria-label="ILMS workspace"><LpresBrand size={36}/></Link><span className="ilms-top-divider" aria-hidden/><span className="ilms-top-current">{currentMeta?.label??"Workspace"}</span></div>
-  <div className="ilms-top-actions"><Link href={href("notifications")} aria-label={unread?"Notifications, "+unread+" unread":"Notifications"} className="ilms-icon"><Bell size={20} aria-hidden/>{unread>0&&<i/>}</Link><Link href="/workspace/messages" aria-label="Messages" className="ilms-icon ilms-header-messages"><MessageSquare size={19} aria-hidden/></Link><Link href="/account" aria-label="Your account" className="ilms-account"><UserRound size={17} aria-hidden/><span>{name}</span></Link><button type="button" className="ilms-icon ilms-menu" aria-label={menu?"Close navigation":"Open navigation"} aria-expanded={menu} aria-controls="workspace-nav" onClick={()=>setMenu(!menu)}>{menu?<X size={22}/>:<Menu size={22}/>}</button></div>
+  <div className="ilms-top-actions"><Link href={href("notifications")} aria-label={unread?"Notifications, "+unread+" unread":"Notifications"} className="ilms-icon"><Bell size={20} aria-hidden/>{unread>0&&<i/>}</Link><Link href="/account" aria-label="Your account" className="ilms-account"><UserRound size={17} aria-hidden/><span>{name}</span></Link><button ref={menuButton} type="button" className="ilms-icon ilms-menu" aria-label={menu?"Close navigation":"Open navigation"} aria-expanded={menu} aria-controls="workspace-drawer" onClick={e=>toggleDrawer(e.currentTarget)}>{menu?<X size={22}/>:<Menu size={22}/>}</button></div>
  </header>
  <div className={role==="farmer"?"ilms-grid ilms-farmer":"ilms-grid"}>
- {menu&&<button type="button" aria-label="Close workspace navigation" className="ilms-nav-backdrop" onClick={()=>setMenu(false)}/>}
- <aside className={menu?"ilms-side show":"ilms-side"}>
+ <button type="button" tabIndex={-1} aria-hidden="true" className="ilms-nav-backdrop" onClick={()=>setMenu(false)}/>
+ <aside ref={drawer} id="workspace-drawer" className={menu?"ilms-side show":"ilms-side"} aria-label="Workspace menu">
+  <div className="ilms-drawer-heading"><div><small>YOUR WORKSPACE</small><strong>{roles[role]}</strong></div><button ref={closeButton} type="button" aria-label="Close workspace menu" className="ilms-icon" onClick={()=>setMenu(false)}><X size={21} aria-hidden/></button></div>
   <div className="ilms-role"><small>YOUR WORKSPACE</small><strong>{roles[role]}</strong></div>
   <nav id="workspace-nav" aria-label="Workspace navigation" tabIndex={0}>{nav.map(s=>{const Icon=modules[s].icon;return <Link key={s} href={href(s)} aria-current={current===s?"page":undefined} onClick={()=>{setMenu(false);setError("");setStatus("")}}><Icon size={18} aria-hidden/>{modules[s].label}</Link>})}</nav>
+  <Link href="/account" className="ilms-drawer-profile" onClick={()=>setMenu(false)}><span className="ilms-drawer-avatar"><UserRound size={19} aria-hidden/></span><span><strong>{session.fullName}</strong><small>View profile</small></span><ArrowRight size={16} aria-hidden/></Link>
   <button type="button" className="ilms-signout" onClick={()=>{signOutIlms();router.replace("/login")}}><DoorOpen size={18} aria-hidden/> Sign out</button>
  </aside>
  <main ref={content} tabIndex={-1} id="workspace-content" className="ilms-content"><div className="ilms-content-inner">
@@ -125,5 +149,5 @@ export default function WorkspacePage(){
   {(current==="registry"||current==="organizations"||current==="complaints")&&<StaffPanel key={current} panel={current} data={data} staff={staff} session={session} run={run}/>}
  </div></main>
  </div>{role==="farmer"&&<nav className="ilms-bottom" aria-label="Quick navigation">{(["overview","livestock","records","exchange"] as const).map(s=>{const Icon=modules[s].icon;return <Link key={s} href={href(s)} aria-current={current===s?"page":undefined} onClick={()=>{setMenu(false);setStatus("");setError("")}}><Icon size={19} aria-hidden/><span>{s==="overview"?"Home":s==="records"?"Records":s==="exchange"?"Exchange":"Livestock"}</span></Link>})}
- <button type="button" aria-expanded={menu} aria-controls="workspace-nav" onClick={()=>setMenu(!menu)}>{menu?<X size={19} aria-hidden/>:<Menu size={19} aria-hidden/>}<span>{menu?"Close":"More"}</span></button></nav>}</div>
+ <button type="button" aria-expanded={menu} aria-controls="workspace-drawer" onClick={e=>toggleDrawer(e.currentTarget)}>{menu?<X size={19} aria-hidden/>:<Menu size={19} aria-hidden/>}<span>{menu?"Close":"More"}</span></button></nav>}</div>
 }
