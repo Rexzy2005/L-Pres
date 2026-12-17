@@ -11,6 +11,9 @@ import { roles,type Input,type Role } from "@/lib/ilms/domain";
 import { AccessPanel } from "@/components/ilms/access-panel";
 import { AdvisoryPanel,Empty,ExtensionPanel,HealthPanel,FieldActivityPanel,VeterinaryDirectoryPanel,overviewRows,Panel } from "@/components/ilms/operations-panel";
 import { LivestockPanel } from "@/components/ilms/livestock";
+import { ProfilePanel } from "@/components/ilms/account/profile-panel";
+import { PreferencePanel } from "@/components/ilms/account/preference-panel";
+import { SecurityPanel } from "@/components/ilms/account/security-panel";
 import { AlertCenter,ConversationCenter } from "@/components/ilms/communication-center";
 import { StaffPanel } from "@/components/ilms/staff-panel";
 import { InstitutionReport } from "@/components/ilms/institution-report";
@@ -19,7 +22,7 @@ import { ExchangePanel } from "@/components/ilms/exchange";
 import { TrackingWorkspace } from "@/components/ilms/tracking/tracking-workspace";
 import "./workspace.css";
 
-type Section="overview"|"livestock"|"records"|"finance"|"reports"|"institutional-reports"|"health"|"advisories"|"exchange"|"market"|"tracking"|"support"|"messages"|"notifications"|"access"|"field-activity"|"vet-directory"|"registry"|"organizations"|"complaints";
+type Section="overview"|"livestock"|"records"|"finance"|"reports"|"institutional-reports"|"health"|"advisories"|"exchange"|"market"|"tracking"|"support"|"messages"|"notifications"|"access"|"field-activity"|"vet-directory"|"registry"|"organizations"|"complaints"|"account";
 const modules:Record<Section,{label:string;icon:LucideIcon;summary:string}>={
  overview:{label:"Overview",icon:House,summary:"Your activity and next steps."},
  livestock:{label:"Livestock",icon:Tractor,summary:"Register and manage your animals and groups."},
@@ -40,6 +43,7 @@ const modules:Record<Section,{label:string;icon:LucideIcon;summary:string}>={
  registry:{label:"Livestock registry",icon:Tractor,summary:"Review livestock in your assigned jurisdiction."},
  organizations:{label:"Market organizations",icon:Store,summary:"Review organizations and manage representative access."},
  complaints:{label:"Listings and complaints",icon:ShieldCheck,summary:"Report a listing or request, or review cases assigned to your team."},
+ account:{label:"Your account",icon:UserRound,summary:"Manage your profile and preferences without leaving your workspace."},
  access:{label:"Access management",icon:ShieldCheck,summary:"Manage authorized accounts and review the audit history."},
 };
 const permitted:Record<Role,Section[]>={
@@ -116,9 +120,11 @@ export default function WorkspacePage(){
  if(!snapshot||!session)return <main className="ilms-opening"><LpresBrand/>{error?<><p role="alert">{error}</p><button type="button" className="ilms-secondary" onClick={()=>{signOutIlms();router.replace("/login")}}>Return to sign in</button></>:<p role="status">Opening your workspace…</p>}</main>;
  const {data,ops,custody,conversations,staff,marketAvailable}=snapshot,role=data.user.role,items=permitted[role];
  const exchangeTab=parts?.length===2&&parts[0]==="exchange"&&(parts[1]==="listings"||parts[1]==="requests")?parts[1]:undefined;
- const slug=exchangeTab?"exchange":parts?.length===1?parts[0] as Section:parts?.length?"unknown":items[0];
- const current=items.includes(slug as Section)?slug as Section:null;
- const currentMeta=current?modules[current]:null;
+ const accountTab=parts?.length===2&&parts[0]==="account"&&(parts[1]==="settings"||parts[1]==="security")?parts[1]:undefined;
+ const slug=accountTab?"account":exchangeTab?"exchange":parts?.length===1?parts[0] as Section:parts?.length?"unknown":items[0];
+ const current=slug==="account"?"account":items.includes(slug as Section)?slug as Section:null;
+ const currentMeta=current==="account"&&accountTab==="settings"?{label:"Notification preferences",summary:"Choose which updates appear in your notification centre."}
+  :current==="account"&&accountTab==="security"?{label:"Account security",summary:"Manage your password and sign-in sessions."}:current?modules[current]:null;
  const unread=data.notifications.filter(n=>!n.read).length;
  const nav=items.filter(s=>s!=="notifications");
  const rows=overviewRows(data,ops);
@@ -133,7 +139,7 @@ export default function WorkspacePage(){
  <a className="ilms-skip" href="#workspace-content">Skip to content</a>
  <header className="ilms-top">
   <div className="ilms-top-identity"><Link href="/workspace" aria-label="ILMS workspace" onClick={()=>setMenu(false)}><LpresBrand size={36}/></Link><span className="ilms-top-divider" aria-hidden/><span className="ilms-top-current">{currentMeta?.label??"Workspace"}</span></div>
-  <div className="ilms-top-actions"><Link href={href("notifications")} aria-label={unread?"Notifications, "+unread+" unread":"Notifications"} className="ilms-icon" onClick={()=>setMenu(false)}><Bell size={20} aria-hidden/>{unread>0&&<i/>}</Link><Link href="/account" aria-label="Your account" className="ilms-account" onClick={()=>setMenu(false)}><UserRound size={17} aria-hidden/><span>{name}</span></Link></div>
+  <div className="ilms-top-actions"><Link href={href("notifications")} aria-label={unread?"Notifications, "+unread+" unread":"Notifications"} className="ilms-icon" onClick={()=>setMenu(false)}><Bell size={20} aria-hidden/>{unread>0&&<i/>}</Link><Link href="/workspace/account" aria-label="Your account" aria-current={current==="account"?"page":undefined} className="ilms-account" onClick={()=>setMenu(false)}><UserRound size={17} aria-hidden/><span>{name}</span></Link></div>
  </header>
  <div className="ilms-grid">
  <button type="button" tabIndex={-1} aria-hidden="true" className="ilms-nav-backdrop" onClick={()=>setMenu(false)}/>
@@ -161,6 +167,7 @@ export default function WorkspacePage(){
   {current==="support"&&<ExtensionPanel data={data} ops={ops} run={run}/>}
   {current==="messages"&&<ConversationCenter data={data} conversations={conversations} run={run}/>}
   {current==="notifications"&&<AlertCenter data={data} run={run}/>}
+  {current==="account"&&(accountTab==="settings"?<PreferencePanel key={session.id+":settings"} account={session} onChange={refresh}/>:accountTab==="security"?<SecurityPanel/>:<ProfilePanel key={session.id} account={session} onChange={refresh}/>)}
   {current==="access"&&<AccessPanel data={data} session={session} staff={staff} run={run}/>}
   {current==="field-activity"&&<FieldActivityPanel data={data} ops={ops} run={run}/>}
   {current==="vet-directory"&&<VeterinaryDirectoryPanel data={data} ops={ops} run={run}/>}
