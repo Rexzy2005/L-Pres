@@ -18,7 +18,7 @@ type TrackingView = {
   trackingBoundaries?: TrackingBoundary[];
 };
 type Action = (name: TrackingAction, input: Record<string, string>) => Promise<void> | void;
-type FormName = "connect" | "missing" | "detach" | "reassign" | "preferences" | "resolve" | "update" | "boundary" | "remove-boundary";
+type FormName = "connect" | "missing" | "detach" | "reassign" | "preferences" | "resolve" | "update" | "reopen" | "boundary" | "remove-boundary";
 
 const card = "rounded-xl border border-slate-200 bg-white p-4 sm:p-6";
 const muted = "text-sm leading-6 text-slate-600";
@@ -119,8 +119,8 @@ export function TrackingWorkspace({data,onAction}:{data:TrackingView;onAction:Ac
     if(modal.id) values.id=modal.id;
     // The UI labels this local clock input WAT, independent of the browser's time zone.
     if(values.observedAt) values.observedAt += "+01:00";
-    const operation = {connect:"pair",missing:"missing",detach:"detach-tracker",reassign:"reassign-tracker",preferences:"tracking-preferences",resolve:"recover",update:"incident-update",boundary:"boundary-save","remove-boundary":"boundary-remove"} as const;
-    const success = {connect:"Tracker connected. Awaiting first update.",missing:"Security incident reported.",detach:"Device association removed. Location history was retained.",reassign:"Tracker reassigned. Its previous location history remains with the previous animal.",preferences:"Tracking settings saved.",resolve:"Incident outcome saved.",update:"Incident update added.",boundary:"Safe-zone settings saved.","remove-boundary":"Safe zone removed."};
+    const operation = {connect:"pair",missing:"missing",detach:"detach-tracker",reassign:"reassign-tracker",preferences:"tracking-preferences",resolve:"recover",update:"incident-update",reopen:"incident-reopen",boundary:"boundary-save","remove-boundary":"boundary-remove"} as const;
+    const success = {connect:"Tracker connected. Awaiting first update.",missing:"Security incident reported.",detach:"Device association removed. Location history was retained.",reassign:"Tracker reassigned. Its previous location history remains with the previous animal.",preferences:"Tracking settings saved.",resolve:"Incident outcome saved.",update:"Incident update added.",reopen:"Incident reopened.",boundary:"Safe-zone settings saved.","remove-boundary":"Safe zone removed."};
     try {
       setWaiting(true);setError("");
       await onAction(operation[modal.name],values);
@@ -131,7 +131,7 @@ export function TrackingWorkspace({data,onAction}:{data:TrackingView;onAction:Ac
   const status = !current ? "" : current.detachedAt ? "Association ended" :
     current.connection==="offline" ? "Device offline" : current.connection==="reporting" && points.length ? "Reporting" :
     points.length ? "Connection unknown" : "Awaiting first update";
-  const titles = {connect:"Connect a tracking device",missing:"Report missing livestock",detach:"Remove device association",reassign:"Reassign tracking device",preferences:"Tracking settings",resolve:"Record incident outcome",update:"Add incident update",boundary:"Configure safe zone","remove-boundary":"Remove safe zone"};
+  const titles = {connect:"Connect a tracking device",missing:"Report missing livestock",detach:"Remove device association",reassign:"Reassign tracking device",preferences:"Tracking settings",resolve:"Record incident outcome",update:"Add incident update",reopen:"Reopen security incident",boundary:"Configure safe zone","remove-boundary":"Remove safe zone"};
   return <section className="min-w-0 space-y-5" aria-labelledby={heading}>
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div><p className="mb-2 text-sm font-semibold text-teal-800">Livestock security</p><h1 id={heading} className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">{isOwner?"Tracking":"Livestock security incidents"}</h1><p className={"mt-2 "+muted}>{isOwner?"Manage devices, review last known locations and report missing animals.":"Review security incidents assigned to your account."}</p></div>
@@ -183,6 +183,7 @@ export function TrackingWorkspace({data,onAction}:{data:TrackingView;onAction:Ac
           {incident.resolvedAt&&<p className="mt-1 text-xs text-slate-600">Resolved {humanTime(incident.resolvedAt)}</p>}</div>
           {!!incident.timeline?.length&&<details className="w-full rounded-xl bg-slate-50 p-3"><summary className="cursor-pointer text-sm font-semibold">Incident timeline</summary><ol className="mt-2 space-y-3">{incident.timeline.map(item=><li key={item.id} className="border-l-2 border-emerald-200 pl-3"><p className="text-sm break-words">{item.text}</p><small className="text-slate-600">{item.role} · <time dateTime={item.at}>{humanTime(item.at)}</time></small></li>)}</ol></details>}
           {incident.state==="Open"&&<div className="flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>open("update",incident.id)}>Add update</button>{(isOwner||isSecurity)&&<button type="button" className={secondary} onClick={()=>open("resolve",incident.id)}>Record outcome</button>}</div>}
+          {incident.state==="Closed"&&incident.outcome!=="duplicate"&&(isOwner||isSecurity)&&<button type="button" className={secondary} onClick={()=>open("reopen",incident.id)}>Reopen incident</button>}
         </li>)}</ul>}
     </section>
     {modal&&<div ref={formRef} className={card} role="region" aria-label={titles[modal.name]}>
@@ -197,7 +198,7 @@ export function TrackingWorkspace({data,onAction}:{data:TrackingView;onAction:Ac
           <Select label="Reason" name="kind" defaultValue="missing" options={[{value:"missing",label:"Missing livestock"},{value:"suspected-theft",label:"Suspected theft"}]} />
           <label className="block text-sm font-medium text-slate-800">Approximate incident time (WAT, optional)<input type="datetime-local" name="observedAt" className={input}/></label>
           <label className="block text-sm font-medium text-slate-800">Last known details <textarea required name="details" rows={3} maxLength={500} className={input}/></label>
-          <p className={muted}>This creates a security incident. It does not mark livestock as deceased or confirm theft.</p>
+          <p className={muted}>This creates a security incident. Do not include private coordinates in free-text notes. A report does not mark livestock as deceased or confirm theft.</p>
         </>}
         {modal.name==="detach"&&<p className={muted}>This ends the association without deleting its history or incidents.</p>}
         {modal.name==="reassign"&&<p className={muted}>Past locations stay with the previous animal.</p>}
@@ -206,7 +207,7 @@ export function TrackingWorkspace({data,onAction}:{data:TrackingView;onAction:Ac
           <label className="block text-sm font-medium text-slate-800">Outcome notes<textarea name="note" maxLength={500} rows={3} className={input}/></label>
           <p className={muted}>An explanation is required unless the livestock was found. Closing an incident does not change stock records or republish a listing.</p>
         </>}
-        {modal.name==="update"&&<label className="block text-sm font-medium text-slate-800">What changed?<textarea name="note" maxLength={500} required rows={3} className={input}/></label>}
+        {(modal.name==="update"||modal.name==="reopen")&&<label className="block text-sm font-medium text-slate-800">{modal.name==="reopen"?"Why is the incident being reopened?":"What changed?"}<textarea name="note" maxLength={500} required rows={3} className={input}/></label>}
         {modal.name==="boundary"&&<>
           <label className="block text-sm font-medium text-slate-800">Safe-zone name<input name="name" required maxLength={60} defaultValue={boundary?.name} className={input}/></label>
           <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium text-slate-800">Centre latitude<input type="number" name="latitude" required min="-90" max="90" step="any" defaultValue={boundary?.latitude??points[0]?.latitude} className={input}/></label><label className="block text-sm font-medium text-slate-800">Centre longitude<input type="number" name="longitude" required min="-180" max="180" step="any" defaultValue={boundary?.longitude??points[0]?.longitude} className={input}/></label></div>
