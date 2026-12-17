@@ -45,6 +45,15 @@ copy actual customer records or configure outbound notifications/storage
 with production credentials. Confirm that regular live accounts cannot read
 pitch sessions and that real district registrations do not affect the
 separate sample dataset. Never change the existing live database guard.
+To restore previously issued passwords without ever exporting the original key,
+configure the direct TLS sample database URI as secret `ILMS_PITCH_DATABASE_URL`
+and its direct host as variable `ILMS_PITCH_DATABASE_HOST` in the existing
+protected `ilms-neon-production` environment. Dispatch
+`RESTORE L-PRES SAMPLE LOGINS` on main and have the required reviewer verify
+that the destination is the separate sample host. The restore job cannot read
+the production database URL, rejects the production host, and uses the
+isolated migration/seed path for the `lpres_pitch` database only.
+
 No change to live administrator permissions is part of this repair: viewing
 live farmer records and administrating the isolated fictional dataset are
 separate privileges. Do not provision a second administrator as part of seeding.
