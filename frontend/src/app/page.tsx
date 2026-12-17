@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { ArrowRight, ClipboardList, Handshake, HeartPulse, MapPin, MessageSquare, Sprout, Users } from "lucide-react";
+import { ArrowRight, BellRing, ClipboardList, Handshake, HeartPulse, MapPin, MessageSquare, Sprout, Users } from "lucide-react";
 import { LivestockHero } from "@/components/landing/livestock-hero";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { PublicHeader } from "@/components/layout/public-header";
 
 const capabilities = [
   { icon: ClipboardList, title: "Manage livestock records", detail: "Register individual animals and groups. Keep feeding, production, breeding, sales and expenses together." },
-  { icon: HeartPulse, title: "Report animal illness", detail: "Send health concerns for professional review and find relevant disease advisories." },
+  { icon: BellRing, title: "Early Disease Alerts", detail: "Get in-app warnings when authorities confirm an outbreak nearby, with precautions for your livestock. SMS delivery is planned." },
+  { icon: HeartPulse, title: "Report animal illness", detail: "Send symptoms you notice in your animals for veterinary review." },
   { icon: MapPin, title: "Track and protect livestock", detail: "Connect supported devices, check last reported locations and report missing animals." },
   { icon: Sprout, title: "Exchange feed and manure", detail: "Find agricultural by-products or processed manure and contact the farmer who listed it." },
   { icon: Handshake, title: "Connect with market partners", detail: "Make eligible livestock available to approved commodity marketing institutions." },
