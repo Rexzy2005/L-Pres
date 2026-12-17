@@ -3,10 +3,21 @@ import { farmerPreviewEnabled } from "@/lib/farmer-preview-config";
 
 export function middleware(request:NextRequest) {
   if(!farmerPreviewEnabled()) return NextResponse.next();
-  // An origin-relative redirect preserves the incoming preview hostname.
-  // The framework's internal origin can differ from the browser-visible origin.
-  const location=request.nextUrl.pathname==="/register"?"/farmer-preview?mode=register":"/farmer-preview";
-  return new NextResponse(null,{status:307,headers:{Location:location,"Cache-Control":"no-store"}});
+  const host=request.headers.get("host")?.toLowerCase();
+  const target=request.nextUrl.clone();
+  // Only accept the known preview domain suffix or the disposable CI origin.
+  if(process.env.VERCEL==="1" && host && /^[a-z0-9-]+\.vercel\.app$/.test(host)){
+    target.protocol="https:";
+    target.port="";
+    target.hostname=host;
+  } else if(process.env.LPRES_CI_PILOT==="1" && host==="127.0.0.1:3011"){
+    target.protocol="http:";
+    target.hostname="127.0.0.1";
+    target.port="3011";
+  }
+  if(target.pathname==="/register") target.searchParams.set("mode","register");
+  target.pathname="/farmer-preview";
+  return NextResponse.redirect(target);
 
 }
 

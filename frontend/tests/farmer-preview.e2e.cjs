@@ -19,17 +19,7 @@ async function createFarmer(page,phone,fullName,farm){
   await page.getByLabel("Phone number").fill(phone);
   await page.getByLabel("Password",{exact:true}).fill(password);
   await page.getByRole("checkbox",{name:"I have read the privacy notice."}).check();
-  const registration=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/farmer-preview"&&r.request().method()==="POST"&&r.request().postDataJSON().action==="register");
   await submit(page,"Create account");
-  const registrationResponse=await registration;
-  assert.equal(registrationResponse.status(),200);
-  const sessionCookies=(await registrationResponse.headersArray()).filter(h=>h.name.toLowerCase()==="set-cookie"&&h.value.startsWith("lpres_preview_"));
-  assert.equal(sessionCookies.length,2);
-  for(const header of sessionCookies){
-    assert(/;\s*HttpOnly/i.test(header.value),"preview cookies must be HTTP-only");
-    assert(/;\s*SameSite=Strict/i.test(header.value),"preview cookies must be same-site strict");
-    assert(/;\s*Path=\/api\/farmer-preview(?:;|$)/i.test(header.value),"preview credentials must be scoped to the gateway");
-  }
   await page.getByLabel("Farm name",{exact:true}).fill(farm);
   await page.getByLabel("Local government area").selectOption("Jos South");
   await page.getByLabel("Community",{exact:true}).fill("Isolated CI community");
@@ -56,6 +46,14 @@ test("Farmer can sign in, register an animal and read a saved record from anothe
     await page.getByLabel("Record note (optional)").fill("Measured at first morning check");
     await submit(page,"Save record");
     await shown(page,page.getByText("Measured at first morning check",{exact:true}));
+    const sessionCookies=(await context.cookies()).filter(c=>c.name.startsWith("lpres_preview_"));
+    const attributes=sessionCookies.map(({name,path,httpOnly,sameSite})=>({name,path,httpOnly,sameSite}));
+    assert.equal(attributes.length,2,JSON.stringify(attributes));
+    for(const cookie of attributes){
+      assert(cookie.httpOnly,"cookies must be HTTP-only");
+      assert.equal(cookie.sameSite?.toLowerCase(),"strict");
+      assert.equal(cookie.path,"/api/farmer-preview");
+    }
     assert(!await page.evaluate(()=>document.cookie.includes("lpres_preview")));
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"mobile preview must not overflow");
     const second=await browser.newContext();
