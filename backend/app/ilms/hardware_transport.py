@@ -250,7 +250,7 @@ class MqttTransport:
             return
         self._connected.set()
         from paho.mqtt.subscribeoptions import SubscribeOptions
-        accepted, mid = client.subscribe([(topic,SubscribeOptions(qos=1,retainHandling=2))
+        accepted, mid = client.subscribe([(topic,SubscribeOptions(qos=1,retainAsPublished=True,retainHandling=2))
                                           for topic in self.config.subscriptions])
         if accepted != 0:
             logger.warning("MQTT subscription request failed")

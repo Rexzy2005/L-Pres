@@ -87,11 +87,11 @@ def test_tls_worker_ingests_and_round_trips_commands(client, db_session, registr
     virtual.on_subscribe = lambda _c, _u, _mid, codes, _p: subscribed.set() if all(not r.is_failure for r in codes) else None
     virtual.on_message = lambda _c, _u, msg: outgoing.put((msg.topic, json.loads(msg.payload), msg.retain))
 
-    def report(suffix, **body):
+    def report(suffix, *, retain=False, **body):
         body.setdefault("observed_at", now().isoformat())
         body.setdefault("event_id", uuid4().hex)
         payload = {"version": 1, "device_uid": str(DEVICE), "credential": token, "body": body}
-        info = virtual.publish(TOPIC+"/"+suffix, json.dumps(payload), qos=1, retain=False)
+        info = virtual.publish(TOPIC+"/"+suffix, json.dumps(payload), qos=1, retain=retain)
         info.wait_for_publish(5)
         assert info.is_published()
         return body["event_id"]
@@ -101,9 +101,11 @@ def test_tls_worker_ingests_and_round_trips_commands(client, db_session, registr
         virtual.connect(os.environ["MQTT_HOST"], int(os.environ["MQTT_PORT"]), keepalive=30)
         virtual.loop_start()
         assert connected.wait(5) and subscribed.wait(5)
+        report("heartbeat", retain=True, online=True, battery_percent=5)
         fix = report("telemetry", kind="position", latitude=9.85, longitude=8.87, accuracy_m=12, battery=65)
         pos = until(lambda: client.get(route+"/latest", headers=owner).json().get("position"))
         assert pos["id"] == fix and pos["latitude"] == 9.85
+        assert client.get(route+"/hardware", headers=owner).json()["battery_percent"] == 65
         settings = client.put(route+"/settings", headers=owner,
                               json={"heartbeat_interval_seconds": 60, "reporting_interval_seconds": 90})
         assert settings.status_code == 200 and settings.json()["applied_version"] == 0
