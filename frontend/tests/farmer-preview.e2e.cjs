@@ -19,7 +19,7 @@ async function createFarmer(page,phone,fullName,farm){
   await page.getByLabel("Phone number").fill(phone);
   await page.getByLabel("Password",{exact:true}).fill(password);
   await page.getByRole("checkbox",{name:"I have read the privacy notice."}).check();
-  const registration=page.waitForResponse(r=>r.url()===origin+"/api/farmer-preview"&&r.request().method()==="POST"&&r.request().postDataJSON().action==="register");
+  const registration=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/farmer-preview"&&r.request().method()==="POST"&&r.request().postDataJSON().action==="register");
   await submit(page,"Create account");
   const registrationResponse=await registration;
   assert.equal(registrationResponse.status(),200);
@@ -69,15 +69,17 @@ test("Farmer can sign in, register an animal and read a saved record from anothe
     const other=await stranger.newPage();
     await createFarmer(other,"08000099202","Separate Farmer","Other isolated farm");
     assert.equal(await other.getByText("Measured at first morning check",{exact:true}).count(),0);
-    const foreignFarmId=(await context.request.post(origin+"/api/farmer-preview",{
-      headers:{Origin:origin},data:{action:"session"}
+    const browserOrigin=new URL(page.url()).origin;
+    const otherOrigin=new URL(other.url()).origin;
+    const foreignFarmId=(await context.request.post(browserOrigin+"/api/farmer-preview",{
+      headers:{Origin:browserOrigin},data:{action:"session"}
     }).then(r=>r.json())).farms[0].id;
-    const denied=await stranger.request.post(origin+"/api/farmer-preview",{
-      headers:{Origin:origin},data:{action:"animal",input:{farmId:foreignFarmId,idempotency_key:"fa369e63-128a-4c75-98a9-4e32d9a67077",name:"Scope check",species:"cattle",kind:"individual",count:1}}
+    const denied=await stranger.request.post(otherOrigin+"/api/farmer-preview",{
+      headers:{Origin:otherOrigin},data:{action:"animal",input:{farmId:foreignFarmId,idempotency_key:"fa369e63-128a-4c75-98a9-4e32d9a67077",name:"Scope check",species:"cattle",kind:"individual",count:1}}
     });
     assert.equal(denied.status(),404);
     assert(forbidden);
-    const crossOrigin=await context.request.post(origin+"/api/farmer-preview",{
+    const crossOrigin=await context.request.post(browserOrigin+"/api/farmer-preview",{
       headers:{Origin:"https://another-origin.invalid"},data:{action:"session"}
     });
     assert.equal(crossOrigin.status(),403);
