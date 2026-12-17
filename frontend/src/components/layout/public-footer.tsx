@@ -17,6 +17,7 @@ export function PublicFooter() {
           <h2 className="font-sans font-semibold text-[#244a35]">Explore</h2>
           <Link href="/#features" className="inline-flex min-h-11 items-center hover:underline">Platform features</Link>
           <Link href="/#who-it-is-for" className="inline-flex min-h-11 items-center hover:underline">Who it’s for</Link>
+          <Link href="/marketplace" className="inline-flex min-h-11 items-center hover:underline">Marketplace</Link>
           <Link href="/about" className="inline-flex min-h-11 items-center hover:underline">About ILMS</Link>
         </nav>
         <nav aria-label="Account and external resources" className="flex flex-col items-start text-sm text-[#465747]">

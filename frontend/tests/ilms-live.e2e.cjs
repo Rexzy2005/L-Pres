@@ -77,13 +77,37 @@ test("live workspace preserves records across browser contexts without reading s
     await visible(crop.getByRole("heading",{name:"Resource exchange",exact:true,level:1}));
     const listing=await api(crop,"/trade/listings","POST",{
       title:"Isolated CI feed",resource:"feed",category:"Groundnut haulms",unit:"kg",district:"Jos South",
-      location:"Authorized CI handoff",condition:"Stored dry",quantity:"35"
+      location:"Authorized CI handoff",condition:"Stored dry",quantity:"35",catalogue_visible:true
     });
     assert.equal(listing.status,201,JSON.stringify(listing.body));
     const published=await api(crop,`/trade/listings/${listing.body.id}/status`,"POST",{status:"active"});
     assert.equal(published.status,200,JSON.stringify(published.body));
     await farmer.goto(site+"/workspace/exchange");
     await visible(farmer.getByText("Isolated CI feed",{exact:true}));
+    const guest=await (await browser.newContext({viewport:{width:390,height:844}})).newPage();
+    await guest.goto(site);
+    await guest.getByRole("navigation",{name:"Main navigation"}).getByRole("link",{name:"Marketplace",exact:true}).click();
+    await guest.waitForURL("**/marketplace");
+    await visible(guest.getByRole("link",{name:"Isolated CI feed",exact:true}));
+    assert(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"mobile marketplace should not overflow");
+    assert.equal(await guest.getByText("Authorized CI handoff").count(),0);
+    await guest.getByRole("button",{name:"Request Isolated CI feed",exact:true}).click();
+    await guest.waitForURL("**/login?marketListing="+listing.body.id);
+    const access=guest.getByRole("navigation",{name:"Account access"});
+    await access.getByRole("link",{name:"Create account",exact:true}).click();
+    await guest.waitForURL("**/register?marketListing="+listing.body.id);
+    await visible(guest.getByRole("radio",{name:/I grow crops/}));
+    await access.getByRole("link",{name:"Sign in",exact:true}).click();
+    await fill(guest,"Phone number","08002347181");
+    await fill(guest,"Password",password);
+    await click(guest,"Sign in");
+    await guest.waitForURL("**/marketplace/"+listing.body.id+"?request=1");
+    await guest.getByRole("link",{name:"Review and request",exact:true}).click();
+    await guest.waitForURL("**/workspace/exchange?listing="+listing.body.id);
+    await visible(guest.getByRole("button",{name:"Request exchange",exact:true}));
+    const engagementBefore=await api(guest,"/trade/engagements?listing_id="+listing.body.id);
+    assert.equal(engagementBefore.status,200);
+    assert.equal(engagementBefore.body.items.length,0,"auth handoff must not create a request");
     const foreign=await api(crop,`/farms/${foreignId}`);
     assert.equal(foreign.status,404);
     const radio=await api(crop,"/tracking/devices/00000000-0000-0000-0000-000000000000/telemetry","POST",{});

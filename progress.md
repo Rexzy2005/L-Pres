@@ -69,3 +69,9 @@ Update this log when a PR ships or a blocker changes. Record the PR, the check o
 
 - Added an explicit, privately credentialed seed for all nine non-admin roles with 30 days of livestock records, activity for the crop farm, and cross-role market offers, requests and conversations. No admin, published outbreak advisory, or simulated device telemetry is provisioned.
 - GitHub Actions is the only verification path. The pitch workflow uses a separate Neon database by default. A gated production data-only operation refuses operational datasets and does not provision admin access; the post-pitch operation disables only the seeded accounts and their listings. See [pitch setup and walkthrough](docs/18-PITCH-DATA.md).
+
+### Public marketplace preview (review)
+
+- Added landing navigation, public category browsing and listing detail; sellers control public preview visibility. Anonymous details are deliberately minimized and existing accounts retain workspace access rules.
+- A guest request uses existing sign-in and exact-listing return. Sign-in and onboarding never submit a transaction.
+- Additive migration and verification are tracked in [Public marketplace](docs/19-PUBLIC-MARKETPLACE.md). GitHub Actions is the only automated verification path.

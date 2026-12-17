@@ -224,7 +224,7 @@ def market(db, now, goats_id):
         db.execute(listings.insert().values(id=uid(slug), owner_id=user_id(owner), title=f"{title} [Demo]",
                   district=DISTRICT, resource=resource, category=category, unit=unit,
                   location=location, condition=note, description="Contact the seller in L-PRES to agree collection.",
-                  offered=qty, asking_price=price, status="active", animal_id=animal,
+                  offered=qty, asking_price=price, status="active", animal_id=animal, catalogue_visible=True,
                   created_at=posted, updated_at=posted))
     for slug, offer, requester, owner, quantity, note, reply in (
         ("manure-request", "composted-cattle", "crop", "farmer", 12,

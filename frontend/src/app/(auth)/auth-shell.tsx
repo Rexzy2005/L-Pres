@@ -2,12 +2,15 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
 import { LpresBrand } from "@/components/brand/lpres-brand";
+import { listingAuthPath, listingReturn } from "@/lib/marketplace-return";
 
 export function AuthShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const params = useSearchParams();
+  const returnListing = listingReturn(params.toString());
   const accessTabs = ["/login", "/register"].includes(pathname);
   return (
     <main className="min-h-dvh bg-[#f4f5ee] p-0 text-[#20291f] sm:p-4 lg:p-6">
@@ -24,11 +27,11 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         <section className="min-w-0 p-5 sm:p-9 lg:p-11">
           <header className="mb-8 flex flex-wrap items-center justify-between gap-4 lg:mb-12">
             <Link href="/" aria-label="L-PRES home"><LpresBrand /></Link>
-            <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#34573c]">Website <ArrowUpRight size={16} aria-hidden="true" /></Link>
+            <Link href={returnListing ? "/marketplace/" + returnListing : "/"} className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#34573c]">{returnListing ? "Back to listing" : "Website"} <ArrowUpRight size={16} aria-hidden="true" /></Link>
           </header>
           <div className="mx-auto w-full max-w-[510px]">
             {accessTabs && <nav aria-label="Account access" className="mb-7 grid grid-cols-2 gap-1 rounded-xl bg-[#eef2eb] p-1">
-              {[["/login", "Sign in"], ["/register", "Create account"]].map(([href, label]) => <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} className={`rounded-lg px-3 py-2.5 text-center text-sm font-semibold ${pathname === href ? "bg-white text-[#23452f] shadow-sm" : "text-[#48624d] hover:bg-white/60"}`}>{label}</Link>)}
+              {([["/login", "Sign in"], ["/register", "Create account"]] as const).map(([href, label]) => <Link key={href} href={listingAuthPath(href, returnListing)} aria-current={pathname === href ? "page" : undefined} className={`rounded-lg px-3 py-2.5 text-center text-sm font-semibold ${pathname === href ? "bg-white text-[#23452f] shadow-sm" : "text-[#48624d] hover:bg-white/60"}`}>{label}</Link>)}
             </nav>}
             {children}
           </div>
