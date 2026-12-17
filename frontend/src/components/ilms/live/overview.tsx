@@ -161,7 +161,7 @@ async function loadFarmer(unread: number | null) {
   const devices = shown[0] ? await optional<Page<Device>>(`/tracking/farms/${shown[0].id}/devices?limit=50`) : null;
   const population = reports.map(item => speciesTotal(item.population.metrics));
   const head = population.reduce((sum, item) => sum + item.head, 0);
-  const species = [...new Set(population.flatMap(item => item.lines))];
+  const species = population.flatMap(item => item.lines).filter((line, index, all) => all.indexOf(line) === index);
   const finance = reports.map(item => item.finance.metrics);
   const lowStock = reports.flatMap(item => {
     const stock = item.feed.metrics.current_feed_stock;
