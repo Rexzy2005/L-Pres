@@ -14,7 +14,7 @@ from app.database.session import SessionLocal
 from app.ilms import gps
 from app.ilms.gps_models import TrackerDevice, TrackerEvent
 from app.ilms.gps_schemas import StrictInput, TelemetryInput
-from app.ilms.hardware_api import OPEN_STATES, native_record, settings_for
+from app.ilms.hardware_api import OPEN_STATES, allows_alert, native_record, settings_for
 from app.ilms.hardware_models import HardwareDispatch, HardwareReceipt
 from app.ilms.hardware_transport import PermanentEventError
 
@@ -123,6 +123,33 @@ def matching_ack(db, d, body, kind, t):
     return row
 
 
+def notify_status_change(db, device, body, t):
+    """Only fresh, ordered changes generate notifications, never unknown readings."""
+    if t - body.observed_at > timedelta(minutes=15):
+        return
+    previous = db.scalar(select(HardwareReceipt).where(HardwareReceipt.device_id == device.id,
+                 HardwareReceipt.type == "device_status", HardwareReceipt.received_at >= device.credential_epoch)
+                .order_by(HardwareReceipt.observed_at.desc(), HardwareReceipt.id.desc()).limit(1))
+    if not previous or previous.observed_at >= body.observed_at:
+        return
+    transitions = []
+    if previous.result.get("gps_valid") is True and body.gps_valid is False:
+        transitions.append(("gps-loss", "Collar lost its GPS fix"))
+    if previous.result.get("online") is True and body.online is False:
+        transitions.append(("offline", "Collar reported a lost connection"))
+    if previous.result.get("online") is False and body.online is True:
+        transitions.append(("reconnected", "Collar connection restored"))
+    from app.ilms.comms.notifications import notify
+    farm = gps.farm_for(db, device.farm_id)
+    window = int(body.observed_at.timestamp()) // 600
+    for kind, title in transitions:
+        if allows_alert(db, device.id, kind):
+            notify(db, farm.owner_id, "livestock_security", title,
+                   "Review the last reported state in your tracking workspace.",
+                   resource_type="tracking_device", resource_id=device.id,
+                   event_key=f"collar:{device.id}:{kind}:{window}", external=False)
+
+
 def _ingest(db, normalized_event):
     ev = Envelope.model_validate(normalized_event)
     d = authentic_device(db, ev)
@@ -164,6 +191,15 @@ def _ingest(db, normalized_event):
         db.commit()
         return {"accepted": True, "duplicate": True}
     dispatch = None
+    if ev.type == "device_status":
+        notify_status_change(db, d, body, t)
+    if ev.type == "sms_receipt" and body.status != "delivered":
+        terminal = db.scalar(select(HardwareReceipt.id).where(
+            HardwareReceipt.device_id == d.id, HardwareReceipt.type == "sms_receipt",
+            HardwareReceipt.result["message_id"].astext == body.message_id,
+            HardwareReceipt.result["status"].astext == "delivered").limit(1))
+        if terminal:
+            raise PermanentEventError("SMS status cannot regress after delivery")
     if ev.type in ("sms_receipt", "device_status"):
         result = body.model_dump(exclude={"event_id", "observed_at"}, mode="json")
     else:

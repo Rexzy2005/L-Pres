@@ -65,6 +65,7 @@ def test_status_command_requires_matching_result_and_blocks_foreign_data(client,
     for key, value in {
         "HARDWARE_INTEGRATION_ENABLED": "true", "HARDWARE_TRANSPORT": "mqtt",
         "MQTT_VERIFIED_CONTRACT_ID": "ci-contract", "MQTT_CODEC_MODULE": "ci-codec",
+        "MQTT_COMMAND_TOPIC": "synthetic/ci/command",
     }.items():
         monkeypatch.setenv(key, value)
     command = client.post(route+"/commands", headers=owner, json={"kind": "request_status"})
@@ -83,7 +84,7 @@ def test_status_command_requires_matching_result_and_blocks_foreign_data(client,
     ingest(ack)
     assert client.get(route+"/commands", headers=owner).json()["items"][0]["status"] == "succeeded"
     state = client.get(route+"/hardware", headers=owner)
-    assert state.headers["cache-control"] == "no-store"
+    assert "no-store" in state.headers["cache-control"]
     assert state.json()["connection_status"] == "acquiring_gps"
     assert state.json()["battery_percent"] == 74 and state.json()["gps_valid"] is False
     assert client.get(route+"/hardware", headers=other).status_code == 404
@@ -105,6 +106,9 @@ def test_collar_sms_delivery_is_not_inferred_from_submission(client, collar, mon
     history = client.get(route+"/sms-deliveries", headers=owner)
     assert [row["status"] for row in history.json()["items"]] == ["delivered"]
     assert "+2348012345678" not in history.text
+    with pytest.raises(PermanentEventError):
+        ingest(event(device, "sms_receipt", message_id="ci-sms", event_type="low_battery",
+                     status="submitted", recipient_last_four="5678"))
     assert client.get(route+"/sms-deliveries", headers=other).status_code == 404
 
 

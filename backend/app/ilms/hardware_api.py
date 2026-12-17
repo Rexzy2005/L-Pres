@@ -179,6 +179,8 @@ def get_hardware(device_id: UUID, response: Response, actor: Actor = Depends(get
     else:
         conn = "online"
     enabled = bool(r and d.status == "active" and transport_enabled())
+    commands = enabled and bool(os.getenv("MQTT_COMMAND_TOPIC", "").strip())
+    configuration = enabled and bool(os.getenv("MQTT_CONFIGURATION_TOPIC", "").strip())
     return {"connection_status": conn, "last_seen_at": last_seen,
             "last_fix_at": pos.observed_at if pos else None,
             "gps_valid": details.get("gps_valid") if use_status else True if conn == "online" else None,
@@ -186,8 +188,8 @@ def get_hardware(device_id: UUID, response: Response, actor: Actor = Depends(get
             "battery_voltage": details.get("battery_voltage"), "wifi_rssi_dbm": details.get("wifi_rssi_dbm"),
             "satellite_count": details.get("satellite_count"),
             "transport_status": "configured" if enabled else "not_configured",
-            "commands_enabled": enabled, "settings_enabled": enabled,
-            "sms_supported": enabled and os.getenv("HARDWARE_SMS_ENABLED", "") == "true",
+            "commands_enabled": commands, "settings_enabled": configuration,
+            "sms_supported": configuration and os.getenv("HARDWARE_SMS_ENABLED", "") == "true",
             "display_name": r.display_name if r else None,
             "firmware_version": r.firmware_version if r else None,
             "configuration": settings_view(db, d, row)}
@@ -271,8 +273,8 @@ def post_command(device_id: UUID, body: CommandInput, response: Response,
                  actor: Actor = Depends(get_actor), db: Session = Depends(get_db)):
     d = caller_device(db, actor, device_id, response, write=True)
     native_ready(db, d)
-    if not transport_enabled():
-        raise HTTPException(503, "Collar transport is not configured")
+    if not transport_enabled() or not os.getenv("MQTT_COMMAND_TOPIC", "").strip():
+        raise HTTPException(503, "Collar commands are not configured")
     if body.kind == "request_location" and "coordinates" not in d.capabilities:
         raise HTTPException(422, "This collar does not report locations")
     t = now()

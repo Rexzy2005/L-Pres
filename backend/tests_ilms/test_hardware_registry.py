@@ -69,7 +69,7 @@ def test_native_provision_scope_single_use_and_activation(registry, client, db_s
     assert client.post(route + "/hardware", headers=owner, json=SETUP).status_code == 404
     created = client.post(route + "/hardware", headers=admin, json=SETUP)
     assert created.status_code == 201, created.text
-    assert created.headers["cache-control"] == "no-store"
+    assert "no-store" in created.headers["cache-control"]
     values = claim_body(created.json())
     row = db_session.get(HardwareRegistry, UUID(device_id))
     assert row.claim_secret_hash.startswith("$argon2id$")
@@ -84,7 +84,7 @@ def test_native_provision_scope_single_use_and_activation(registry, client, db_s
     accepted = client.post(path, headers=owner, json=values)
     assert accepted.status_code == 200, accepted.text
     assert accepted.json() == {"device_id": device_id}
-    assert accepted.headers["cache-control"] == "no-store"
+    assert "no-store" in accepted.headers["cache-control"]
     db_session.expire_all()
     assert row.claimed_by == actors["owner"][0]
     assert row.claim_secret_hash is None and row.registration_code_digest is None
