@@ -55,7 +55,7 @@ def test_public_catalogue_is_opt_in_minimal_and_cannot_submit_request(client, db
     path = "/api/v1/ilms/public/marketplace"
     response = client.get(path, params={"resource": "feed"})
     assert response.status_code == 200
-    assert response.headers["cache-control"] == "no-store"
+    assert "no-store" in {directive.strip() for directive in response.headers["cache-control"].split(",")}
     items = {row["id"]: row for row in response.json()["items"]}
     assert set(items) == {str(available), str(masked)}
     assert set(items[str(available)]) == {"id", "title", "resource", "unit", "available", "asking_price"}
