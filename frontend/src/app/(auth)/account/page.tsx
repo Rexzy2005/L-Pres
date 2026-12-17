@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Bell, ChevronRight, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { getIlmsSession, ilmsAuth, ilmsRoleName, signOutIlms, type IlmsSession } from "@/lib/ilms-auth";
@@ -47,6 +48,10 @@ export default function AccountPage() {
       {session.role === "crop-farmer" && <button className={`mb-4 text-sm ${linkClass}`} type="button" aria-expanded={activation} onClick={() => setActivation(!activation)}>{activation ? "Keep crop farmer account" : "I also rear livestock"}</button>}
       <FarmSetupForm key={String(activation)} session={session} activateLivestock={activation} onSaved={saved => { setSession(saved); setActivation(false); setNotice("Farm information saved."); }} />
     </section>}
+    <nav aria-label="Account settings" className="mt-8 grid gap-2">
+      <Link href="/account/settings" className="flex min-h-12 items-center gap-3 rounded-xl bg-[#eef3eb] px-3.5 text-sm font-semibold text-[#244b35] hover:bg-[#e4ede0]"><Bell size={18} aria-hidden="true" />Notification preferences<ChevronRight size={17} className="ml-auto" aria-hidden="true" /></Link>
+      <Link href="/account/security" className="flex min-h-12 items-center gap-3 rounded-xl bg-[#eef3eb] px-3.5 text-sm font-semibold text-[#244b35] hover:bg-[#e4ede0]"><ShieldCheck size={18} aria-hidden="true" />Account security<ChevronRight size={17} className="ml-auto" aria-hidden="true" /></Link>
+    </nav>
     {notice && <p role="status" className="mt-4 text-sm font-semibold text-[#244b35]">{notice}</p>}
     <button type="button" onClick={() => { signOutIlms(); router.replace("/login"); }} className={`mt-7 text-sm ${linkClass}`}>Sign out</button>
   </>;
