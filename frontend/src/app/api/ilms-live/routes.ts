@@ -48,6 +48,12 @@ const endpoints = [
   ["GET","/staff/audit"],
   ["GET","/tracking/devices/{device_id}/associations"],
   ["GET","/tracking/devices/{device_id}/history"],
+  ["GET","/tracking/devices/{device_id}/hardware"],
+  ["GET","/tracking/devices/{device_id}/settings"],
+  ["GET","/tracking/devices/{device_id}/notification-preferences"],
+  ["GET","/tracking/devices/{device_id}/commands"],
+  ["GET","/tracking/devices/{device_id}/alerts"],
+  ["GET","/tracking/devices/{device_id}/sms-deliveries"],
   ["GET","/tracking/devices/{device_id}/latest"],
   ["GET","/tracking/devices/{device_id}/updates"],
   ["GET","/tracking/farms"],
@@ -66,6 +72,7 @@ const endpoints = [
   ["PATCH","/staff/accounts/{account_id}/assignment"],
   ["PATCH","/staff/accounts/{account_id}/status"],
   ["PATCH","/tracking/incidents/{incident_id}"],
+  ["PATCH","/tracking/devices/{device_id}/alerts/{alert_id}"],
   ["PATCH","/trade/listings/{listing_id}"],
   ["PATCH","/trade/organizations/{organization_id}"],
   ["POST","/advisories"],
@@ -117,6 +124,8 @@ const endpoints = [
   ["POST","/tracking/devices"],
   ["POST","/tracking/devices/{device_id}/credential"],
   ["POST","/tracking/incidents"],
+  ["POST","/tracking/farms/{farm_id}/claim"],
+  ["POST","/tracking/devices/{device_id}/commands"],
   ["POST","/trade/complaints"],
   ["POST","/trade/complaints/{complaint_id}/updates"],
   ["POST","/trade/engagements/{engagement_id}/record"],
@@ -136,10 +145,12 @@ const endpoints = [
   ["PUT","/tracking/devices/{device_id}/association"],
   ["PUT","/tracking/devices/{device_id}/safe-zone"],
   ["PUT","/tracking/devices/{device_id}/status"],
+  ["PUT","/tracking/devices/{device_id}/settings"],
+  ["PUT","/tracking/devices/{device_id}/notification-preferences"],
   ["PUT","/tracking/farms/{farm_id}/security-grants"],
 ] as const;
 const routes = endpoints.map(([method,path])=>({
   method,
-  path:new RegExp("^"+path.replace(/\{district\}/g,"[A-Za-z%0-9'_-]+").replace(/\{kind\}/g,"[a-z-]+").replace(/\{[a-z_]+\}/g,"[0-9a-fA-F-]{36}")+"$")
+  path:new RegExp("^"+path.replace(/\{district\}/g,"[A-Za-z%0-9'_-]+").replace(/\{kind\}/g,"[a-z-]+").replace(/\{alert_id\}/g,"[1-9][0-9]{0,18}").replace(/\{[a-z_]+\}/g,"[0-9a-fA-F-]{36}")+"$")
 }));
 export const permitted = (method:string,path:string) => routes.some(r=>r.method===method&&r.path.test(path));

@@ -10,7 +10,7 @@ The existing public exchange and live workspaces are unchanged.
 1. Review the branch and its Actions runs. PostgreSQL migration order is
    `0014_ilms_public_market` → `0015_ilms_geofence` →
    `0016_ilms_hardware_registry` → `0017_ilms_hardware`.
-   Test upgrade in an isolated branch. Neon supports PostGIS where the
+   Test upgrade in an isolated branch. [Neon supports PostGIS](https://neon.com/docs/extensions/postgis) where the
    extension and role allow installation; without it, bounded geometry can
    still use the portable calculation. Do not apply changes to production
    until the owner approves the protected GitHub Actions migration. Use the
@@ -23,18 +23,16 @@ The existing public exchange and live workspaces are unchanged.
    [worker operations](20-NATIVE-HARDWARE-WORKER.md), using the same ILMS server
    environment, database and app secret. No live worker or extra billing is
    authorized by this PR.
-3. Before enabling dispatch, obtain the actual broker hostname, TLS trust
-   requirements, MQTT client protocol/version, exact topics and QoS,
-   credential issuance and ACL rules for each device and the worker, and
-   firmware samples for heartbeat, telemetry, config, commands, ACKs, local
-   boundary events and SMS receipts. The project also needs the approved
-   test collar and SIM. Do not use a fallback topic, the prior project
-   credentials, or synthetic tracker IDs in production.
-4. Write and review the firmware-specific codec that translates those payloads
-   to the internal ILMS model below. An environment variable cannot fill in
-   a missing codec. Pin its reviewed contract id in API and worker config.
-   Keep credentials in server/worker secret configuration or in the authorized
-   hardware provisioning process, never in the browser or repository.
+3. Create the ILMS-owned deployment and set its fixed TLS hostname and
+   least-privilege accounts as documented in [EMQX setup](19-EMQX-SETUP.md).
+   Verify the exact per-device grants and use the project's own broker, not
+   Cattle Trace. The project also needs an approved test collar and SIM.
+4. Configure the shipped ILMS v1 codec per the [wire protocol](18-MQTT-PROTOCOL.md).
+   Align the actual firmware to that wire contract before changing the
+   device's broker settings. Changing Render environment variables alone
+   does not upgrade physical firmware. Keep credentials in server/worker
+   secret configuration or in the authorized hardware provisioning process,
+   never in the browser or repository.
 5. Provision each physical collar once through the scoped ILMS admin route.
    Give the owner the one-time claim data through a private channel and the
    physical tracker its separate ingestion secret. Claim, activate, and pair

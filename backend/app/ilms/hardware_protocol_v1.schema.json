@@ -1,0 +1,1073 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lpres-ilms.invalid/contracts/mqtt-v1.schema.json",
+  "title": "ILMS MQTT v1 wire envelopes",
+  "description": "Validate using the matching topic definition in x-ilms-topic-schemas. MQTT identity and device credentials are separately enforced.",
+  "x-ilms-topic-schemas": {
+    "telemetry": {
+      "$ref": "#/$defs/telemetry"
+    },
+    "heartbeat": {
+      "$ref": "#/$defs/heartbeat"
+    },
+    "events": {
+      "$ref": "#/$defs/events"
+    },
+    "presence": {
+      "$ref": "#/$defs/presence"
+    },
+    "config/ack": {
+      "$ref": "#/$defs/configAck"
+    },
+    "commands/ack": {
+      "$ref": "#/$defs/commandAck"
+    },
+    "sms": {
+      "$ref": "#/$defs/sms"
+    },
+    "config": {
+      "$ref": "#/$defs/config"
+    },
+    "commands": {
+      "$ref": "#/$defs/command"
+    }
+  },
+  "anyOf": [
+    {
+      "$ref": "#/$defs/telemetry"
+    },
+    {
+      "$ref": "#/$defs/heartbeat"
+    },
+    {
+      "$ref": "#/$defs/events"
+    },
+    {
+      "$ref": "#/$defs/presence"
+    },
+    {
+      "$ref": "#/$defs/configAck"
+    },
+    {
+      "$ref": "#/$defs/commandAck"
+    },
+    {
+      "$ref": "#/$defs/sms"
+    },
+    {
+      "$ref": "#/$defs/config"
+    },
+    {
+      "$ref": "#/$defs/command"
+    }
+  ],
+  "$defs": {
+    "uid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "observedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "eventId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{1,100}$"
+    },
+    "position": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "$ref": "#/$defs/eventId"
+        },
+        "observed_at": {
+          "$ref": "#/$defs/observedAt"
+        },
+        "kind": {
+          "const": "position"
+        },
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "accuracy_m": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "battery": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "speed_mps": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 150
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "heading_deg": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "exclusiveMaximum": 360
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "altitude_m": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": -1500,
+              "maximum": 10000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "satellites": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "observed_at",
+        "kind",
+        "latitude",
+        "longitude"
+      ],
+      "additionalProperties": false
+    },
+    "battery": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "$ref": "#/$defs/eventId"
+        },
+        "observed_at": {
+          "$ref": "#/$defs/observedAt"
+        },
+        "kind": {
+          "enum": [
+            "battery",
+            "battery-low"
+          ]
+        },
+        "battery": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "event_id",
+        "observed_at",
+        "kind",
+        "battery"
+      ],
+      "additionalProperties": false
+    },
+    "telemetryBody": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/position"
+        },
+        {
+          "$ref": "#/$defs/battery"
+        }
+      ]
+    },
+    "heartbeatBody": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "$ref": "#/$defs/eventId"
+        },
+        "observed_at": {
+          "$ref": "#/$defs/observedAt"
+        },
+        "gps_valid": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "online": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "battery_percent": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "battery_voltage": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wifi_rssi_dbm": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -127,
+              "maximum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "satellite_count": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "observed_at"
+      ],
+      "additionalProperties": false
+    },
+    "presenceBody": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "$ref": "#/$defs/eventId"
+        },
+        "observed_at": {
+          "$ref": "#/$defs/observedAt"
+        },
+        "online": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "event_id",
+        "observed_at",
+        "online"
+      ],
+      "additionalProperties": false
+    },
+    "siteEvent": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "$ref": "#/$defs/eventId"
+        },
+        "observed_at": {
+          "$ref": "#/$defs/observedAt"
+        },
+        "kind": {
+          "enum": [
+            "gate-entry",
+            "gate-exit",
+            "tamper"
+          ]
+        },
+        "battery": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "observed_at",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "boundaryEvent": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "$ref": "#/$defs/eventId"
+        },
+        "observed_at": {
+          "$ref": "#/$defs/observedAt"
+        },
+        "kind": {
+          "const": "local_boundary"
+        },
+        "fence_id": {
+          "$ref": "#/$defs/uid"
+        },
+        "fence_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "transition": {
+          "enum": [
+            "entry",
+            "exit"
+          ]
+        },
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "accuracy_m": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reported_distance_m": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "buffered": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "event_id",
+        "observed_at",
+        "kind",
+        "fence_id",
+        "fence_version",
+        "transition",
+        "latitude",
+        "longitude"
+      ],
+      "additionalProperties": false
+    },
+    "eventsBody": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/siteEvent"
+        },
+        {
+          "$ref": "#/$defs/boundaryEvent"
+        }
+      ]
+    },
+    "configAckBody": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "$ref": "#/$defs/eventId"
+        },
+        "observed_at": {
+          "$ref": "#/$defs/observedAt"
+        },
+        "dispatch_id": {
+          "$ref": "#/$defs/uid"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "success": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "event_id",
+        "observed_at",
+        "dispatch_id",
+        "version",
+        "success"
+      ],
+      "additionalProperties": false
+    },
+    "commandAckBody": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "$ref": "#/$defs/eventId"
+        },
+        "observed_at": {
+          "$ref": "#/$defs/observedAt"
+        },
+        "dispatch_id": {
+          "$ref": "#/$defs/uid"
+        },
+        "success": {
+          "type": "boolean"
+        },
+        "evidence_event_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/eventId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "restarted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "event_id",
+        "observed_at",
+        "dispatch_id",
+        "success"
+      ],
+      "additionalProperties": false
+    },
+    "smsBody": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "$ref": "#/$defs/eventId"
+        },
+        "observed_at": {
+          "$ref": "#/$defs/observedAt"
+        },
+        "message_id": {
+          "$ref": "#/$defs/eventId"
+        },
+        "event_type": {
+          "enum": [
+            "boundary_breach",
+            "boundary_return",
+            "low_battery",
+            "gps_loss",
+            "test"
+          ]
+        },
+        "status": {
+          "enum": [
+            "queued",
+            "submitted",
+            "delivered",
+            "failed"
+          ]
+        },
+        "recipient_last_four": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9]{4}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "observed_at",
+        "message_id",
+        "event_type",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "circle": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uid"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "tolerance_m": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "confirm_fixes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "type": {
+          "const": "circle"
+        },
+        "center_lat": {
+          "type": "number",
+          "minimum": -85,
+          "maximum": 85
+        },
+        "center_lon": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "radius_m": {
+          "type": "number",
+          "minimum": 10,
+          "maximum": 100000
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "name",
+        "enabled",
+        "tolerance_m",
+        "confirm_fixes",
+        "type",
+        "center_lat",
+        "center_lon",
+        "radius_m"
+      ],
+      "additionalProperties": false
+    },
+    "polygon": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uid"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "tolerance_m": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "confirm_fixes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "type": {
+          "const": "polygon"
+        },
+        "boundary": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "Polygon"
+            },
+            "coordinates": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number",
+                      "minimum": -180,
+                      "maximum": 180
+                    },
+                    {
+                      "type": "number",
+                      "minimum": -85,
+                      "maximum": 85
+                    }
+                  ],
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "minItems": 4,
+                "maxItems": 101
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "type",
+            "coordinates"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "name",
+        "enabled",
+        "tolerance_m",
+        "confirm_fixes",
+        "type",
+        "boundary"
+      ],
+      "additionalProperties": false
+    },
+    "configBody": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "settings": {
+          "oneOf": [
+            {
+              "type": "object",
+              "maxProperties": 0
+            },
+            {
+              "type": "object",
+              "properties": {
+                "reporting_interval_seconds": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 86400
+                },
+                "heartbeat_interval_seconds": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 86400
+                }
+              },
+              "required": [
+                "reporting_interval_seconds",
+                "heartbeat_interval_seconds"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "notifications": {
+          "type": "object",
+          "properties": {
+            "sms_enabled": {
+              "type": "boolean"
+            },
+            "recipient": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\+[1-9][0-9]{6,14}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "sms_on_breach": {
+              "type": "boolean"
+            },
+            "sms_on_return": {
+              "type": "boolean"
+            },
+            "sms_on_low_battery": {
+              "type": "boolean"
+            },
+            "sms_on_gps_loss": {
+              "type": "boolean"
+            },
+            "sms_retry_limit": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            },
+            "sms_retry_interval_seconds": {
+              "type": "integer",
+              "minimum": 30,
+              "maximum": 3600
+            },
+            "sms_daily_limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "geofence": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/circle"
+            },
+            {
+              "$ref": "#/$defs/polygon"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "settings",
+        "notifications",
+        "geofence"
+      ],
+      "additionalProperties": false
+    },
+    "commandBody": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "request_location",
+            "request_status",
+            "restart"
+          ]
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "telemetry": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "const": 1
+        },
+        "device_uid": {
+          "$ref": "#/$defs/uid"
+        },
+        "credential": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{32,120}$",
+          "writeOnly": true
+        },
+        "body": {
+          "$ref": "#/$defs/telemetryBody"
+        }
+      },
+      "required": [
+        "version",
+        "device_uid",
+        "credential",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "heartbeat": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "const": 1
+        },
+        "device_uid": {
+          "$ref": "#/$defs/uid"
+        },
+        "credential": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{32,120}$",
+          "writeOnly": true
+        },
+        "body": {
+          "$ref": "#/$defs/heartbeatBody"
+        }
+      },
+      "required": [
+        "version",
+        "device_uid",
+        "credential",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "events": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "const": 1
+        },
+        "device_uid": {
+          "$ref": "#/$defs/uid"
+        },
+        "credential": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{32,120}$",
+          "writeOnly": true
+        },
+        "body": {
+          "$ref": "#/$defs/eventsBody"
+        }
+      },
+      "required": [
+        "version",
+        "device_uid",
+        "credential",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "presence": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "const": 1
+        },
+        "device_uid": {
+          "$ref": "#/$defs/uid"
+        },
+        "credential": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{32,120}$",
+          "writeOnly": true
+        },
+        "body": {
+          "$ref": "#/$defs/presenceBody"
+        }
+      },
+      "required": [
+        "version",
+        "device_uid",
+        "credential",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "configAck": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "const": 1
+        },
+        "device_uid": {
+          "$ref": "#/$defs/uid"
+        },
+        "credential": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{32,120}$",
+          "writeOnly": true
+        },
+        "body": {
+          "$ref": "#/$defs/configAckBody"
+        }
+      },
+      "required": [
+        "version",
+        "device_uid",
+        "credential",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "commandAck": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "const": 1
+        },
+        "device_uid": {
+          "$ref": "#/$defs/uid"
+        },
+        "credential": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{32,120}$",
+          "writeOnly": true
+        },
+        "body": {
+          "$ref": "#/$defs/commandAckBody"
+        }
+      },
+      "required": [
+        "version",
+        "device_uid",
+        "credential",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "sms": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "const": 1
+        },
+        "device_uid": {
+          "$ref": "#/$defs/uid"
+        },
+        "credential": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{32,120}$",
+          "writeOnly": true
+        },
+        "body": {
+          "$ref": "#/$defs/smsBody"
+        }
+      },
+      "required": [
+        "version",
+        "device_uid",
+        "credential",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "config": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "const": 1
+        },
+        "device_uid": {
+          "$ref": "#/$defs/uid"
+        },
+        "dispatch_id": {
+          "$ref": "#/$defs/uid"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/observedAt"
+        },
+        "body": {
+          "$ref": "#/$defs/configBody"
+        }
+      },
+      "required": [
+        "version",
+        "device_uid",
+        "dispatch_id",
+        "expires_at",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "command": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "const": 1
+        },
+        "device_uid": {
+          "$ref": "#/$defs/uid"
+        },
+        "dispatch_id": {
+          "$ref": "#/$defs/uid"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/observedAt"
+        },
+        "body": {
+          "$ref": "#/$defs/commandBody"
+        }
+      },
+      "required": [
+        "version",
+        "device_uid",
+        "dispatch_id",
+        "expires_at",
+        "body"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -53,13 +53,18 @@ class TelemetryInput(StrictInput):
     longitude: float | None = Field(default=None, ge=-180, le=180, strict=True)
     accuracy_m: float | None = Field(default=None, ge=0, strict=True)
     battery: int | None = Field(default=None, ge=0, le=100, strict=True)
+    speed_mps: float | None = Field(default=None, ge=0, le=150, strict=True)
+    heading_deg: float | None = Field(default=None, ge=0, lt=360, strict=True)
+    altitude_m: float | None = Field(default=None, ge=-1500, le=10000, strict=True)
+    satellites: int | None = Field(default=None, ge=0, le=255, strict=True)
 
     @model_validator(mode="after")
     def validate_shape(self):
         if self.kind == "position":
             if self.latitude is None or self.longitude is None:
                 raise ValueError("Position requires both coordinates")
-        elif self.latitude is not None or self.longitude is not None or self.accuracy_m is not None:
+        elif any(v is not None for v in (self.latitude, self.longitude, self.accuracy_m, self.speed_mps,
+                                          self.heading_deg, self.altitude_m, self.satellites)):
             raise ValueError("Only position events may carry coordinates")
         if self.kind in {"battery", "battery-low"} and self.battery is None:
             raise ValueError("Battery events require a battery percentage")

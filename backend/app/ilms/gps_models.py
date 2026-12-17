@@ -73,6 +73,10 @@ class TrackerEvent(Base):
     longitude: Mapped[float | None] = mapped_column(Float)
     accuracy_m: Mapped[float | None] = mapped_column(Float)
     battery: Mapped[int | None] = mapped_column(Integer)
+    speed_mps: Mapped[float | None] = mapped_column(Float)
+    heading_deg: Mapped[float | None] = mapped_column(Float)
+    altitude_m: Mapped[float | None] = mapped_column(Float)
+    satellites: Mapped[int | None] = mapped_column(Integer)
 
 
 class Geofence(Base):

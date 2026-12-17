@@ -18,3 +18,5 @@ httpx>=0.27.2
 boto3>=1.37,<2
 
 paho-mqtt>=2.1,<3
+
+jsonschema>=4.23,<5

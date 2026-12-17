@@ -35,6 +35,15 @@ def upgrade():
             END IF;
         END $$
     """))
+    events = "ilms_tracker_events"
+    for name, kind, bound in (
+        ("speed_mps", sa.Float(), "speed_mps BETWEEN 0 AND 150"),
+        ("heading_deg", sa.Float(), "heading_deg >= 0 AND heading_deg < 360"),
+        ("altitude_m", sa.Float(), "altitude_m BETWEEN -1500 AND 10000"),
+        ("satellites", sa.Integer(), "satellites BETWEEN 0 AND 255"),
+    ):
+        op.add_column(events, sa.Column(name, kind))
+        op.create_check_constraint(f"ck_ilms_event_{name}", events, bound)
     device = "ilms_tracker_devices.id"
     op.create_table(SETTINGS, uid("device_id", device, primary=True),
                     sa.Column("desired_version", sa.Integer(), nullable=False),
@@ -73,3 +82,7 @@ def upgrade():
 def downgrade():
     for table in (ALERTS, RECEIPTS, DISPATCH, SETTINGS):
         op.drop_table(table)
+
+    for name in ("satellites", "altitude_m", "heading_deg", "speed_mps"):
+        op.drop_constraint(f"ck_ilms_event_{name}", "ilms_tracker_events", type_="check")
+        op.drop_column("ilms_tracker_events", name)

@@ -26,3 +26,10 @@ The existing frontend remains unchanged while the backend is built against this 
 
 
 The backend implementation includes persisted statement and application data, stored identity and scope, health case and official alert lifecycles, marketplace transactions, GPS security, private files, scoped reporting and durable communications. See the [actual endpoint matrix](10-API-DOCUMENTATION.md) and [CI approach](13-TESTING-AND-QUALITY-ASSURANCE.md). [GitHub Actions](https://github.com/Rexzy2005/L-Pres/actions/runs/49976462884) passed fresh and legacy-upgrade PostgreSQL jobs on implementation commit `27d7cc4`. Each ran 25 backend tests; the fresh job also passed 60 configuration and legacy checks. Review current PR checks for any later code changes. Production onboarding, external delivery and actual hardware verification are not covered by this result.
+
+
+## Native tracking: independent EMQX handoff
+
+- [ILMS v1 wire contract](18-MQTT-PROTOCOL.md) and [owner-operated EMQX setup](19-EMQX-SETUP.md) replace dependence on any external tracking backend.
+- ILMS-owned provisioning, circular/polygon boundary reconciliation, versioned commands and configuration, scoped GPS history, and mobile farmer controls are in the hardware review branch.
+- The disposable CI MQTT broker is not the live EMQX deployment. Live broker activation, device firmware alignment, and physical GPS/ACK/SIM acceptance are separate checks and remain pending.

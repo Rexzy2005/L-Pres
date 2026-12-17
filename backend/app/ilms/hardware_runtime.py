@@ -1,6 +1,7 @@
 """Internal normalized transport target and durable, bounded dispatch processing."""
 from datetime import timedelta
 from hashlib import sha256
+import os
 from hmac import compare_digest
 from typing import Annotated, Literal
 from uuid import UUID
@@ -12,7 +13,7 @@ from pydantic import AwareDatetime, Field, SecretStr, ValidationError
 from sqlalchemy import select
 from app.database.session import SessionLocal
 from app.ilms import gps
-from app.ilms.gps_models import TrackerDevice, TrackerEvent
+from app.ilms.gps_models import LocalFenceEvent, TrackerDevice, TrackerEvent
 from app.ilms.gps_schemas import StrictInput, TelemetryInput
 from app.ilms.hardware_api import OPEN_STATES, allows_alert, native_record, settings_for
 from app.ilms.hardware_models import HardwareDispatch, HardwareReceipt
@@ -150,17 +151,35 @@ def notify_status_change(db, device, body, t):
                    event_key=f"collar:{device.id}:{kind}:{window}", external=False)
 
 
+def exists_other_stream(db, device_id, event_id, event_type):
+    if event_type != "telemetry" and db.scalar(select(TrackerEvent.id).where(
+            TrackerEvent.device_id == device_id, TrackerEvent.event_id == event_id).limit(1)):
+        return True
+    if event_type != "local_boundary" and db.scalar(select(LocalFenceEvent.id).where(
+            LocalFenceEvent.device_id == device_id, LocalFenceEvent.local_event_id == event_id).limit(1)):
+        return True
+    if event_type in ("telemetry", "local_boundary"):
+        return bool(db.scalar(select(HardwareReceipt.id).where(
+            HardwareReceipt.device_id == device_id, HardwareReceipt.external_id == event_id).limit(1)))
+    return False
+
+
 def _ingest(db, normalized_event):
     ev = Envelope.model_validate(normalized_event)
     d = authentic_device(db, ev)
     if ev.type == "telemetry":
         token = ev.credential.get_secret_value()
-        return gps.ingest(d.id, Response(), TelemetryInput.model_validate(ev.body),
+        body = TelemetryInput.model_validate(ev.body)
+        if exists_other_stream(db, d.id, body.event_id, ev.type):
+            raise PermanentEventError("event identity already belongs to another topic family")
+        return gps.ingest(d.id, Response(), body,
                           HTTPAuthorizationCredentials(scheme="Bearer", credentials=token), db)
     t = gps.now()
     model = {"config_ack": ConfigAck, "command_ack": CommandAck,
              "sms_receipt": SmsReceipt, "device_status": DeviceStatus, "local_boundary": LocalBoundary}[ev.type]
     body = model.model_validate(ev.body)
+    if exists_other_stream(db, d.id, body.event_id, ev.type):
+        raise PermanentEventError("event identity already belongs to another topic family")
     if body.observed_at < t-gps.EVENT_AGE or body.observed_at > t+gps.FUTURE_SKEW:
         raise PermanentEventError("event outside allowed timestamp window")
     if d.rate_since is None or t-d.rate_since >= timedelta(minutes=1):
@@ -267,7 +286,10 @@ def claim_next(device_id, row_id, publish_available):
             "notifications": {key: value for key, value in prefs.preferences.items() if key.startswith("sms_") or key == "recipient"},
             "geofence": current_zone_payload(db, d.id),
         }
-        envelope = {"device_id": str(d.id), "type": row.type, "id": str(row.id), "body": body}
+        if row.type == "config" and os.getenv("HARDWARE_SMS_ENABLED", "") != "true":
+            body["notifications"] = {"sms_enabled": False}
+        envelope = {"device_id": str(d.id), "type": row.type, "id": str(row.id),
+                    "expires_at": row.expires_at.isoformat(), "body": body}
         attempt = row.attempts
         db.commit()
         return envelope, attempt

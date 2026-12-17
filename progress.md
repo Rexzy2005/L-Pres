@@ -82,3 +82,10 @@ Update this log when a PR ships or a blocker changes. Record the PR, the check o
 - Farmer tracking adds responsive claim, pairing, last-known status, safe-zone editing, command status, alerts and preferences.
 - Added isolated PostgreSQL and real workspace browser coverage for GitHub Actions. No local builds, migrations or tests, no production changes.
 - Physical acceptance remains pending the exact firmware contract, scoped broker credentials, authorized worker and collar/SIM verification. See [native hardware operations](docs/21-NATIVE-HARDWARE-OPERATIONS.md).
+
+
+#### Independent MQTT cutover
+- Protocol: fixed ILMS v1 topics, strict machine-readable payloads, and a reviewed server-side codec.
+- Broker setup: documented EMQX Serverless identity, explicit default deny, per-collar rules, TLS and Render worker configuration. Live owner-managed provisioning pending.
+- Automated verification: disposable PostgreSQL/PostGIS plus a TLS MQTT broker and virtual collar in GitHub Actions; review the current PR checks before approval.
+- Physical firmware: original prototype compatibility is unverified; align to ILMS v1, then verify GPS, configuration and command acknowledgments, and SIM delivery with the actual collar.

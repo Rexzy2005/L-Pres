@@ -83,7 +83,8 @@ def test_device_payload_guards_replay_and_ordering(client, actors, tracker):
     route, token, start, association = tracker
     path = route+"/telemetry"
     event = {"event_id": "second", "kind": "position", "observed_at": (start+timedelta(seconds=30)).isoformat(),
-             "latitude": 9.8, "longitude": 8.9, "accuracy_m": 12, "battery": 55}
+                          "latitude": 9.8, "longitude": 8.9, "accuracy_m": 12, "battery": 55,
+             "speed_mps": 2.5, "heading_deg": 90, "altitude_m": 1040, "satellites": 7}
     assert client.post(path, json=event).status_code == 401
     assert client.post(path, json={**event, "latitude": 91}, headers=headers(token)).status_code == 422
     assert client.post(path, json={**event, "kind": "tamper", "latitude": None, "longitude": None, "accuracy_m": None},
@@ -102,6 +103,7 @@ def test_device_payload_guards_replay_and_ordering(client, actors, tracker):
     assert latest.json()["position"]["id"] == "second"
     assert latest.json()["position"]["association_id"] == association
     assert latest.json()["battery"] == 55
+    assert latest.json()["position"]["satellites"] == 7
     assert client.get(route+"/latest", headers=actors["other"]["headers"]).status_code == 404
     assert client.get(route+"/latest", headers=actors["admin"]["headers"]).status_code == 404
     assert client.get(route+"/updates", headers=actors["owner"]["headers"]).json()["items"][1]["id"] == "first"

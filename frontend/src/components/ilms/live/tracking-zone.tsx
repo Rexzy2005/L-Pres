@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef,useState,type FormEvent } from "react";
-import { MapPin,Plus,Shield,X } from "lucide-react";
+import { LocateFixed,MapPin,Plus,Shield,X } from "lucide-react";
 import { Select } from "@/components/ilms/select";
 import { action,card,dismiss,Failure,field,Field,grid,Header,secondary } from "./tracking-layout";
 import { type Point,type Zone,stamp } from "./tracking-types";
@@ -22,11 +22,38 @@ export function TrackingZone({zone,position,busy,save,remove,polygonEnabled}:{
  const [vertices,setVertices]=useState(initialVertices);
  const [error,setError]=useState("");
  const [confirmRemove,setConfirmRemove]=useState(false);
+ const [locating,setLocating]=useState(false);
+ const [capture,setCapture]=useState("");
  const next=useRef(initialVertices.length);
  const form=useRef<HTMLFormElement>(null);
  const circle=zone?.shape!=="polygon"?zone:null;
  function changeVertex(id:number,fieldName:"latitude"|"longitude",value:string){
   setVertices(old=>old.map(v=>v.id===id?{...v,[fieldName]:value}:v));
+ }
+ function usePhoneLocation(){
+  setCapture("");
+  if(!navigator.geolocation){setCapture("Phone location is unavailable. Enter the coordinates instead.");return;}
+  const targetShape=shape;
+  setLocating(true);
+  navigator.geolocation.getCurrentPosition(({coords})=>{
+   setLocating(false);
+   const latitude=coords.latitude.toFixed(6),longitude=coords.longitude.toFixed(6);
+   if(targetShape==="circle"){
+    const lat=form.current?.elements.namedItem("latitude"),lon=form.current?.elements.namedItem("longitude");
+    if(lat instanceof HTMLInputElement&&lon instanceof HTMLInputElement){lat.value=latitude;lon.value=longitude;}
+   }else{
+    const id=next.current++;
+    setVertices(rows=>{
+     const blank=rows.find(v=>!v.latitude&&!v.longitude);
+     if(blank)return rows.map(v=>v.id===blank.id?{...v,latitude,longitude}:v);
+     return rows.length<100?[...rows,{id,latitude,longitude}]:rows;
+    });
+   }
+   setCapture(`Phone position added (about ${Math.round(coords.accuracy)} m accuracy). Review it before saving.`);
+  },()=>{
+   setLocating(false);
+   setCapture("Could not get your phone location. Check permission or enter the coordinates instead.");
+  },{enableHighAccuracy:true,timeout:12000,maximumAge:0});
  }
  function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();
@@ -52,7 +79,7 @@ export function TrackingZone({zone,position,busy,save,remove,polygonEnabled}:{
   <Header title="Safe zone" detail="ILMS checks this boundary when it receives a suitable GPS fix. A save does not confirm that the collar has applied it."/>
   <form ref={form} onSubmit={submit} className={grid}>
    <Field label="Zone name"><input name="name" className={field} maxLength={120} required defaultValue={zone?.name??""}/></Field>
-   {(polygonEnabled||zone?.shape==="polygon")&&<Select label="Boundary shape" value={shape} onValueChange={v=>setShape(v==="polygon"?"polygon":"circle")} options={[{value:"circle",label:"Circle around a point"},{value:"polygon",label:"Draw using corner coordinates"}]}/>}
+   {(polygonEnabled||zone?.shape==="polygon")&&<Select label="Boundary shape" value={shape} onValueChange={v=>{if(!locating){setShape(v==="polygon"?"polygon":"circle");setCapture("");}}} options={[{value:"circle",label:"Circle around a point"},{value:"polygon",label:"Mark boundary corners"}]}/>}
    {shape==="circle"?<>
     <Field label="Radius in metres"><input name="radius_m" className={field} type="number" min="10" max="100000" step="any" required defaultValue={circle?.radius_m}/></Field>
     <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2">
@@ -70,7 +97,7 @@ export function TrackingZone({zone,position,busy,save,remove,polygonEnabled}:{
     </div>}
    </>:<fieldset className="min-w-0 space-y-3 sm:col-span-2">
     <legend className="text-sm font-semibold text-[#244534]">Boundary corners</legend>
-    <p className="text-sm text-[#4d675a]">Enter the corners in order around the boundary. You do not need to repeat the first corner.</p>
+    <p className="text-sm text-[#4d675a]">Add corners in order as you walk the boundary, or enter their coordinates. ILMS connects the last corner to the first.</p>
     <ol className="grid gap-3">{vertices.map((vertex,index)=><li key={vertex.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2 rounded-lg bg-[#f2f6f1] p-2">
      <Field label={`Latitude ${index+1}`}><input className={field} type="number" min="-85" max="85" step="any" required value={vertex.latitude} onChange={e=>changeVertex(vertex.id,"latitude",e.target.value)}/></Field>
      <Field label={`Longitude ${index+1}`}><input className={field} type="number" min="-180" max="180" step="any" required value={vertex.longitude} onChange={e=>changeVertex(vertex.id,"longitude",e.target.value)}/></Field>
@@ -78,8 +105,14 @@ export function TrackingZone({zone,position,busy,save,remove,polygonEnabled}:{
     </li>)}</ol>
     <button type="button" className={secondary} disabled={busy||vertices.length>=100} onClick={()=>{const id=next.current++;setVertices(old=>[...old,{id,latitude:"",longitude:""}])}}><Plus size={16}/> Add corner</button>
    </fieldset>}
+   <div className="space-y-1 sm:col-span-2">
+    <button type="button" className={secondary} disabled={busy||locating||shape==="polygon"&&vertices.length>=100&&!vertices.some(v=>!v.latitude&&!v.longitude)} onClick={usePhoneLocation}>
+     <LocateFixed size={16}/> {locating?"Finding phone position…":shape==="circle"?"Use phone position for centre":"Add corner from phone position"}
+    </button>
+    {capture&&<p role="status" className="text-xs text-[#527063]">{capture}</p>}
+   </div>
    <div className="flex flex-wrap gap-2 sm:col-span-2">
-    <button type="submit" className={action} disabled={busy}><Shield size={16}/> {busy?"Saving…":"Save safe zone"}</button>
+    <button type="submit" className={action} disabled={busy||locating}><Shield size={16}/> {busy?"Saving…":"Save safe zone"}</button>
     {zone&&!confirmRemove&&<button type="button" className={secondary} disabled={busy} onClick={()=>setConfirmRemove(true)}>Remove zone</button>}
    </div>
    {confirmRemove&&<div className="space-y-2 rounded-lg bg-[#fff5f5] p-3 sm:col-span-2">

@@ -18,9 +18,37 @@ MAX_PAYLOAD = 64 * 1024
 MAX_QUEUE = 64
 MAX_TOPIC = 512
 IN_NAMES = (
-    "TELEMETRY", "HEARTBEAT", "EVENT", "CONFIGURATION_ACK", "COMMAND_ACK", "SMS_REPORT",
+    "TELEMETRY", "HEARTBEAT", "EVENT", "PRESENCE", "CONFIGURATION_ACK", "COMMAND_ACK", "SMS_REPORT",
 )
 OUT_NAMES = {"config": "CONFIGURATION", "command": "COMMAND"}
+V1_PREFIX = "ilms/v1"
+V1_CONTRACT = "ilms-v1"
+V1_CODEC = "app.ilms.hardware_protocol_v1"
+V1_FAMILIES = {
+    "TELEMETRY":"telemetry", "HEARTBEAT":"heartbeat", "EVENT":"events", "PRESENCE":"presence",
+    "CONFIGURATION":"config", "CONFIGURATION_ACK":"config/ack",
+    "COMMAND":"commands", "COMMAND_ACK":"commands/ack", "SMS_REPORT":"sms",
+}
+
+
+def topic_settings(values: Mapping[str,str]) -> tuple[str,str,dict[str,str]]:
+    contract = values.get("MQTT_VERIFIED_CONTRACT_ID",V1_CONTRACT).strip()
+    module = values.get("MQTT_CODEC_MODULE",V1_CODEC).strip()
+    if (contract==V1_CONTRACT)!=(module==V1_CODEC):
+        raise TransportConfigurationError("Standard MQTT v1 contract and codec must be selected together")
+    defaults = {}
+    if contract==V1_CONTRACT:
+        if values.get("MQTT_TOPIC_PREFIX",V1_PREFIX).strip()!=V1_PREFIX:
+            raise TransportConfigurationError("MQTT v1 uses the fixed ilms/v1 prefix")
+        defaults={name:f"{V1_PREFIX}/devices/+/{suffix}" for name,suffix in V1_FAMILIES.items()}
+    topics={}
+    for name in V1_FAMILIES:
+        topic=values.get(f"MQTT_{name}_TOPIC",defaults.get(name,"")).strip()
+        if topic and defaults and topic!=defaults[name]:
+            raise TransportConfigurationError("MQTT v1 topic settings must match the reviewed canonical family")
+        if topic:
+            topics[name]=topic
+    return contract,module,topics
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$")
 PLUGIN = re.compile(r"^app\.ilms\.hardware_protocol_[a-z0-9_]{1,50}$")
 
@@ -107,14 +135,12 @@ class TransportConfig:
         port_text = values.get("MQTT_PORT","8883")
         if not port_text.isascii() or not port_text.isdecimal() or not 1<=int(port_text)<=65535:
             raise TransportConfigurationError("MQTT_PORT is not a valid port")
-        client_id, contract_id = (_setting(values,key) for key in ("MQTT_CLIENT_ID","MQTT_VERIFIED_CONTRACT_ID"))
-        module = _setting(values,"MQTT_CODEC_MODULE")
+        client_id = values.get("MQTT_CLIENT_ID","ilms-backend").strip()
+        contract_id,module,topics=topic_settings(values)
         if not NAME.fullmatch(client_id) or not NAME.fullmatch(contract_id) or not PLUGIN.fullmatch(module):
             raise TransportConfigurationError("MQTT requires a stable client ID and a reviewed in-repository firmware codec")
-        inbound = tuple(values.get(f"MQTT_{kind}_TOPIC","").strip() for kind in IN_NAMES)
-        inbound = tuple(topic for topic in inbound if topic)
-        outgoing = {kind: values.get(f"MQTT_{label}_TOPIC","").strip() for kind,label in OUT_NAMES.items()}
-        outgoing = {kind: topic for kind,topic in outgoing.items() if topic}
+        inbound = tuple(topics[kind] for kind in IN_NAMES if kind in topics)
+        outgoing = {kind: topics[label] for kind,label in OUT_NAMES.items() if label in topics}
         declared = inbound + tuple(outgoing.values())
         if not inbound or any(not _topic_ok(topic,pattern=True) for topic in declared):
             raise TransportConfigurationError("Specify valid anchored topic families from the verified firmware contract")

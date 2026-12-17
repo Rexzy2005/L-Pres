@@ -319,7 +319,8 @@ def event_view(e: TrackerEvent):
     return {"cursor": e.id, "id": e.event_id, "association_id": e.association_id,
             "kind": e.kind, "at": e.observed_at, "received_at": e.received_at,
             "latitude": e.latitude, "longitude": e.longitude, "accuracy_m": e.accuracy_m,
-            "battery": e.battery}
+            "battery": e.battery, "speed_mps": e.speed_mps, "heading_deg": e.heading_deg,
+            "altitude_m": e.altitude_m, "satellites": e.satellites}
 
 
 def latest_event(db, device_id, association_id, *, kinds=None, battery=False):
@@ -600,7 +601,9 @@ def ingest(device_id: UUID, response: Response, body: TelemetryInput = Depends(p
         raise HTTPException(code, detail)
 
     observed = body.observed_at.astimezone(timezone.utc)
-    canonical = body.model_copy(update={"observed_at": observed}).model_dump_json()
+    optional_new = {"speed_mps", "heading_deg", "altitude_m", "satellites"}
+    canonical = body.model_copy(update={"observed_at": observed}).model_dump_json(
+        exclude={key for key in optional_new if getattr(body, key) is None})
     fingerprint = digest(canonical)
     old = db.scalar(select(TrackerEvent).where(TrackerEvent.device_id == device_id, TrackerEvent.event_id == body.event_id))
     if old is not None:
@@ -634,7 +637,8 @@ def ingest(device_id: UUID, response: Response, body: TelemetryInput = Depends(p
     event = TrackerEvent(device_id=d.id, association_id=a.id, event_id=body.event_id,
                          payload_digest=fingerprint, kind=body.kind, observed_at=observed, received_at=at,
                          latitude=body.latitude, longitude=body.longitude, accuracy_m=body.accuracy_m,
-                         battery=body.battery)
+                         battery=body.battery, speed_mps=body.speed_mps,
+                         heading_deg=body.heading_deg, altitude_m=body.altitude_m, satellites=body.satellites)
     db.add(event)
     db.flush()
     if body.kind == "position":

@@ -80,6 +80,9 @@ jobs:
           PYTHON
       - name: Verify actual HTTP routes against migrated PostgreSQL
         run: python -m pytest -q tests_ilms
+      - name: Verify ILMS v1 with an isolated MQTT TLS broker and virtual collar
+        if: matrix.scenario == 'fresh'
+        run: bash scripts/ci_mqtt_broker.sh
       - uses: actions/upload-artifact@v4
         if: matrix.scenario == 'fresh'
         with:

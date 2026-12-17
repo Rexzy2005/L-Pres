@@ -18,6 +18,7 @@ from app.ilms.gps_models import TrackerSignal
 from app.ilms.gps_schemas import StrictInput
 from app.ilms.hardware_models import HardwareAlertRead, HardwareDispatch, HardwareReceipt, NativeSettings
 from app.ilms.hardware_registry_models import HardwareRegistry
+from app.ilms.hardware_transport import OUT_NAMES, TransportConfigurationError, topic_settings
 
 router = APIRouter(prefix="/tracking", tags=["ILMS native collar controls"])
 OPEN_STATES = ("queued", "published")
@@ -69,11 +70,16 @@ class MarkRead(StrictInput):
     read: Literal[True]
 
 
-def transport_enabled() -> bool:
-    return (os.getenv("HARDWARE_INTEGRATION_ENABLED", "").lower() == "true"
-            and os.getenv("HARDWARE_TRANSPORT", "") == "mqtt"
-            and bool(os.getenv("MQTT_VERIFIED_CONTRACT_ID", "").strip())
-            and bool(os.getenv("MQTT_CODEC_MODULE", "").strip()))
+def enabled_topics():
+    # The API does not receive broker credentials. This only describes the
+    # configured protocol; it is never presented as broker connectivity.
+    if os.getenv("HARDWARE_INTEGRATION_ENABLED", "").lower() != "true" or os.getenv("HARDWARE_TRANSPORT", "mqtt") != "mqtt":
+        return {}
+    try:
+        contract, codec, topics = topic_settings(os.environ)
+        return topics if contract and codec else {}
+    except TransportConfigurationError:
+        return {}
 
 
 def caller_device(db, actor, device_id, response, *, write=False):
@@ -178,9 +184,10 @@ def get_hardware(device_id: UUID, response: Response, actor: Actor = Depends(get
         conn = "stale_location"
     else:
         conn = "online"
-    enabled = bool(r and d.status == "active" and transport_enabled())
-    commands = enabled and bool(os.getenv("MQTT_COMMAND_TOPIC", "").strip())
-    configuration = enabled and bool(os.getenv("MQTT_CONFIGURATION_TOPIC", "").strip())
+    topics = enabled_topics() if r and d.status == "active" else {}
+    enabled = bool(topics)
+    commands = OUT_NAMES["command"] in topics
+    configuration = OUT_NAMES["config"] in topics
     return {"connection_status": conn, "last_seen_at": last_seen,
             "last_fix_at": pos.observed_at if pos else None,
             "gps_valid": details.get("gps_valid") if use_status else True if conn == "online" else None,
@@ -273,7 +280,7 @@ def post_command(device_id: UUID, body: CommandInput, response: Response,
                  actor: Actor = Depends(get_actor), db: Session = Depends(get_db)):
     d = caller_device(db, actor, device_id, response, write=True)
     native_ready(db, d)
-    if not transport_enabled() or not os.getenv("MQTT_COMMAND_TOPIC", "").strip():
+    if OUT_NAMES["command"] not in enabled_topics():
         raise HTTPException(503, "Collar commands are not configured")
     if body.kind == "request_location" and "coordinates" not in d.capabilities:
         raise HTTPException(422, "This collar does not report locations")
