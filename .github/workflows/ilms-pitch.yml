@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       confirmation:
-        description: "Enter SEED L-PRES PITCH, SEED L-PRES PRODUCTION PITCH, or DISABLE L-PRES PRODUCTION PITCH."
+        description: "Enter SEED L-PRES PITCH, RESTORE L-PRES SAMPLE LOGINS, SEED L-PRES PRODUCTION PITCH, or DISABLE L-PRES PRODUCTION PITCH."
         required: true
         type: string
 
@@ -93,6 +93,45 @@ jobs:
           ENVIRONMENT: test
           ENABLE_LEGACY_API: "false"
         run: python -m app.scripts.seed_ilms_pitch --migrate
+
+
+  restore_sample_logins:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.confirmation == 'RESTORE L-PRES SAMPLE LOGINS'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: ilms-neon-production
+    concurrency:
+      group: ilms-pitch-isolated
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: backend/.python-version
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - name: Restore only the sample accounts with their originally issued credentials
+        env:
+          DATABASE_URL: ${{ secrets.ILMS_PITCH_DATABASE_URL }}
+          DATABASE_MIGRATION_URL: ${{ secrets.ILMS_PITCH_DATABASE_URL }}
+          ILMS_PITCH_DATABASE_HOST: ${{ vars.ILMS_PITCH_DATABASE_HOST }}
+          LIVE_NEON_HOST: ${{ vars.ILMS_NEON_MIGRATION_HOST }}
+          ILMS_PITCH_PASSWORD_KEY: ${{ secrets.ILMS_PITCH_PASSWORD_KEY }}
+          ENVIRONMENT: test
+          ENABLE_LEGACY_API: "false"
+        run: |
+          set -eu
+          if [ -z "$ILMS_PITCH_DATABASE_HOST" ] || [ -z "$LIVE_NEON_HOST" ] || [ "$ILMS_PITCH_DATABASE_HOST" = "$LIVE_NEON_HOST" ]; then
+            echo "Refusing to seed: the sample database must have a different configured host from production."
+            exit 2
+          fi
+          python -m app.scripts.seed_ilms_pitch --migrate
 
   production:
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && (inputs.confirmation == 'SEED L-PRES PRODUCTION PITCH' || inputs.confirmation == 'DISABLE L-PRES PRODUCTION PITCH')
