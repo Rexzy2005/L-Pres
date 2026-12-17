@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type InputHTMLAttributes } from "react";
 import { getIlmsSession, ilmsEntry } from "@/lib/ilms-auth";
 
-export const fieldClass = "min-h-11 w-full rounded-lg border border-[#b9c6b6] bg-white px-3.5 py-2.5 text-base text-[#20291f] focus:border-[#2d6447] focus:outline-2 focus:outline-[#2d6447]";
+export const fieldClass = "min-h-12 min-w-0 w-full rounded-xl border border-[#c3cdbf] bg-white px-3.5 py-2.5 text-base text-[#20291f] placeholder:text-[#657664] focus:border-[#2d6447] focus:outline-2 focus:outline-[#2d6447] disabled:cursor-not-allowed disabled:bg-[#f4f5ef] disabled:opacity-70 read-only:bg-[#f4f5ef]";
 export const actionClass = "inline-flex min-h-11 items-center justify-center rounded-lg bg-[#244b35] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#193d2b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244b35] disabled:opacity-60";
 export const linkClass = "font-semibold text-[#285b40] underline underline-offset-4";
 export const errorMessage = (error: unknown) => error instanceof Error ? error.message : "We couldn't save this. Please try again.";
@@ -14,8 +14,8 @@ export function AuthHeading({ title, subtitle }: { title: string; subtitle: stri
   return <div className="mb-6"><h1 className="font-serif text-4xl leading-tight tracking-tight">{title}</h1><p className="mt-2 text-[15px] leading-6 text-[#526451]">{subtitle}</p></div>;
 }
 
-export function AuthField({ label, ...input }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
-  return <label className="grid gap-1.5 text-sm font-semibold">{label}<input {...input} className={fieldClass} /></label>;
+export function AuthField({ label, className, ...input }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+  return <label className="grid min-w-0 gap-1.5 text-sm font-semibold">{label}<input {...input} className={[fieldClass, className].filter(Boolean).join(" ")} /></label>;
 }
 
 export function AuthError({ error }: { error: string }) {
