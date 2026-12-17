@@ -55,6 +55,19 @@ const permitted:Record<Role,Section[]>={
  admin:["overview","access","organizations","notifications"],
 };
 const href=(s:Section)=>s==="overview"?"/workspace":"/workspace/"+s;
+const mobileShortcuts:Record<Role,Section[]>={
+ farmer:["overview","livestock","records","exchange"],
+ crop:["exchange","messages"],
+ partner:["market","messages","complaints"],
+ extension:["overview","support","field-activity","messages"],
+ health:["overview","health","advisories","messages"],
+ supervisor:["overview","registry","health","institutional-reports"],
+ value:["overview","exchange","market","complaints"],
+ coordinator:["overview","support","field-activity","registry"],
+ security:["overview","tracking","messages"],
+ admin:["overview","access","organizations"],
+};
+const shortLabel:Partial<Record<Section,string>>={overview:"Home",records:"Records",exchange:"Exchange",market:"Market",support:"Support","field-activity":"Field work","institutional-reports":"Reports",tracking:"Tracking",registry:"Registry",organizations:"Partners",complaints:"Complaints",access:"Access",health:"Health"};
 
 export default function WorkspacePage(){
  const router=useRouter(),{section:parts}=useParams<{section?:string[]}>();
@@ -67,7 +80,6 @@ export default function WorkspacePage(){
  const content=useRef<HTMLElement>(null);
  const drawer=useRef<HTMLElement>(null);
  const closeButton=useRef<HTMLButtonElement>(null);
- const menuButton=useRef<HTMLButtonElement>(null);
  const returnFocus=useRef<HTMLElement|null>(null);
  const toggleDrawer=(trigger:HTMLElement)=>{if(!menu)returnFocus.current=trigger;setMenu(!menu)};
  const refresh=useCallback(async()=>{
@@ -95,7 +107,7 @@ export default function WorkspacePage(){
   };
   mobile.addEventListener("change",collapse);
   window.addEventListener("keydown",handle);
-  return()=>{cancelAnimationFrame(frame);mobile.removeEventListener("change",collapse);window.removeEventListener("keydown",handle);if(mobile.matches){const target=returnFocus.current??menuButton.current;target?.focus({preventScroll:true});}};
+  return()=>{cancelAnimationFrame(frame);mobile.removeEventListener("change",collapse);window.removeEventListener("keydown",handle);if(mobile.matches){returnFocus.current?.focus({preventScroll:true});}};
  },[menu]);
  const run=async(action:string,input:Input)=>{
    if(pending.current)return false;pending.current=true;setStatus("");setError("");
@@ -103,26 +115,32 @@ export default function WorkspacePage(){
  };
  if(!snapshot||!session)return <main className="ilms-opening"><LpresBrand/>{error?<><p role="alert">{error}</p><button type="button" className="ilms-secondary" onClick={()=>{signOutIlms();router.replace("/login")}}>Return to sign in</button></>:<p role="status">Opening your workspace…</p>}</main>;
  const {data,ops,custody,conversations,staff,marketAvailable}=snapshot,role=data.user.role,items=permitted[role];
- const slug=parts?.length===1?parts[0] as Section:parts?.length?"unknown":items[0];
+ const exchangeTab=parts?.length===2&&parts[0]==="exchange"&&(parts[1]==="listings"||parts[1]==="requests")?parts[1]:undefined;
+ const slug=exchangeTab?"exchange":parts?.length===1?parts[0] as Section:parts?.length?"unknown":items[0];
  const current=items.includes(slug as Section)?slug as Section:null;
  const currentMeta=current?modules[current]:null;
  const unread=data.notifications.filter(n=>!n.read).length;
  const nav=items.filter(s=>s!=="notifications");
  const rows=overviewRows(data,ops);
  const name=session.fullName.split(" ")[0];
+ const shortcuts=role==="crop"?[
+  {key:"browse",url:href("exchange"),label:"Exchange",icon:Store,active:current==="exchange"&&!exchangeTab},
+  {key:"listings",url:"/workspace/exchange/listings",label:"Listings",icon:ClipboardList,active:current==="exchange"&&exchangeTab==="listings"},
+  {key:"requests",url:"/workspace/exchange/requests",label:"Requests",icon:BookOpen,active:current==="exchange"&&exchangeTab==="requests"},
+  {key:"messages",url:href("messages"),label:"Messages",icon:MessageSquare,active:current==="messages"},
+ ]:mobileShortcuts[role].map(s=>({key:s,url:href(s),label:shortLabel[s]??modules[s].label,icon:modules[s].icon,active:current===s}));
  return <div className={menu?"ilms-workspace ilms-drawer-open":"ilms-workspace"}>
  <a className="ilms-skip" href="#workspace-content">Skip to content</a>
  <header className="ilms-top">
   <div className="ilms-top-identity"><Link href="/workspace" aria-label="ILMS workspace" onClick={()=>setMenu(false)}><LpresBrand size={36}/></Link><span className="ilms-top-divider" aria-hidden/><span className="ilms-top-current">{currentMeta?.label??"Workspace"}</span></div>
-  <div className="ilms-top-actions"><Link href={href("notifications")} aria-label={unread?"Notifications, "+unread+" unread":"Notifications"} className="ilms-icon" onClick={()=>setMenu(false)}><Bell size={20} aria-hidden/>{unread>0&&<i/>}</Link><Link href="/account" aria-label="Your account" className="ilms-account"><UserRound size={17} aria-hidden/><span>{name}</span></Link><button ref={menuButton} type="button" className="ilms-icon ilms-menu" aria-label={menu?"Close navigation":"Open navigation"} aria-expanded={menu} aria-controls="workspace-drawer" onClick={e=>toggleDrawer(e.currentTarget)}>{menu?<X size={22}/>:<Menu size={22}/>}</button></div>
+  <div className="ilms-top-actions"><Link href={href("notifications")} aria-label={unread?"Notifications, "+unread+" unread":"Notifications"} className="ilms-icon" onClick={()=>setMenu(false)}><Bell size={20} aria-hidden/>{unread>0&&<i/>}</Link><Link href="/account" aria-label="Your account" className="ilms-account" onClick={()=>setMenu(false)}><UserRound size={17} aria-hidden/><span>{name}</span></Link></div>
  </header>
- <div className={role==="farmer"?"ilms-grid ilms-farmer":"ilms-grid"}>
+ <div className="ilms-grid">
  <button type="button" tabIndex={-1} aria-hidden="true" className="ilms-nav-backdrop" onClick={()=>setMenu(false)}/>
  <aside ref={drawer} id="workspace-drawer" className={menu?"ilms-side show":"ilms-side"} aria-label="Workspace menu" role={menu?"dialog":undefined} aria-modal={menu||undefined}>
   <div className="ilms-drawer-heading"><div><small>YOUR WORKSPACE</small><strong>{roles[role]}</strong></div><button ref={closeButton} type="button" aria-label="Close workspace menu" className="ilms-icon" onClick={()=>setMenu(false)}><X size={21} aria-hidden/></button></div>
   <div className="ilms-role"><small>YOUR WORKSPACE</small><strong>{roles[role]}</strong></div>
   <nav id="workspace-nav" aria-label="Workspace navigation" tabIndex={0}>{nav.map(s=>{const Icon=modules[s].icon;return <Link key={s} href={href(s)} aria-current={current===s?"page":undefined} onClick={()=>{setMenu(false);setError("");setStatus("")}}><Icon size={18} aria-hidden/>{modules[s].label}</Link>})}</nav>
-  <Link href="/account" className="ilms-drawer-profile" onClick={()=>setMenu(false)}><span className="ilms-drawer-avatar"><UserRound size={19} aria-hidden/></span><span><strong>{session.fullName}</strong><small>View profile</small></span><ArrowRight size={16} aria-hidden/></Link>
   <button type="button" className="ilms-signout" onClick={()=>{signOutIlms();router.replace("/login")}}><DoorOpen size={18} aria-hidden/> Sign out</button>
  </aside>
  <main ref={content} tabIndex={-1} id="workspace-content" className="ilms-content"><div className="ilms-content-inner">
@@ -138,7 +156,7 @@ export default function WorkspacePage(){
   {current==="institutional-reports"&&<InstitutionReport data={data} ops={ops} run={run}/>}
   {current==="health"&&<HealthPanel data={data} ops={ops} run={run}/>}
   {current==="advisories"&&<AdvisoryPanel data={data} ops={ops} run={run}/>}
-  {(current==="exchange"||current==="market")&&(marketAvailable?<ExchangePanel key={current} view={data} mode={current} run={run}/>:<Panel title="Market access is not active"><Empty>Your organization and representative account must be approved before you can use this workspace.</Empty></Panel>)}
+  {(current==="exchange"||current==="market")&&(marketAvailable?<ExchangePanel key={current+":"+String(exchangeTab)} view={data} mode={current} initialTab={exchangeTab} run={run}/>:<Panel title="Market access is not active"><Empty>Your organization and representative account must be approved before you can use this workspace.</Empty></Panel>)}
   {current==="tracking"&&<TrackingWorkspace data={data} onAction={async(a,i)=>{if(!await run(a,i))throw Error("Could not save this update. Check the workspace message.")}}/>}
   {current==="support"&&<ExtensionPanel data={data} ops={ops} run={run}/>}
   {current==="messages"&&<ConversationCenter data={data} conversations={conversations} run={run}/>}
@@ -148,6 +166,6 @@ export default function WorkspacePage(){
   {current==="vet-directory"&&<VeterinaryDirectoryPanel data={data} ops={ops} run={run}/>}
   {(current==="registry"||current==="organizations"||current==="complaints")&&<StaffPanel key={current} panel={current} data={data} staff={staff} session={session} run={run}/>}
  </div></main>
- </div>{role==="farmer"&&<nav className="ilms-bottom" aria-label="Quick navigation">{(["overview","livestock","records","exchange"] as const).map(s=>{const Icon=modules[s].icon;return <Link key={s} href={href(s)} aria-current={current===s?"page":undefined} onClick={()=>{setMenu(false);setStatus("");setError("")}}><Icon size={19} aria-hidden/><span>{s==="overview"?"Home":s==="records"?"Records":s==="exchange"?"Exchange":"Livestock"}</span></Link>})}
- <button type="button" aria-expanded={menu} aria-controls="workspace-drawer" onClick={e=>toggleDrawer(e.currentTarget)}>{menu?<X size={19} aria-hidden/>:<Menu size={19} aria-hidden/>}<span>{menu?"Close":"More"}</span></button></nav>}</div>
+ </div><nav className="ilms-bottom" aria-label="Quick navigation" style={{gridTemplateColumns:"repeat("+(shortcuts.length+1)+",minmax(0,1fr))"}}>{shortcuts.map(s=><Link key={s.key} href={s.url} aria-current={s.active?"page":undefined} onClick={()=>{setMenu(false);setStatus("");setError("")}}><s.icon size={19} aria-hidden/><span>{s.label}</span></Link>)}
+ <button type="button" aria-expanded={menu} aria-controls="workspace-drawer" onClick={e=>toggleDrawer(e.currentTarget)}>{menu?<X size={19} aria-hidden/>:<Menu size={19} aria-hidden/>}<span>{menu?"Close":"More"}</span></button></nav></div>
 }

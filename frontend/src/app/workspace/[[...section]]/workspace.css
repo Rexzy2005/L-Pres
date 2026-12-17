@@ -81,11 +81,13 @@
 @media(max-width:720px){
  .ilms-workspace{position:fixed;inset:0;width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavior:none}
  .ilms-top{position:fixed;top:0;left:0;right:0;z-index:30;box-shadow:0 1px 0 #dce5db,0 4px 15px #243b2b0d}
- .ilms-top-actions .ilms-account{display:none}
+ .ilms-top-actions .ilms-account{display:inline-flex;min-width:42px;min-height:42px}
+ .ilms-top-actions .ilms-account span{display:none}
+ .ilms-workspace .ilms-grid{bottom:var(--shell-bottom)}
  .ilms-top-actions .ilms-icon{min-width:42px;min-height:42px}
  .ilms-workspace .ilms-content{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
  .ilms-workspace .ilms-side,.ilms-workspace .ilms-side.show,.ilms-workspace .ilms-farmer .ilms-side.show{
-  display:flex;position:fixed;top:var(--shell-head);left:0;bottom:0;width:min(20rem,calc(100vw - 3rem));
+  display:flex;position:fixed;top:var(--shell-head);left:0;bottom:var(--shell-bottom);width:min(20rem,calc(100vw - 3rem));
   height:auto;max-height:none;z-index:26;margin:0;padding:.9rem .85rem max(.65rem,env(safe-area-inset-bottom,0px));gap:.65rem;
   border:0;border-right:1px solid var(--line);box-shadow:10px 0 26px #162e241c;
   overflow:hidden;visibility:hidden;pointer-events:none;transform:translate3d(-104%,0,0);
@@ -95,13 +97,15 @@
   visibility:visible;pointer-events:auto;transform:translate3d(0,0,0);transition-delay:0s;
  }
  .ilms-workspace .ilms-nav-backdrop,.ilms-workspace .ilms-farmer .ilms-nav-backdrop{
-  display:block;position:fixed;inset:var(--shell-head) 0 0;z-index:25;opacity:0;
+  display:block;position:fixed;inset:var(--shell-head) 0 var(--shell-bottom);z-index:25;opacity:0;
   background:#172b2366;visibility:hidden;pointer-events:none;transition:opacity .28s ease,visibility 0s linear .28s;
  }
  .ilms-drawer-open .ilms-nav-backdrop,.ilms-drawer-open .ilms-farmer .ilms-nav-backdrop{
   opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s;
  }
  .ilms-drawer-open .ilms-content{overflow:hidden}
+ .ilms-workspace .ilms-bottom{z-index:27}
+ .ilms-bottom span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-inline:2px}
  .ilms-side .ilms-role{display:none}
  .ilms-drawer-heading{display:flex;flex:none;align-items:center;justify-content:space-between;gap:.6rem;padding:.2rem .15rem .45rem .55rem}
  .ilms-drawer-heading div{min-width:0;display:grid;gap:.18rem}

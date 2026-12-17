@@ -6,6 +6,7 @@ const base = "http://127.0.0.1:3000";
 const accounts = [
  {id:"farmer",role:"livestock-farmer",fullName:"Dara Musa",farmName:"Rukuba Farm",lga:"Bassa",species:["Cattle","Goats"]},
  {id:"health",role:"lpres-admin",domainRole:"health",fullName:"Animal Health Desk",organization:"L-PRES Plateau",lga:"Bassa"},
+ {id:"crop",role:"crop-farmer",fullName:"Miri Yakubu",farmName:"Meadow Crop Farm",lga:"Bassa"},
  {id:"extension",role:"extension-worker",fullName:"Ladi Danjuma",organization:"Extension Desk",lga:"Bassa"},
  {id:"partner",role:"market-partner",fullName:"Musa Yakubu",organization:"Plateau Produce Cooperative",lga:"Bassa"},
 ].map(x=>({phone:"08000000000",salt:"",verifier:"",species:[],onboardingComplete:true,active:true,...x}));
@@ -131,7 +132,7 @@ test("an attachment survives navigation and an extension officer can open its ex
  }finally{await browser.close()}
 });
 
-test("on mobile only the bell and menu sit in the pinned header; profile is in a sliding drawer and Exchange filters fit", {timeout:45000}, async ()=>{
+test("on mobile bell and profile stay in the pinned header, More opens the sliding drawer and Exchange filters fit", {timeout:45000}, async ()=>{
  const browser=await chromium.launch();
  try{
   const page=await browser.newPage({viewport:{width:390,height:740}});
@@ -139,26 +140,26 @@ test("on mobile only the bell and menu sit in the pinned header; profile is in a
   await page.goto(base+"/workspace/health",{waitUntil:"domcontentloaded"});
   await page.getByRole("heading",{name:"Animal health",exact:true}).waitFor();
   const actions=page.locator(".ilms-top-actions");
-  assert.equal(await actions.getByRole("button").count(),1);
-  assert.equal(await actions.getByRole("link").count(),1);
+  assert.equal(await actions.getByRole("button").count(),0);
+  assert.equal(await actions.getByRole("link").count(),2);
   await actions.getByRole("link",{name:/Notifications/}).waitFor();
-  assert.equal(await actions.getByRole("link",{name:"Your account"}).count(),0);
+  await actions.getByRole("link",{name:"Your account"}).waitFor();
   const scrolled=await page.evaluate(()=>{
     const h=document.querySelector(".ilms-top"), main=document.querySelector("#workspace-content"),before=h.getBoundingClientRect().top;
     main.scrollTop=200;
     return {before,after:h.getBoundingClientRect().top,scroll:main.scrollTop,body:window.scrollY};
   });
   assert.equal(scrolled.before,0);assert.equal(scrolled.after,0);assert.ok(scrolled.scroll>0);assert.equal(scrolled.body,0);
-  const hamburger=actions.getByRole("button",{name:"Open navigation"});
-  await hamburger.click();
+  const more=page.getByRole("navigation",{name:"Quick navigation"}).getByRole("button",{name:"More",exact:true});
+  await more.click();
   const drawer=page.getByRole("dialog",{name:"Workspace menu"});
-  await drawer.getByRole("link",{name:/View profile/}).waitFor();
+  await drawer.getByRole("button",{name:"Close workspace menu"}).waitFor();
   await page.waitForFunction(()=>Math.abs(document.querySelector("#workspace-drawer").getBoundingClientRect().left)<2);
   assert.equal(await page.locator("#workspace-drawer nav").evaluate(n=>getComputedStyle(n).scrollbarWidth),"none");
   await page.keyboard.press("Escape");
-  await hamburger.waitFor();
-  assert.equal(await hamburger.getAttribute("aria-expanded"),"false");
-  await hamburger.click();
+  await more.waitFor();
+  assert.equal(await more.getAttribute("aria-expanded"),"false");
+  await more.click();
   await drawer.getByRole("link",{name:"Resource exchange",exact:true}).click();
   await page.getByRole("searchbox",{name:"Search"}).waitFor();
   assert.equal(await noOverflow(page),true);
@@ -169,6 +170,17 @@ test("on mobile only the bell and menu sit in the pinned header; profile is in a
   await page.getByRole("heading",{name:"Maize stalk residue",exact:true}).waitFor();
   await page.getByRole("button",{name:"View listing"}).click();
   await page.getByRole("button",{name:"Send request"}).waitFor();
+  assert.equal(await noOverflow(page),true);
+  await setAccount(page,"crop");
+  await page.goto(base+"/workspace",{waitUntil:"domcontentloaded"});
+  const cropNav=page.getByRole("navigation",{name:"Quick navigation"});
+  for(const label of ["Exchange","Listings","Requests","Messages"])await cropNav.getByRole("link",{name:label,exact:true}).waitFor();
+  await cropNav.getByRole("link",{name:"Listings",exact:true}).click();
+  await page.waitForURL("**/workspace/exchange/listings");
+  assert.equal(await page.getByRole("button",{name:"My listings",exact:true}).getAttribute("aria-pressed"),"true");
+  await cropNav.getByRole("link",{name:"Requests",exact:true}).click();
+  await page.waitForURL("**/workspace/exchange/requests");
+  assert.equal(await page.getByRole("button",{name:"Requests",exact:true}).getAttribute("aria-pressed"),"true");
   assert.equal(await noOverflow(page),true);
  }finally{await browser.close()}
 });

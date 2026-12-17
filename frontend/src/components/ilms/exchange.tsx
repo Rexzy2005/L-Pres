@@ -9,7 +9,7 @@ import { isReportedMissing } from "./tracking/tracking-domain";
 import type { Input, View } from "@/lib/ilms/domain";
 import { listingDetails, photoFor, reservedFor, type TradeListing, type TradeRequest } from "@/lib/ilms/exchange-domain";
 
-type Props = {view:View;mode:"exchange"|"market";run:(action:string,input:Input)=>Promise<unknown>|unknown};
+type Props = {view:View;mode:"exchange"|"market";initialTab?:Tab;run:(action:string,input:Input)=>Promise<unknown>|unknown};
 type Tab = "browse" | "listings" | "requests";
 const field = "mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800";
 const label = "block text-sm font-medium text-slate-700";
@@ -28,13 +28,13 @@ function ListingImage({listing}:{listing:TradeListing}) {
   return <img src={src} alt="" loading="lazy" className="exchange-listing-photo w-full object-cover" />;
 }
 
-export function ExchangePanel({view,mode,run}:Props) {
+export function ExchangePanel({view,mode,initialTab,run}:Props) {
   const market = mode === "market";
   const user = view.user;
   const owner = market ? user.role === "farmer" : user.role === "farmer" || user.role === "crop";
   const oversight = user.role === "supervisor" || user.role === "value";
   const roleAllowed = market ? owner || oversight || user.role === "partner" : owner || oversight;
-  const [tab,setTab]=useState<Tab>(market && user.role==="farmer" ? "listings" : "browse");
+  const [tab,setTab]=useState<Tab>(initialTab??(market && user.role==="farmer" ? "listings" : "browse"));
   const [query,setQuery]=useState("");
   const [category,setCategory]=useState("");
   const [location,setLocation]=useState("");
