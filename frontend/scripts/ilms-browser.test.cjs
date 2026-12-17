@@ -184,3 +184,41 @@ test("on mobile bell and profile stay in the pinned header, More opens the slidi
   assert.equal(await noOverflow(page),true);
  }finally{await browser.close()}
 });
+
+test("Profile stays in the signed-in mobile workspace, saves changes and keeps account settings in the shell", {timeout:50000}, async ()=>{
+ const browser=await chromium.launch();
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:740}});
+  await page.goto(base,{waitUntil:"domcontentloaded"});await setAccount(page,"farmer");
+  await page.goto(base+"/workspace/health",{waitUntil:"domcontentloaded"});
+  const header=page.locator(".ilms-top");
+  const profile=header.getByRole("link",{name:"Your account"});
+  await profile.click();
+  await page.waitForURL("**/workspace/account");
+  await page.getByRole("heading",{name:"Your account",exact:true}).waitFor();
+  await header.waitFor();
+  await page.getByRole("navigation",{name:"Quick navigation"}).waitFor();
+  const name=page.getByLabel("Full name",{exact:true});
+  assert.equal(await name.inputValue(),"Dara Musa");
+  await name.fill("Dara Musa Updated");
+  await page.getByRole("button",{name:"Save profile",exact:true}).click();
+  await page.getByText("Profile saved.",{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem("lpres.ilms.session.v1")),"farmer");
+  await page.reload({waitUntil:"domcontentloaded"});
+  assert.equal(await name.inputValue(),"Dara Musa Updated");
+  await page.getByRole("link",{name:"Notification preferences"}).click();
+  await page.waitForURL("**/workspace/account/settings");
+  await page.getByRole("heading",{name:"Notification preferences",exact:true}).waitFor();
+  await header.waitFor();
+  await page.getByRole("link",{name:"Account",exact:true}).click();
+  await page.getByRole("link",{name:"Account security"}).click();
+  await page.waitForURL("**/workspace/account/security");
+  await page.getByRole("heading",{name:"Account security",exact:true}).waitFor();
+  await header.waitFor();
+  await page.goto(base+"/account",{waitUntil:"domcontentloaded"});
+  await page.waitForURL("**/workspace/account");
+  const guest=await browser.newPage();
+  await guest.goto(base+"/workspace/account",{waitUntil:"domcontentloaded"});
+  await guest.waitForURL("**/login");
+ }finally{await browser.close()}
+});
