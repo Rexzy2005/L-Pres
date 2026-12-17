@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { permitted } from "./routes";
+import { cookiesFor,isReservedPitchLogin,upstream,type Dataset } from "./dataset";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export const maxDuration=60;
 const secure=()=>process.env.VERCEL==="1";
-const backend=()=>!secure()&&process.env.LPRES_CI_LIVE==="1"?
-  "http://127.0.0.1:8011/api/v1/ilms":"https://lpres-ilms-api.onrender.com/api/v1/ilms";
-const acces="lpres_session_access",refres="lpres_session_refresh";
 const token=z.string().regex(/^[a-zA-Z0-9_-]{43}$/);
 const issued=z.object({accessToken:token,refreshToken:token,session:z.record(z.unknown()).optional()});
 const publicAuth=new Set(["POST /auth/login","POST /auth/register","POST /auth/invitations/accept",
@@ -22,21 +20,28 @@ const errors:Record<number,string>={400:"Check the request and try again.",401:"
   403:"This action is not available to your account.",404:"No matching resource was found.",409:"The record changed or is already in that state.",
   413:"Choose a file under 4 MB.",415:"This file type is not supported.",422:"Check the fields and try again.",
   429:"Too many attempts. Try again shortly.",503:"This service isn’t available right now. Try again shortly."};
-function error(status:number,clear=false){
+function clearTokens(response:NextResponse,dataset:Dataset){
+  const names=cookiesFor[dataset];
+  response.cookies.set(names.access,"",c(0));
+  response.cookies.set(names.refresh,"",c(0));
+}
+function error(status:number,clear?:Dataset){
   const response=NextResponse.json({error:errors[status]||errors[503]},{status:errors[status]?status:503,headers});
-  if(clear){response.cookies.set(acces,"",c(0));response.cookies.set(refres,"",c(0));}
+  if(clear)clearTokens(response,clear);
   return response;
 }
-function storeTokens(t:z.infer<typeof issued>){
-  // Never send bearer or refresh credentials to frontend code.
+function storeTokens(t:z.infer<typeof issued>,dataset:Dataset){
+  // Keep credentials for distinct backends in separate HttpOnly cookies.
   const result=NextResponse.json(t.session?{session:t.session}:{refreshed:true},{headers});
-  result.cookies.set(acces,t.accessToken,c(900));
-  result.cookies.set(refres,t.refreshToken,c(604800));
+  const names=cookiesFor[dataset];
+  clearTokens(result,dataset==="pitch"?"live":"pitch");
+  result.cookies.set(names.access,t.accessToken,c(900));
+  result.cookies.set(names.refresh,t.refreshToken,c(604800));
   return result;
 }
-async function ask(path:string,method:string,access?:string,data?:unknown){
+async function ask(base:string,path:string,method:string,access?:string,data?:unknown){
   const file=data instanceof FormData;
-  return await fetch(backend()+path,{method,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(55_000),
+  return await fetch(base+path,{method,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(55_000),
     headers:{Accept:"application/json",...(access?{Authorization:"Bearer "+access}:{}),
       ...(data!==undefined&&!file?{"Content-Type":"application/json"}:{})},body:data===undefined?undefined:file?data:JSON.stringify(data)});
 }
@@ -68,27 +73,35 @@ export async function POST(request:NextRequest){
   const [pathname,query]=path.split("?",2);
   if(!/^\/[a-z0-9/%-]+$/i.test(pathname)||pathname.includes("//")||/%2f|%5c|%00/i.test(pathname)||path.includes("#")||/\s/.test(path))return error(404);
   const normalized=pathname+(query?"?"+new URLSearchParams(query).toString():"");
-  const session=token.safeParse(request.cookies.get(acces)?.value).data;
-  const refresh=token.safeParse(request.cookies.get(refres)?.value).data;
+  const publicRequest=publicAuth.has(method+" "+pathname);
+  const pitchCookie=token.safeParse(request.cookies.get(cookiesFor.pitch.access)?.value).success||
+    token.safeParse(request.cookies.get(cookiesFor.pitch.refresh)?.value).success;
+  const dataset:Dataset=publicRequest
+    ? (pathname==="/auth/login"&&isReservedPitchLogin(data)?"pitch":"live")
+    : (pitchCookie?"pitch":"live");
+  const names=cookiesFor[dataset], base=upstream(process.env,dataset);
+  const session=token.safeParse(request.cookies.get(names.access)?.value).data;
+  const refresh=token.safeParse(request.cookies.get(names.refresh)?.value).data;
   try{
     if(pathname==="/auth/refresh"&&method==="POST"){
-      if(session&&(await ask("/auth/me","GET",session)).ok)return NextResponse.json({refreshed:true},{headers});
-      if(!refresh)return error(401,true);
-      const result=await ask("/auth/refresh","POST",undefined,{refreshToken:refresh});
-      return result.ok?storeTokens(issued.parse(await result.json())):error(result.status,result.status===401);
+      if(!base)return error(503);
+      if(session&&(await ask(base,"/auth/me","GET",session)).ok)return NextResponse.json({refreshed:true},{headers});
+      if(!refresh)return error(401,dataset);
+      const result=await ask(base,"/auth/refresh","POST",undefined,{refreshToken:refresh});
+      return result.ok?storeTokens(issued.parse(await result.json()),dataset):error(result.status,result.status===401?dataset:undefined);
     }
     if(!permitted(method,pathname))return error(404);
-    const publicRequest=publicAuth.has(method+" "+pathname);
     if(!publicRequest&&!session)return error(401);
-    const result=await ask(normalized,method,publicRequest?undefined:session,method==="GET"||method==="DELETE"?undefined:data);
+    if(!base)return error(503);
+    const result=await ask(base,normalized,method,publicRequest?undefined:session,method==="GET"||method==="DELETE"?undefined:data);
     if(!result.ok)return error(result.status);
-    if(tokenIssuers.has(pathname))return storeTokens(issued.parse(await result.json()));
+    if(tokenIssuers.has(pathname))return storeTokens(issued.parse(await result.json()),dataset);
     if(pathname.endsWith("/download")||pathname.endsWith("/export")){
       const format=pathname.endsWith("/export")?"text/csv; charset=utf-8":"application/octet-stream";
       return new NextResponse(result.body,{headers:{...headers,"Content-Type":format,"Content-Disposition":"attachment"}});
     }
     const response=result.status===204?new NextResponse(null,{status:204,headers}):NextResponse.json(await result.json(),{status:result.status,headers});
-    if(clearPaths.has(pathname)){response.cookies.set(acces,"",c(0));response.cookies.set(refres,"",c(0));}
+    if(clearPaths.has(pathname)){clearTokens(response,"live");clearTokens(response,"pitch");}
     return response;
   }catch{return error(503);}
 }

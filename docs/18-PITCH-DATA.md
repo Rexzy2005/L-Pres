@@ -23,3 +23,28 @@ Preferred: dispatch from main with `SEED L-PRES PITCH` after provisioning a sepa
 Exceptional authorized production flow: dispatch from main with `SEED L-PRES PRODUCTION PITCH` under the existing restricted `ilms-neon-production` environment and its required reviewer. It uses the existing `DATABASE_MIGRATION_URL` secret and `ILMS_NEON_MIGRATION_HOST` variable for verification, plus `ILMS_PITCH_PASSWORD_KEY`. It does not run migrations or change existing identities. It aborts unless the exact database at the configured Neon host is current, and no other operational accounts, farms or listings exist. If no active existing ILMS admin covers Jos South, the workflow reports that oversight is unavailable without granting it. Genuine demo role permissions are not a separate tenant; leave the production flow unused on any operational installation. Do not enable outbound notification providers for these logins. Use the isolated stack instead.
 
 Immediately after an authorized production pitch, dispatch `DISABLE L-PRES PRODUCTION PITCH`. It suspends only the reserved accounts, revokes their sessions, and closes their listings without deleting activity or editing other users. A new dataset is never created automatically on deploy, and rerunning the seed never changes password hashes or restores disabled accounts.
+
+## Same link and login, separately stored sample data
+
+The public Vercel site and the farmer/staff workspaces do not change. Configure
+the existing Vercel site's server-only `ILMS_PITCH_API_ORIGIN` to the isolated
+L-PRES Render API (service name `lpres-ilms-pitch-api`, never the live L-PRES
+API or Jari). It must be an HTTPS origin under the allowed Render service name.
+Only the nine reserved sign-in numbers route there. Phone formatting is
+normalized just as in FastAPI. Each backend has separate HttpOnly access and
+refresh cookies; successful sign-in clears the other pair. No pitch credential
+is sent to the live API by the gateway. If the pitch API is not configured,
+pitch login fails closed and never falls back to the live database.
+
+Bring up the new API with the same backend revision/migration head as the
+frontend, its own fresh `SECRET_KEY`, and the separately scoped
+`lpres_pitch` database credential. Seed it using the protected isolated
+workflow above and reuse the original protected pitch password key if the
+owner wants the original credentials. Do not clone the production database,
+copy actual customer records or configure outbound notifications/storage
+with production credentials. Confirm that regular live accounts cannot read
+pitch sessions and that real district registrations do not affect the
+separate sample dataset. Never change the existing live database guard.
+No change to live administrator permissions is part of this repair: viewing
+live farmer records and administrating the isolated fictional dataset are
+separate privileges. Do not provision a second administrator as part of seeding.

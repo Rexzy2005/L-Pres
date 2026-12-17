@@ -157,3 +157,41 @@ test("live workspace preserves records across browser contexts without reading s
     assert.equal((await api(newBrowser,"/auth/me")).status,401);
   }finally{await browser.close();}
 });
+
+
+test("the normal mobile sign-in loads seeded accounts without crossing into live farmer data",
+    {skip: process.env.LPRES_CI_PITCH !== "1"}, async()=>{
+  const browser=await chromium.launch();
+  try {
+    const context=await browser.newContext({viewport:{width:390,height:850}});
+    const page=await context.newPage();
+    await page.goto(site+"/login");
+    const fixturePassword=process.env.CI_PITCH_FARMER_PASSWORD;
+    assert(fixturePassword);
+    await fill(page,"Phone number","+234 700 000 9901");
+    await fill(page,"Password",fixturePassword);
+    await click(page,"Sign in");
+    await page.waitForURL("**/workspace");
+    const me=await api(page,"/auth/me");
+    assert.equal(me.status,200);
+    const farms=await api(page,"/farms");
+    assert.equal(farms.status,200);
+    const seeded=farmssafe(farms.body).find(f=>f.name==="Kuru Ridge Livestock Farm");
+    assert(seeded,"the seeded farm is reachable through the ordinary gateway");
+    const records=await api(page,"/farms/"+seeded.id+"/records?limit=15");
+    assert.equal(records.status,200);
+    assert.equal(records.body.length,15);
+    const cookies=(await context.cookies()).filter(c=>c.name.startsWith("lpres_pitch_"));
+    assert.equal(cookies.length,2);
+    assert(cookies.every(c=>c.httpOnly&&c.sameSite==="Strict"));
+    assert.equal((await api(page,"/auth/refresh","POST")).status,200);
+    // The same browser subsequently authorizes as a normal account and clears the pitch cookies.
+    await register(page,"08002347184");
+    const regular=await api(page,"/farms");
+    assert.equal(regular.status,200);
+    assert(!farmssafe(regular.body).some(f=>f.id===seeded.id));
+    assert.equal((await context.cookies()).filter(c=>c.name.startsWith("lpres_pitch_")).length,0);
+    assert.equal((await api(page,"/farms/"+seeded.id+"/records")).status,404);
+  } finally { await browser.close(); }
+});
+function farmssafe(result){assert(Array.isArray(result));return result;}

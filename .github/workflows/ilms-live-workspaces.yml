@@ -33,6 +33,8 @@ jobs:
     env:
       ENVIRONMENT: test
       LPRES_CI_LIVE: '1'
+      LPRES_CI_PITCH: '1'
+      ENABLE_LEGACY_API: 'false'
       NEXT_PUBLIC_ILMS_LIVE: 'true'
     steps:
       - uses: actions/checkout@v4
@@ -57,6 +59,20 @@ jobs:
           echo "DATABASE_URL=$DATABASE_URL" >> "$GITHUB_ENV"
           python -m pip install -r requirements.txt
           python -m alembic upgrade head
+          python - <<'PYTHON'
+          from app.database.session import engine
+          with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+              conn.exec_driver_sql("CREATE DATABASE lpres_pitch")
+          PYTHON
+          pitch_url="${DATABASE_URL%/ilms_ci}/lpres_pitch"
+          export ILMS_PITCH_DATABASE_HOST=127.0.0.1
+          export ILMS_PITCH_PASSWORD_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          echo "::add-mask::$ILMS_PITCH_PASSWORD_KEY"
+          pitch_password="$(python -c 'import hmac,os; print(hmac.new(os.environ["ILMS_PITCH_PASSWORD_KEY"].encode(),b"lpres-pitch/v1/farmer","sha256").hexdigest()[:32])')"
+          echo "::add-mask::$pitch_password"
+          DATABASE_URL="$pitch_url" python -m app.scripts.seed_ilms_pitch --migrate
+          echo "CI_PITCH_DATABASE_URL=$pitch_url" >> "$GITHUB_ENV"
+          echo "CI_PITCH_FARMER_PASSWORD=$pitch_password" >> "$GITHUB_ENV"
       - name: Build the frontend and prepare Chromium
         working-directory: frontend
         run: |
@@ -68,10 +84,12 @@ jobs:
         run: |
           (cd backend && exec python -m uvicorn app.main:app --host 127.0.0.1 --port 8011) > /tmp/ilms-api.log 2>&1 &
           api=$!
+          (cd backend && export DATABASE_URL="$CI_PITCH_DATABASE_URL" && exec python -m uvicorn app.main:app --host 127.0.0.1 --port 8012) > /tmp/ilms-pitch.log 2>&1 &
+          pitch=$!
           (cd frontend && exec ./node_modules/.bin/next start --hostname 127.0.0.1 -p 3011) > /tmp/ilms-web.log 2>&1 &
           web=$!
-          trap 'kill "$api" "$web" 2>/dev/null || true; tail -n 40 /tmp/ilms-api.log /tmp/ilms-web.log' EXIT
-          for endpoint in http://127.0.0.1:8011/ready http://127.0.0.1:3011/login; do
+          trap 'kill "$api" "$pitch" "$web" 2>/dev/null || true; tail -n 40 /tmp/ilms-api.log /tmp/ilms-pitch.log /tmp/ilms-web.log' EXIT
+          for endpoint in http://127.0.0.1:8011/ready http://127.0.0.1:8012/ready http://127.0.0.1:3011/login; do
             for n in $(seq 1 45); do curl -fsS "$endpoint" >/dev/null && break; sleep 1; done
             curl -fsS "$endpoint" >/dev/null
           done

@@ -75,3 +75,7 @@ Update this log when a PR ships or a blocker changes. Record the PR, the check o
 - Added landing navigation, public category browsing and listing detail; sellers control public preview visibility. Anonymous details are deliberately minimized and existing accounts retain workspace access rules.
 - A guest request uses existing sign-in and exact-listing return. Sign-in and onboarding never submit a transaction.
 - Additive migration and verification are tracked in [Public marketplace](docs/19-PUBLIC-MARKETPLACE.md). GitHub Actions is the only automated verification path.
+
+### Restore seeded account access through the original sign-in
+- The live API accepted the pitch farmer password and then returned 403 on session lookup. The isolation safeguard prevented sample accounts from using their district once it contained an operational identity.
+- Added routing behind the same L-PRES URL to a dedicated seeded data source, separate session cookies, and a GitHub Actions browser check against both databases. No live guard or regular account permissions were changed. Activation needs the isolated API and the protected seed workflow.
