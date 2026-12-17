@@ -13,7 +13,11 @@ test("landing hero fills desktop and phone, uses real image assets and has no vi
    const page=await b.newPage({viewport:{width:w,height:h},reducedMotion:"reduce"});
    await page.goto("http://127.0.0.1:3000",{waitUntil:"domcontentloaded"});
    const hero=page.getByRole("region",{name:"Know your herd. Protect its future."});
-   await hero.waitFor();await photo(page);await page.evaluate(()=>document.fonts.ready);
+   await hero.waitFor();const brand=page.locator("[data-ilms-brand]").first();
+   await brand.getByText("L-PRES",{exact:true}).waitFor();
+   await brand.getByText("Integrated Livestock Management System",{exact:true}).waitFor();
+   assert.doesNotMatch(await brand.innerText(),/\(ILMS\)/);
+   await photo(page);await page.evaluate(()=>document.fonts.ready);
    assert.equal(await width(page),w);
    const bounds=await hero.boundingBox();
    assert.equal(Math.round(bounds.y),0);assert.equal(Math.round(bounds.height),h);
