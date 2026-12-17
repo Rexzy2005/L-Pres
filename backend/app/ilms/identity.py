@@ -21,6 +21,7 @@ from app.ilms.access import (
 )
 from app.ilms.identity_delivery import RecoveryDelivery, get_recovery_delivery
 from app.ilms.identity_models import AuthSession, AuthThrottle, AuditEvent, Invitation, Profile, Recovery, ScopeGrant
+from app.ilms.pitch_boundary import PITCH_ACCOUNTS, lock_pitch_district
 from app.ilms.records_models import IlmsSpecies
 from app.models.user import User
 from app.shared.enums import AccountStatus, UserRole
@@ -326,7 +327,7 @@ def request_recovery(body: ResetRequest, request: Request, db: Session = Depends
     phone = checked_phone(body.phone)
     throttle(db, request, "recovery-request", phone, attempts=3)
     user_id = db.scalar(select(User.id).join(Profile, Profile.user_id == User.id).where(User.phone == phone))
-    if not user_id:
+    if not user_id or user_id in PITCH_ACCOUNTS:
         return RESET_RESPONSE
     user, _ = account_rows(db, user_id, locked=True)
     if user.status != AccountStatus.ACTIVE:
@@ -357,7 +358,7 @@ def complete_recovery(body: ResetComplete, request: Request, db: Session = Depen
     throttle(db, request, "recovery-complete", phone, attempts=8)
     invalid = HTTPException(400, "The verification code is invalid or expired.")
     user_id = db.scalar(select(User.id).where(User.phone == phone))
-    if not user_id:
+    if not user_id or user_id in PITCH_ACCOUNTS:
         raise invalid
     user, profile = account_rows(db, user_id, locked=True)
     now = utcnow()
@@ -428,6 +429,7 @@ def onboarding(body: Onboard, actor: Actor = Depends(get_actor), db: Session = D
     if profile.role not in PUBLIC_ROLES:
         raise HTTPException(403, "Only farmers can change farming details.")
     district = checked_district(body.lga)
+    lock_pitch_district(db, district)
     active_species = db.scalars(select(IlmsSpecies).where(IlmsSpecies.active.is_(True)))
     available = {alias: item.code for item in active_species for alias in (item.code.casefold(), item.label.casefold())}
     if "other" in available:
@@ -498,6 +500,7 @@ def accept_invitation(body: AcceptInvite, request: Request, response: Response, 
     if (not invitation or invitation.expires_at <= now or invitation.accepted_at or invitation.revoked_at
         or invitation.role not in ACTIVATION_ROLES):
         raise invalid
+    lock_pitch_district(db, invitation.district)
     # Authorization to accept expires with the original issuer's eligibility.
     issuer, workspace = account_rows(db, invitation.issuer_id)
     issuer_grants = db.execute(select(ScopeGrant.permission, ScopeGrant.district)
@@ -585,6 +588,7 @@ def update_assignment(account_id: UUID, body: Assignment, actor: Actor = Depends
     user, profile = controlled_target(db, actor, account_id, "manage-permissions")
     target_district = checked_district(body.district)
     require_permission(actor, "manage-permissions", target_district)
+    lock_pitch_district(db, target_district)
     if profile.role in PUBLIC_ROLES or profile.role == "admin":
         raise HTTPException(403, "Only institutional assignments can be updated through this operation.")
     previous = {"role": profile.role, "district": profile.district}

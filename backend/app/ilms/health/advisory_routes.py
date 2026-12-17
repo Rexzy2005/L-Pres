@@ -6,6 +6,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
+from app.ilms.pitch_boundary import PITCH_ACCOUNTS
 from app.ilms.access import Actor, get_actor, require, require_permission
 from app.ilms.health.models import AdvisoryReceipt, DiseaseAdvisory
 from app.ilms.health.schemas import CorrectAdvisory, CreateAdvisory, Reason
@@ -128,6 +129,8 @@ def approve_advisory(advisory_id: UUID, payload: Reason, actor: Actor = Depends(
 @router.post("/{advisory_id}/publish")
 def publish_advisory(advisory_id: UUID, actor: Actor = Depends(get_actor), db: Session = Depends(get_db)):
     require(actor, "supervisor")
+    if actor.user_id in PITCH_ACCOUNTS:
+        problem(403, "Broadcast delivery is unavailable for this account.")
     a = staff_advisory(db, actor, advisory_id, lock=True)
     require_permission(actor, "publish-advisories", a.district)
     if a.status == "published":

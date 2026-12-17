@@ -64,3 +64,8 @@ Update this log when a PR ships or a blocker changes. Record the PR, the check o
 - This branch wires the existing sign-in, onboarding, account and workspace navigation to authenticated live services in the production mode. Legacy browser-backed review data is not loaded by the live workspace or its auth screens. Existing unconnected legacy page groups redirect to the live product; no backfill from browser storage is attempted.
 - Cutover is staged: verify the protected full-workspace preview and isolated GitHub Actions suite, then deploy any prerequisite API changes before enabling the production mode.
 - External SMS/push delivery, private Neon object storage and physical tracking require approved configuration or hardware validation. An unavailable provider stays unavailable; operational screens do not fabricate records or delivery.
+
+### L-PRES pitch dataset
+
+- Added an explicit, privately credentialed seed for all nine non-admin roles with 30 days of livestock records, activity for the crop farm, and cross-role market offers, requests and conversations. No admin, published outbreak advisory, or simulated device telemetry is provisioned.
+- GitHub Actions is the only verification path. The pitch workflow uses a separate Neon database by default. A gated production data-only operation refuses operational datasets and does not provision admin access; the post-pitch operation disables only the seeded accounts and their listings. See [pitch setup and walkthrough](docs/18-PITCH-DATA.md).
