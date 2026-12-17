@@ -109,4 +109,10 @@ test("assigned staff can post scoped incident updates; closing without recovery 
  assert.equal(isReportedMissing(s,"cow"),true);
  assert.deepEqual(s.incidents[0].timeline.map(x=>x.kind),["reported","update","resolved"]);
  assert.equal(s.animals[0].state,"active");
+ assert.throws(()=>act(s,"extension","incident-reopen",{id,note:"More information"}),/not available/i);
+ act(s,"farmer","incident-reopen",{id,note:"The animal was seen near the holding area."});
+ assert.equal(s.incidents[0].state,"Open");
+ act(s,"farmer","recover",{id,outcome:"recovered"});
+ assert.equal(isReportedMissing(s,"cow"),false);
+ assert.deepEqual(s.incidents[0].timeline.slice(-2).map(x=>x.kind),["reopened","resolved"]);
 });
