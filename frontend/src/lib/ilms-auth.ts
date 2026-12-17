@@ -5,19 +5,60 @@ export type PublicRole = "livestock-farmer" | "crop-farmer";
 export type InstitutionalRole = "market-partner" | "extension-worker" | "lpres-admin";
 export type IlmsRole = PublicRole | InstitutionalRole;
 export type IlmsDomainRole = "health" | "supervisor" | "value" | "coordinator" | "security" | "admin";
+export type IlmsNotificationPreferences = {
+  healthAdvisories: boolean; farmReminders: boolean; messages: boolean;
+  exchangeUpdates: boolean; extensionUpdates: boolean;
+};
+const defaultNotificationPreferences: IlmsNotificationPreferences = {
+  healthAdvisories: true, farmReminders: true, messages: true,
+  exchangeUpdates: true, extensionUpdates: true,
+};
+export const ilmsNotificationPreferences = (session?: IlmsSession | null): IlmsNotificationPreferences => ({
+  ...defaultNotificationPreferences, ...session?.notificationPreferences,
+});
+
 export type IlmsSession = {
   id: string; fullName: string; phone: string; role: IlmsRole;
   farmName?: string; farmId?: string; state?: string; lga?: string; community?: string;
   language?: string; species: IlmsSpecies[]; onboardingComplete: boolean;
   organization?: string; domainRole?: IlmsDomainRole; permissions?: string[]; jurisdiction?: string[];
+  notificationPreferences?: IlmsNotificationPreferences;
 };
-type Account = IlmsSession & { salt: string; verifier: string; active: boolean };
+type Account = IlmsSession & { salt: string; verifier: string; active: boolean; sessionVersion?: string };
 type Invite = { code: string; phone: string; role: InstitutionalRole; domainRole?: IlmsDomainRole; organization: string; permissions: string[]; jurisdiction: string[]; expiresAt: number };
 export type FarmSetup = { farmName?: string; state: string; lga: string; community: string; language: "English"; species: IlmsSpecies[] };
 type Credentials = { phone: string; password: string };
 type Registration = Credentials & { fullName: string; role: PublicRole; acceptedPrivacy: boolean; };
 type InvitationAcceptance = Credentials & { fullName: string; code: string; acceptedPrivacy: boolean };
-type StoredData = { accounts: Account[]; invites: Invite[] };
+type RecoveryChallenge = {
+  id: string; accountId?: string; digest: string; issuedAt: number; expiresAt: number; attempts: number;
+};
+type StoredData = { accounts: Account[]; invites: Invite[]; recovery?: Record<string, RecoveryChallenge> };
+type PreviewRecoveryDelivery = (message: { phone: string; code: string; expiresAt: number }) => void | Promise<void>;
+const RECOVERY_WINDOW = 10 * 60 * 1000;
+const RECOVERY_COOLDOWN = 60 * 1000;
+const INVALID_RECOVERY = "This code is invalid, expired, or already used. Request a new code.";
+const SESSION_VERSION_KEY = "lpres.ilms.session.version.v1";
+
+/** An explicitly injected localhost test transport. No public reset code or real SMS. */
+function previewRecoveryDelivery(): PreviewRecoveryDelivery | undefined {
+  if (typeof window === "undefined" || !["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)) return;
+  return (window as Window & { __ILMS_TEST_RECOVERY_DELIVERY__?: PreviewRecoveryDelivery }).__ILMS_TEST_RECOVERY_DELIVERY__;
+}
+
+function recoveryCode() {
+  const digits = new Uint32Array(1);
+  do { crypto.getRandomValues(digits); } while (digits[0] >= 4_294_000_000);
+  return String(digits[0] % 1_000_000).padStart(6, "0");
+}
+
+async function recoveryDigest(id: string, code: string) {
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", encode(id + ":" + code))));
+}
+
+function validatePassword(password: string) {
+  if (password.length < 8 || password.length > 128) throw new Error("Use a password between 8 and 128 characters.");
+}
 const DATA_KEY = "lpres.ilms.accounts.v1";
 const SESSION_KEY = "lpres.ilms.session.v1";
 const roleNames: Record<IlmsRole, string> = {
@@ -41,8 +82,8 @@ async function passwordVerifier(password: string, salt: string) {
 }
 
 function toSession(account: Account): IlmsSession {
-  const { id, fullName, phone, role, farmName, farmId, state, lga, community, language, species, onboardingComplete, organization, domainRole, permissions, jurisdiction } = account;
-  return { id, fullName, phone, role, farmName, farmId, state, lga, community, language, species, onboardingComplete, organization, domainRole, permissions, jurisdiction };
+  const { id, fullName, phone, role, farmName, farmId, state, lga, community, language, species, onboardingComplete, organization, domainRole, permissions, jurisdiction, notificationPreferences } = account;
+  return { id, fullName, phone, role, farmName, farmId, state, lga, community, language, species, onboardingComplete, organization, domainRole, permissions, jurisdiction, notificationPreferences };
 }
 
 export function getIlmsSession(): IlmsSession | null {
@@ -51,13 +92,14 @@ export function getIlmsSession(): IlmsSession | null {
     const id = window.sessionStorage.getItem(SESSION_KEY);
     if (!id) return null;
     const account = data().accounts.find(account => account.id === id && account.active);
-    return account ? toSession(account) : null;
+    return account && (account.sessionVersion ?? "") === (window.sessionStorage.getItem(SESSION_VERSION_KEY) ?? "") ? toSession(account) : null;
   } catch { return null; }
 }
-export function signOutIlms() { window.sessionStorage.removeItem(SESSION_KEY); }
+export function signOutIlms() { window.sessionStorage.removeItem(SESSION_KEY); window.sessionStorage.removeItem(SESSION_VERSION_KEY); }
 export const ilmsEntry = (session: IlmsSession) => session.onboardingComplete ? "/workspace" : "/onboarding";
 
 function recordSession(account: Account): IlmsSession {
+  window.sessionStorage.setItem(SESSION_VERSION_KEY, account.sessionVersion ?? "");
   window.sessionStorage.setItem(SESSION_KEY, account.id);
   return toSession(account);
 }
@@ -67,7 +109,7 @@ async function accountFrom(input: { fullName: string; phone: string; password: s
   const phone = phoneNumber(input.phone);
   if (fullName.length < 2 || fullName.length > 100) throw new Error("Enter a name between 2 and 100 characters.");
   if (!validPhone(phone)) throw new Error("Enter a valid Nigerian mobile number.");
-  if (input.password.length < 8 || input.password.length > 128) throw new Error("Use a password between 8 and 128 characters.");
+  validatePassword(input.password);
   if (!input.acceptedPrivacy) throw new Error("Read and acknowledge the privacy notice to continue.");
   if (data().accounts.some(account => account.phone === phone)) throw new Error("This phone number already has an account. Sign in instead.");
   const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
@@ -93,6 +135,93 @@ export const ilmsAuth = {
     const verifier = await passwordVerifier(input.password, account?.salt ?? "ilms-no-matching-account");
     if (!account?.active || verifier !== account.verifier) throw new Error("The phone number or password is incorrect.");
     return recordSession(account);
+  },
+  isPasswordRecoveryAvailable(): boolean { return typeof previewRecoveryDelivery() === "function"; },
+  async requestPasswordReset(rawPhone: string): Promise<{ expiresAt: number; retryAt: number }> {
+    const deliver = previewRecoveryDelivery();
+    if (typeof deliver !== "function") throw new Error("Reset delivery is not connected. Contact L-PRES for account assistance.");
+    const phone = phoneNumber(rawPhone);
+    if (!validPhone(phone)) throw new Error("Enter a valid Nigerian mobile number.");
+    const previous = data().recovery?.[phone];
+    const now = Date.now();
+    if (previous && now - previous.issuedAt < RECOVERY_COOLDOWN) return { expiresAt: previous.expiresAt, retryAt: previous.issuedAt + RECOVERY_COOLDOWN };
+    const id = crypto.randomUUID(), code = recoveryCode();
+    const digest = await recoveryDigest(id, code);
+    const latest = data(), concurrent = latest.recovery?.[phone];
+    if (concurrent && now - concurrent.issuedAt < RECOVERY_COOLDOWN) return { expiresAt: concurrent.expiresAt, retryAt: concurrent.issuedAt + RECOVERY_COOLDOWN };
+    const accountId = latest.accounts.find(item => item.phone === phone && item.active)?.id;
+    const expiresAt = now + RECOVERY_WINDOW;
+    const live = Object.fromEntries(Object.entries(latest.recovery ?? {}).filter(([, item]) => item.expiresAt > now));
+    const challenge = { id, accountId, digest, issuedAt: now, expiresAt, attempts: 0 };
+    persist({ ...latest, recovery: { ...live, [phone]: challenge } });
+    if (accountId) {
+      try { await deliver({ phone, code, expiresAt }); }
+      catch { /* Keep the UI response neutral even if private delivery did not complete. */ }
+    }
+    return { expiresAt, retryAt: now + RECOVERY_COOLDOWN };
+  },
+  async completePasswordReset(input: { phone: string; code: string; password: string }): Promise<void> {
+    if (!ilmsAuth.isPasswordRecoveryAvailable()) throw new Error("Reset delivery is not connected. Contact L-PRES for account assistance.");
+    const phone = phoneNumber(input.phone), code = input.code.trim();
+    validatePassword(input.password);
+    if (!validPhone(phone) || !/^\d{6}$/.test(code)) throw new Error("Enter your phone number and the six-digit code.");
+    const challenge = data().recovery?.[phone];
+    if (!challenge || challenge.expiresAt <= Date.now() || challenge.attempts >= 5) throw new Error(INVALID_RECOVERY);
+    const digest = await recoveryDigest(challenge.id, code);
+    let latest = data(), current = latest.recovery?.[phone];
+    if (current?.id !== challenge.id || current.expiresAt <= Date.now() || current.attempts >= 5) throw new Error(INVALID_RECOVERY);
+    if (!current.accountId || digest !== current.digest) {
+      persist({ ...latest, recovery: { ...latest.recovery, [phone]: { ...current, attempts: current.attempts + 1 } } });
+      throw new Error(INVALID_RECOVERY);
+    }
+    const currentVersion = latest.accounts.find(item => item.id === current?.accountId && item.active)?.sessionVersion;
+    const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+    const verifier = await passwordVerifier(input.password, salt);
+    latest = data(); current = latest.recovery?.[phone];
+    if (current?.id !== challenge.id || current.expiresAt <= Date.now() || current.attempts >= 5) throw new Error(INVALID_RECOVERY);
+    const account = latest.accounts.find(item => item.id === current?.accountId && item.active && item.phone === phone);
+    if (!account || account.sessionVersion !== currentVersion) throw new Error(INVALID_RECOVERY);
+    const recovery = { ...latest.recovery }; delete recovery[phone];
+    const sessionVersion = crypto.randomUUID();
+    persist({ ...latest, recovery, accounts: latest.accounts.map(item => item.id === account.id ? { ...item, salt, verifier, sessionVersion } : item) });
+    if (window.sessionStorage.getItem(SESSION_KEY) === account.id) signOutIlms();
+  },
+  async changePassword(input: { currentPassword: string; password: string }): Promise<void> {
+    const session = getIlmsSession();
+    if (!session) throw new Error("Sign in to change your password.");
+    validatePassword(input.password);
+    if (input.currentPassword.length > 128) throw new Error("The current password is incorrect.");
+    if (input.currentPassword === input.password) throw new Error("Choose a password different from your current one.");
+    const account = data().accounts.find(item => item.id === session.id && item.active);
+    if (!account || await passwordVerifier(input.currentPassword, account.salt) !== account.verifier) throw new Error("The current password is incorrect.");
+    const salt = hex(crypto.getRandomValues(new Uint8Array(16))), verifier = await passwordVerifier(input.password, salt);
+    const latest = data();
+    const current = latest.accounts.find(item => item.id === account.id && item.active);
+    if (!current || current.verifier !== account.verifier || current.sessionVersion !== account.sessionVersion || getIlmsSession()?.id !== account.id) throw new Error("Your session changed. Sign in again.");
+    const recovery = { ...latest.recovery }; delete recovery[account.phone];
+    const updated = { ...current, salt, verifier, sessionVersion: crypto.randomUUID() };
+    persist({ ...latest, recovery, accounts: latest.accounts.map(item => item.id === updated.id ? updated : item) });
+    recordSession(updated);
+  },
+  async signOutAllSessions(): Promise<void> {
+    const session = getIlmsSession();
+    if (!session) throw new Error("Sign in to manage your sessions.");
+    const current = data();
+    persist({ ...current, accounts: current.accounts.map(item => item.id === session.id ? { ...item, sessionVersion: crypto.randomUUID() } : item) });
+    signOutIlms();
+  },
+  async updateNotificationPreferences(next: IlmsNotificationPreferences): Promise<IlmsSession> {
+    const session = getIlmsSession();
+    if (!session) throw new Error("Sign in to update your notifications.");
+    const state = data(), account = state.accounts.find(item => item.id === session.id && item.active);
+    if (!account) throw new Error("Your account is not available.");
+    const notificationPreferences: IlmsNotificationPreferences = {
+      healthAdvisories: next.healthAdvisories === true, farmReminders: next.farmReminders === true,
+      messages: next.messages === true, exchangeUpdates: next.exchangeUpdates === true, extensionUpdates: next.extensionUpdates === true,
+    };
+    const updated = { ...account, notificationPreferences };
+    persist({ ...state, accounts: state.accounts.map(item => item.id === account.id ? updated : item) });
+    return toSession(updated);
   },
   async invite(input: Omit<Invite, "code" | "expiresAt">): Promise<{ code: string; expiresAt: number }> {
     const session = getIlmsSession();
@@ -122,7 +251,7 @@ export const ilmsAuth = {
     const assigned = { ...account, organization: invite.organization, domainRole: invite.domainRole, permissions: invite.permissions, jurisdiction: invite.jurisdiction };
     const latest = data();
     if (!latest.invites.some(item => item.code === code && item.expiresAt > Date.now()) || latest.accounts.some(item => item.phone === assigned.phone)) throw new Error("This invitation can no longer be used.");
-    persist({ accounts: [...latest.accounts, assigned], invites: latest.invites.filter(item => item.code !== code) });
+    persist({ ...latest, accounts: [...latest.accounts, assigned], invites: latest.invites.filter(item => item.code !== code) });
     return recordSession(assigned);
   },
   async saveFarm(input: FarmSetup, activateLivestock = false): Promise<IlmsSession> {
