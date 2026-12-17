@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { ilmsEntry, type PublicRole } from "@/lib/ilms-auth";
+import type { PublicRole } from "@/lib/ilms-auth";
+import { afterListingAuth, listingAuthPath, listingReturn } from "@/lib/marketplace-return";
 import { ilmsRouteAuth } from "@/lib/ilms-live-auth";
 import { actionClass, AuthError, AuthField, AuthHeading, errorMessage, linkClass, PrivacyAgreement, useRedirectSignedIn } from "../auth-fields";
 
 export default function RegisterPage() {
   const router = useRedirectSignedIn();
+  const returnListing = listingReturn(useSearchParams().toString());
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -16,7 +19,7 @@ export default function RegisterPage() {
     setError(""); setBusy(true);
     try {
       const session = await ilmsRouteAuth.register({ fullName: String(form.get("name")), phone: String(form.get("phone")), password: String(form.get("password")), role: String(form.get("role")) as PublicRole, acceptedPrivacy: form.has("privacy") });
-      router.replace(ilmsEntry(session));
+      router.replace(afterListingAuth(session, returnListing));
     } catch (error) { setError(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -37,6 +40,6 @@ export default function RegisterPage() {
       <AuthError error={error} />
       <button className={actionClass} disabled={busy}>{busy ? "Creating account…" : "Continue"}</button>
     </form>
-    <p className="mt-6 text-sm text-[#526451]">Market partner, extension worker or L-PRES staff? <Link href="/invite" className={linkClass}>Accept an invitation</Link></p>
+    <p className="mt-6 text-sm text-[#526451]">Market partner, extension worker or L-PRES staff? <Link href={listingAuthPath("/invite", returnListing)} className={linkClass}>Accept an invitation</Link></p>
   </>;
 }

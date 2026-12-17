@@ -44,6 +44,7 @@ class NewListing(Input):
     asking_price: Money | None = None
     animal_id: UUID | None = None
     photo_id: UUID | None = None
+    catalogue_visible: bool = False
 
 class ListingEdit(Input):
     title: Short
@@ -54,6 +55,7 @@ class ListingEdit(Input):
     quantity: Quantity
     asking_price: Money | None = None
     photo_id: UUID | None = None
+    catalogue_visible: bool | None = None
 
 class ListingStatus(Input):
     status: Literal["active","paused","closed","removed"]
@@ -171,6 +173,7 @@ def _public_listing(db, l):
         "condition":l["condition"], "description":l["description"], "photo_id":l["photo_id"], "asking_price":l["asking_price"],
         "offered":l["offered"], "reserved":l["reserved"], "completed":l["completed"], "available":_available(db,l),
         "status":l["status"], "created_at":l["created_at"], "updated_at":l["updated_at"],
+        "catalogue_visible": l["catalogue_visible"],
     }
 
 def _may_discover(actor, l):
@@ -309,8 +312,10 @@ def edit_listing(listing_id: UUID, body: ListingEdit, actor: Actor = Depends(get
     if a:
         guard(_whole(body.quantity) and body.quantity<=eligibility(db,a),409,"Offered livestock must be eligible")
     _validate_photo(db,actor,listing_id,body.photo_id)
-    entry = change(db,listings,listing_id,offered=l["completed"]+body.quantity,updated_at=now(),
-                   **body.model_dump(exclude={"quantity"}))
+    values = body.model_dump(exclude={"quantity"})
+    if body.catalogue_visible is None:
+        values.pop("catalogue_visible")
+    entry = change(db,listings,listing_id,offered=l["completed"]+body.quantity,updated_at=now(), **values)
     audit(db,actor,"trade.listing.edit","trade_listing",listing_id)
     out = _public_listing(db,entry)
     db.commit()

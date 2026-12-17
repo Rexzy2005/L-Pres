@@ -46,6 +46,7 @@ listings = sa.Table(
     uid("photo_id", nullable=True), amount("asking_price", nullable=True), amount("offered"),
     amount("reserved", default=0), amount("completed", default=0), word("status", 20, default="draft"),
     instant("created_at"), instant("updated_at"),
+    sa.Column("catalogue_visible", sa.Boolean(), nullable=False, server_default=sa.false()),
     sa.CheckConstraint("resource in ('feed','manure','livestock')", name="ck_ilms_trade_listing_resource"),
     sa.CheckConstraint("status in ('draft','active','paused','closed','removed')", name="ck_ilms_trade_listing_status"),
     sa.CheckConstraint("offered > 0 and reserved >= 0 and completed >= 0 and reserved + completed <= offered", name="ck_ilms_trade_listing_inventory"),
@@ -53,6 +54,8 @@ listings = sa.Table(
     sa.CheckConstraint("asking_price is null or asking_price >= 0", name="ck_ilms_trade_listing_price"),
 )
 sa.Index("ix_ilms_trade_listing_owner", listings.c.owner_id)
+sa.Index("ix_ilms_trade_catalogue_available", listings.c.created_at, listings.c.id,
+         postgresql_where=sa.text("catalogue_visible AND status = 'active'"))
 sa.Index("ix_ilms_trade_listing_discovery", listings.c.resource, listings.c.status, listings.c.district)
 sa.Index(
     "uq_ilms_trade_active_animal_listing", listings.c.animal_id, unique=True,

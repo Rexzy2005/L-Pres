@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type InputHTMLAttributes } from "react";
-import { ilmsEntry } from "@/lib/ilms-auth";
+import { afterListingAuth, listingReturn } from "@/lib/marketplace-return";
 import { getRouteSession } from "@/lib/ilms-live-auth";
 
 export const fieldClass = "min-h-12 min-w-0 w-full rounded-xl border border-[#c3cdbf] bg-white px-3.5 py-2.5 text-base text-[#20291f] placeholder:text-[#657664] focus:border-[#2d6447] focus:outline-2 focus:outline-[#2d6447] disabled:cursor-not-allowed disabled:bg-[#f4f5ef] disabled:opacity-70 read-only:bg-[#f4f5ef]";
@@ -39,7 +39,7 @@ export function useRedirectSignedIn() {
     // Public forms still let the user try signing in when the initial check
     // is unavailable; the submit handler surfaces any real service error.
     void getRouteSession().then(session => {
-      if (!cancelled && session) router.replace(ilmsEntry(session));
+      if (!cancelled && session) router.replace(afterListingAuth(session, listingReturn(window.location.search)));
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [router]);

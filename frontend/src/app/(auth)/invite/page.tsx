@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ilmsEntry } from "@/lib/ilms-auth";
+import { afterListingAuth, listingReturn } from "@/lib/marketplace-return";
 import { ilmsRouteAuth } from "@/lib/ilms-live-auth";
 import { actionClass, AuthError, AuthField, AuthHeading, errorMessage, PrivacyAgreement, useRedirectSignedIn } from "../auth-fields";
 
@@ -15,7 +15,7 @@ export default function InvitePage() {
     setError(""); setBusy(true);
     try {
       const session = await ilmsRouteAuth.acceptInvite({ code: String(form.get("code")), fullName: String(form.get("name")), phone: String(form.get("phone")), password: String(form.get("password")), acceptedPrivacy: form.has("privacy") });
-      router.replace(ilmsEntry(session));
+      router.replace(afterListingAuth(session, listingReturn(window.location.search)));
     } catch (error) { setError(errorMessage(error)); }
     finally { setBusy(false); }
   }

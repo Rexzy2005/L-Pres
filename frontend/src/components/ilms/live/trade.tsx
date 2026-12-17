@@ -8,7 +8,7 @@ import {AccessLive,OrganizationsLive} from "./trade-admin";
 import {Action,Badge,Card,Field,Notice,Pager,box,day,grid,input,n,ngn,options,optional,places,primary,query,read,secondary,useData,words,type Page} from "./trade-common";
 
 type Resource="feed"|"manure"|"livestock";
-type Listing={id:string;owner_id:string;title:string;resource:Resource;category:string;unit:string;district:string;location:string;condition:string;description?:string|null;photo_id?:string|null;asking_price?:string|number|null;offered:string|number;reserved:string|number;completed:string|number;available:string|number;status:string};
+type Listing={id:string;owner_id:string;title:string;resource:Resource;category:string;unit:string;district:string;location:string;condition:string;description?:string|null;photo_id?:string|null;asking_price?:string|number|null;offered:string|number;reserved:string|number;completed:string|number;available:string|number;status:string;catalogue_visible:boolean};
 type Engagement={id:string;listing_id:string;listing_title?:string;requester_id:string;quantity:string|number;completed_quantity?:string|number|null;amount?:string|number|null;paid?:string|number|null;message?:string|null;terms?:string|null;record_id?:string|null;status:string;created_at:string};
 type Complaint={id:string;listing_id:string;listing_title?:string;category:string;detail:string;district:string;status:string;reporter_id:string;respondent_id:string;reply_requested:boolean;created_at:string;updates?:{id:string;action:string;note:string;created_at:string}[]};
 type Farm={id:string;owner_id:string;name:string;active:boolean;farm_type:string};
@@ -55,9 +55,9 @@ function ListingForm({actor,market,existing,onDone}:{actor:LiveActor;market:bool
  const farmIds=new Set((farm.data??[]).filter(f=>f.owner_id===actor.id&&f.active).map(f=>f.id));
  const eligible=(animals.data??[]).filter(a=>farmIds.has(a.farm_id)&&a.status==="active"&&(a.kind==="individual"||a.unidentified_count>0));
  const districts=actor.jurisdiction?.length?actor.jurisdiction:actor.lga?[actor.lga]:[];
- return <Card title={existing?"Edit listing":"Create listing"} description={existing?"Listing type, unit, and the associated livestock cannot be changed here.":"New listings start as drafts. Review the details before publishing."}>
+ return <Card title={existing?"Edit listing":"Create listing"} description={existing?"Listing type, unit, and the associated livestock cannot be changed here.":"New listings start as drafts. Review your details and sharing preferences before publishing."}>
   <Action label={existing?"Save changes":"Create draft"} run={async d=>{
-   const common={title:read(d,"title"),category:read(d,"category"),location:read(d,"location"),condition:read(d,"condition"),description:optional(d,"description"),quantity:read(d,"quantity"),asking_price:optional(d,"asking_price")};
+   const common={title:read(d,"title"),category:read(d,"category"),location:read(d,"location"),condition:read(d,"condition"),description:optional(d,"description"),quantity:read(d,"quantity"),asking_price:optional(d,"asking_price"),catalogue_visible:d.has("catalogue_visible")};
    const saved=existing?await live<Listing>("/trade/listings/"+existing.id,{method:"PATCH",data:{...common,photo_id:existing.photo_id??null}}):await live<Listing>("/trade/listings",{method:"POST",data:{...common,resource,unit:market?"head":read(d,"unit"),district:read(d,"district"),animal_id:market?read(d,"animal"):null}});
    onDone(saved.id);
   }}>
@@ -72,6 +72,10 @@ function ListingForm({actor,market,existing,onDone}:{actor:LiveActor;market:bool
     <Field label="General location (no precise address)"><input className={input} name="location" defaultValue={existing?.location} maxLength={150} required/></Field>
     <Field label="Asking price per unit (₦, optional)"><input className={input} name="asking_price" type="number" min="0" step=".01" defaultValue={existing?.asking_price??undefined}/></Field>
    </div>
+   <label className="flex items-start gap-3 rounded-lg bg-[#edf3eb] p-3.5 text-sm">
+    <input type="checkbox" name="catalogue_visible" defaultChecked={existing?.catalogue_visible ?? false} className="mt-1 size-4 accent-[#244a35]"/>
+    <span><strong className="block font-semibold text-[#244a35]">Show in the public marketplace</strong><span className="block text-[#49624d]">Shares the product title, type, available quantity and asking price. Keep contact and location details out of the title.</span></span>
+   </label>
    <Field label={resource==="manure"?"Processing and current condition":"Condition and storage or care"}><textarea className={input} name="condition" maxLength={1200} rows={2} defaultValue={existing?.condition} required/></Field>
    <Field label="Additional details (optional)"><textarea className={input} name="description" maxLength={2000} rows={3} defaultValue={existing?.description??undefined}/></Field>
   </Action>

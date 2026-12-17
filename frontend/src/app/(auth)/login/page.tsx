@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { ilmsEntry } from "@/lib/ilms-auth";
+import { afterListingAuth, listingAuthPath, listingReturn } from "@/lib/marketplace-return";
 import { ilmsRouteAuth } from "@/lib/ilms-live-auth";
 import { actionClass, AuthError, AuthField, AuthHeading, errorMessage, linkClass, useRedirectSignedIn } from "../auth-fields";
 
 export default function LoginPage() {
   const router = useRedirectSignedIn();
+  const returnListing = listingReturn(useSearchParams().toString());
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -16,7 +18,7 @@ export default function LoginPage() {
     setError(""); setBusy(true);
     try {
       const session = await ilmsRouteAuth.login({ phone: String(form.get("phone")), password: String(form.get("password")) });
-      router.replace(ilmsEntry(session));
+      router.replace(afterListingAuth(session, returnListing));
     } catch (error) { setError(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -29,6 +31,6 @@ export default function LoginPage() {
       <AuthError error={error} />
       <button className={actionClass} disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
     </form>
-    <p className="mt-6 text-sm text-[#526451]">Invited by an organization? <Link href="/invite" className={linkClass}>Accept your invitation</Link></p>
+    <p className="mt-6 text-sm text-[#526451]">Invited by an organization? <Link href={listingAuthPath("/invite", returnListing)} className={linkClass}>Accept your invitation</Link></p>
   </>;
 }
