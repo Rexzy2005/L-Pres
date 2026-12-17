@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { RoleShell } from "@/components/layout/role-shell";
 
 const allowedRoles: Array<"institutional_user"> = ["institutional_user"];
@@ -10,5 +11,6 @@ const navigation = [
 ];
 
 export default function InstitutionLayout({ children }: { children: React.ReactNode }) {
+  if(process.env.NEXT_PUBLIC_ILMS_LIVE==="true") redirect("/workspace");
   return <RoleShell workspace="Institution workspace" eyebrow="Authorized access" navigation={navigation} allowedRoles={allowedRoles}>{children}</RoleShell>;
 }

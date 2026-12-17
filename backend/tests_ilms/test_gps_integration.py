@@ -158,3 +158,29 @@ def test_case_access_precision_and_loss_update_are_independent(client, tracking,
     assert client.get(route+"/latest", headers=owner).json()["association"] is None
     assert client.delete(farm_path+"/security-grants/"+str(actors["security"]["user_id"]), headers=admin).status_code == 204
     assert client.get(casepath, headers=officer).status_code == 404
+
+
+def test_tracking_discovery_returns_only_authorized_farm_metadata(client, tracking, actors):
+    path = tracking + "/farms"
+    farmer, officer, external, admin = (actors[key]["headers"] for key in ("owner", "security", "external", "admin"))
+    farm_id = str(actors["farm_id"])
+    mine = client.get(path, headers=farmer).json()
+    assert mine["items"][0]["id"] == farm_id
+    assert mine["items"][0]["may_view_locations"] is True
+    assert client.get(path, headers=officer).json()["items"] == []
+    admin_farms = client.get(path, headers=admin).json()["items"]
+    assert admin_farms[0]["may_view_locations"] is False
+    grants_path = f"{path}/{farm_id}/security-grants"
+    assert client.get(grants_path, headers=farmer).status_code == 404
+    allowed = client.get(grants_path, headers=admin).json()["items"]
+    assert [officer["officer_id"] for officer in allowed] == [str(actors["security"]["user_id"])]
+    assert allowed[0]["assigned"] is False
+    grant = {"officer_id": str(actors["security"]["user_id"]), "precise": False}
+    assert client.put(grants_path, headers=admin, json=grant).status_code == 200
+    scoped = client.get(path, headers=officer).json()["items"]
+    assert len(scoped) == 1 and scoped[0]["id"] == farm_id
+    assert scoped[0]["may_view_locations"] is False
+    assert "latitude" not in scoped[0] and "longitude" not in scoped[0]
+    assert client.get(path, headers=external).json()["items"] == []
+    assert client.put(grants_path, headers=admin, json={**grant, "precise": True}).status_code == 200
+    assert client.get(path, headers=officer).json()["items"][0]["may_view_locations"] is True

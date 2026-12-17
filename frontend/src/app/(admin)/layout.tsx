@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { RoleShell } from "@/components/layout/role-shell";
 
 const allowedRoles: Array<"admin" | "verification_agent"> = ["admin", "verification_agent"];
@@ -10,5 +11,6 @@ const navigation = [
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  if(process.env.NEXT_PUBLIC_ILMS_LIVE==="true") redirect("/workspace");
   return <RoleShell workspace="Admin workspace" eyebrow="Platform operations" navigation={navigation} allowedRoles={allowedRoles}>{children}</RoleShell>;
 }

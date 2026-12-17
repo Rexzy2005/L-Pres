@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ilmsAuth } from "@/lib/ilms-auth";
+import { ilmsRouteAuth } from "@/lib/ilms-live-auth";
 import { actionClass, AuthError, AuthField, AuthHeading, errorMessage, linkClass } from "../auth-fields";
 
 export default function ForgotPasswordPage() {
@@ -12,14 +12,19 @@ export default function ForgotPasswordPage() {
   const [available, setAvailable] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => { setAvailable(ilmsAuth.isPasswordRecoveryAvailable()); }, []);
+  useEffect(() => {
+    let cancelled = false;
+    void ilmsRouteAuth.isPasswordRecoveryAvailable().then(value => { if (!cancelled) setAvailable(value); })
+      .catch(() => { if (!cancelled) { setAvailable(false); setError("Could not check code delivery. Reload this page to try again."); } });
+    return () => { cancelled = true; };
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget), phone = String(data.get("phone") ?? "");
     setError(""); setBusy(true);
     try {
-      const challenge = await ilmsAuth.requestPasswordReset(phone);
+      const challenge = await ilmsRouteAuth.requestPasswordReset(phone);
       sessionStorage.setItem("ilms.reset.pending", JSON.stringify({ phone, retryAt: challenge.retryAt }));
       router.push("/reset-password");
     } catch (cause) { setError(errorMessage(cause)); }

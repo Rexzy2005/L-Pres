@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
-from app.ilms.access import Actor, audit, get_actor
+from app.ilms.access import DISTRICTS, Actor, audit, get_actor
 from app.ilms.gps_blocks import UNRESOLVED, close_animal_pairing
 from app.ilms.gps_models import (
     SecurityIncident, TrackerAssociation, TrackerAudit, TrackerDevice, TrackerEvent,
@@ -172,6 +172,67 @@ def rotate_credential(device_id: UUID, response: Response, actor: Actor = Depend
     commit(db)
     cache_private(response)
     return {"id": d.id, "ingest_token": token}
+
+
+@router.get("/farms")
+def tracking_farms(response: Response, limit: LIMIT = 50, after: UUID | None = None,
+                   actor: Actor = Depends(get_actor), db: Session = Depends(get_db)):
+    """Discover only farms the tracking actor can use; never include coordinates."""
+    cache_private(response)
+    q = select(IlmsFarm).where(IlmsFarm.active.is_(True), IlmsFarm.farm_type == "livestock")
+    grant_query = None
+    if actor.role == "farmer":
+        q = q.where(IlmsFarm.owner_id == actor.user_id)
+    elif actor.role == "security":
+        districts = [district for district in DISTRICTS if actor.can("review-incidents", district)]
+        grant_query = select(TrackingGrant.farm_id).where(
+            TrackingGrant.officer_id == actor.user_id, TrackingGrant.revoked_at.is_(None))
+        q = q.where(IlmsFarm.district.in_(districts), IlmsFarm.id.in_(grant_query))
+    elif actor.role == "admin":
+        districts = [district for district in DISTRICTS if actor.can("manage-accounts", district)]
+        q = q.where(IlmsFarm.district.in_(districts))
+    else:
+        raise HTTPException(403, "Tracking farm discovery is not available to this role")
+    if after is not None:
+        q = q.where(IlmsFarm.id > after)
+    rows = list(db.scalars(q.order_by(IlmsFarm.id).limit(limit + 1)))
+    grants = {}
+    if grant_query is not None and rows:
+        grants = {g.farm_id: g.precise for g in db.scalars(select(TrackingGrant).where(
+            TrackingGrant.farm_id.in_([farm.id for farm in rows[:limit]]),
+            TrackingGrant.officer_id == actor.user_id, TrackingGrant.revoked_at.is_(None)))}
+    # A grant might be revoked between the initial farm query and the metadata query.
+    return {"items": [{"id": f.id, "name": f.name, "district": f.district,
+                        "may_view_locations": actor.role == "farmer" or grants.get(f.id, False),
+                        "may_manage_devices": actor.role == "admin",
+                        "may_manage_grants": actor.role == "admin" and actor.can("manage-permissions", f.district)}
+                       for f in rows[:limit] if grant_query is None or f.id in grants],
+            "next_after": rows[limit - 1].id if len(rows) > limit else None}
+
+
+@router.get("/farms/{farm_id}/security-grants")
+def security_grants(farm_id: UUID, response: Response, limit: LIMIT = 50, after: UUID | None = None,
+                    actor: Actor = Depends(get_actor), db: Session = Depends(get_db)):
+    farm = farm_for(db, farm_id)
+    authorize(db, actor, farm, administration=True)
+    if not actor.can("manage-permissions", farm.district):
+        raise HTTPException(403, "Permission management required")
+    cache_private(response)
+    scoped_officers = select(ScopeGrant.user_id).where(
+        ScopeGrant.permission == "review-incidents", ScopeGrant.district == farm.district,
+        ScopeGrant.revoked_at.is_(None))
+    query = select(User.id, User.full_name, TrackingGrant.precise, TrackingGrant.revoked_at).join(
+        Profile, Profile.user_id == User.id).outerjoin(
+        TrackingGrant, (TrackingGrant.officer_id == User.id) & (TrackingGrant.farm_id == farm_id)).where(
+        User.status == AccountStatus.ACTIVE, Profile.role == "security",
+        (Profile.district == farm.district) | User.id.in_(scoped_officers))
+    if after is not None:
+        query = query.where(User.id > after)
+    rows = db.execute(query.order_by(User.id).limit(limit + 1)).all()
+    return {"items": [{"officer_id": row.id, "name": row.full_name,
+                        "assigned": row.precise is not None and row.revoked_at is None,
+                        "precise": bool(row.precise) and row.revoked_at is None} for row in rows[:limit]],
+            "next_after": rows[limit - 1].id if len(rows) > limit else None}
 
 
 @router.get("/farms/{farm_id}/devices")

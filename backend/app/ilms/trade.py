@@ -372,7 +372,7 @@ def request_engagement(listing_id: UUID, body: EngagementBody, actor: Actor = De
     return dict(entry)
 
 @router.get("/engagements")
-def list_engagements(listing_id: UUID | None = None, status: str | None = None,
+def list_engagements(listing_id: UUID | None = None, status: str | None = None, engagement_id: UUID | None = None,
                      limit: int = Query(default=30,ge=1,le=100), offset: int = Query(default=0,ge=0,le=10000),
                      actor: Actor = Depends(get_actor), db: Session = Depends(get_db)):
     if actor.role=="partner":
@@ -382,6 +382,8 @@ def list_engagements(listing_id: UUID | None = None, status: str | None = None,
         or_(_engagement_condition(actor),listings.c.district.in_(allowed)))
     if listing_id:
         q=q.where(engagements.c.listing_id==listing_id)
+    if engagement_id:
+        q=q.where(engagements.c.id==engagement_id)
     if status:
         q=q.where(engagements.c.status==status)
     return {"items":[dict(x) for x in db.execute(q.order_by(engagements.c.created_at.desc()).offset(offset).limit(limit)).mappings()]}

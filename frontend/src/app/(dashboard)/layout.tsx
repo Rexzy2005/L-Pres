@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { RoleShell } from "@/components/layout/role-shell";
 
 const allowedRoles: Array<"farmer"> = ["farmer"];
@@ -12,5 +13,6 @@ const navigation = [
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  if(process.env.NEXT_PUBLIC_ILMS_LIVE==="true") redirect("/workspace");
   return <RoleShell workspace="Farmer workspace" eyebrow="Your farm" navigation={navigation} allowedRoles={allowedRoles}>{children}</RoleShell>;
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { KeyRound } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { ilmsAuth } from "@/lib/ilms-auth";
+import { ilmsRouteAuth } from "@/lib/ilms-live-auth";
 import { actionClass, AuthError, AuthField, AuthHeading, errorMessage, linkClass } from "../auth-fields";
 
 export default function ResetPasswordPage() {
@@ -19,18 +19,20 @@ export default function ResetPasswordPage() {
   const [complete, setComplete] = useState(false);
 
   useEffect(() => {
-    setAvailable(ilmsAuth.isPasswordRecoveryAvailable());
+    let cancelled = false;
+    void ilmsRouteAuth.isPasswordRecoveryAvailable().then(value => { if (!cancelled) setAvailable(value); })
+      .catch(() => { if (!cancelled) { setAvailable(false); setError("Could not check code delivery. Reload this page to try again."); } });
     try {
       const pending = JSON.parse(sessionStorage.getItem("ilms.reset.pending") ?? "null");
       if (pending && typeof pending.phone === "string") {
         setPhone(pending.phone);
         setRetryAt(Number(pending.retryAt) || 0);
-        setNotice("If this number has an account, a code is on its way. Codes expire after 10 minutes.");
+        setNotice("If the account is eligible, check the registered phone for a code. Codes expire after 10 minutes.");
       }
     } catch { /* If no request is available, the user may still enter their number and code. */ }
     setClock(Date.now());
     const tick = window.setInterval(() => setClock(Date.now()), 1000);
-    return () => window.clearInterval(tick);
+    return () => { cancelled = true; window.clearInterval(tick); };
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -40,7 +42,7 @@ export default function ResetPasswordPage() {
     if (password !== data.get("confirm")) { setError("Enter the same new password in both fields."); return; }
     setBusy(true);
     try {
-      await ilmsAuth.completePasswordReset({ phone, code: String(data.get("code") ?? ""), password });
+      await ilmsRouteAuth.completePasswordReset({ phone, code: String(data.get("code") ?? ""), password });
       sessionStorage.removeItem("ilms.reset.pending");
       setComplete(true);
     } catch (cause) { setError(errorMessage(cause)); }
@@ -50,10 +52,10 @@ export default function ResetPasswordPage() {
   async function resend() {
     setBusy(true); setError(""); setNotice("");
     try {
-      const challenge = await ilmsAuth.requestPasswordReset(phone);
+      const challenge = await ilmsRouteAuth.requestPasswordReset(phone);
       setRetryAt(challenge.retryAt);
       sessionStorage.setItem("ilms.reset.pending", JSON.stringify({ phone, retryAt: challenge.retryAt }));
-      setNotice("If this number has an account, a code is on its way. Codes expire after 10 minutes.");
+      setNotice("If the account is eligible, check the registered phone for a code. Codes expire after 10 minutes.");
     } catch (cause) { setError(errorMessage(cause)); }
     finally { setBusy(false); }
   }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ilmsAuth, ilmsEntry } from "@/lib/ilms-auth";
+import { ilmsEntry } from "@/lib/ilms-auth";
+import { ilmsRouteAuth } from "@/lib/ilms-live-auth";
 import { actionClass, AuthError, AuthField, AuthHeading, errorMessage, PrivacyAgreement, useRedirectSignedIn } from "../auth-fields";
 
 export default function InvitePage() {
@@ -13,7 +14,7 @@ export default function InvitePage() {
     const form = new FormData(event.currentTarget);
     setError(""); setBusy(true);
     try {
-      const session = await ilmsAuth.acceptInvite({ code: String(form.get("code")), fullName: String(form.get("name")), phone: String(form.get("phone")), password: String(form.get("password")), acceptedPrivacy: form.has("privacy") });
+      const session = await ilmsRouteAuth.acceptInvite({ code: String(form.get("code")), fullName: String(form.get("name")), phone: String(form.get("phone")), password: String(form.get("password")), acceptedPrivacy: form.has("privacy") });
       router.replace(ilmsEntry(session));
     } catch (error) { setError(errorMessage(error)); }
     finally { setBusy(false); }

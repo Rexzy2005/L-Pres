@@ -57,3 +57,10 @@ Update this log when a PR ships or a blocker changes. Record the PR, the check o
 - `feat/lpres-farmer-api-preview` connects sign-in, farmer profile and farm setup, animal registration, and farm records to the existing ILMS endpoints. The browser receives no bearer token in JavaScript or localStorage. HTTP-only cookies carry the preview session.
 - The browser test uses two independent contexts plus a separate farmer against temporary PostgreSQL and the real FastAPI app in GitHub Actions. Run results go in the preview PR. No synthetic accounts or records are written to production as part of CI.
 - Staff, exchange, alerts, tracking and other screens remain outside this preview slice.
+
+## Live workspace cutover
+
+- PR #12 is merged; Vercel built the preview-only farmer workflow without switching production.
+- This branch wires the existing sign-in, onboarding, account and workspace navigation to authenticated live services in the production mode. Legacy browser-backed review data is not loaded by the live workspace or its auth screens. Existing unconnected legacy page groups redirect to the live product; no backfill from browser storage is attempted.
+- Cutover is staged: verify the protected full-workspace preview and isolated GitHub Actions suite, then deploy any prerequisite API changes before enabling the production mode.
+- External SMS/push delivery, private Neon object storage and physical tracking require approved configuration or hardware validation. An unavailable provider stays unavailable; operational screens do not fabricate records or delivery.

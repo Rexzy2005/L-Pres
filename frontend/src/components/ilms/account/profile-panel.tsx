@@ -4,7 +4,8 @@ import Link from "next/link";
 import { Bell, ChevronRight, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { ilmsAuth, signOutIlms, type IlmsSession } from "@/lib/ilms-auth";
+import type { IlmsSession } from "@/lib/ilms-auth";
+import { ilmsRouteAuth, signOutRoute } from "@/lib/ilms-live-auth";
 import { actionClass, AuthError, AuthField, errorMessage, linkClass } from "@/app/(auth)/auth-fields";
 import { FarmSetupForm } from "@/app/(auth)/farm-setup";
 
@@ -19,8 +20,15 @@ export function ProfilePanel({account,onChange}:{account:IlmsSession;onChange:()
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     setBusy(true); setError(""); setNotice("");
-    try { setSession(await ilmsAuth.updateProfile(String(form.get("name")))); await onChange(); setNotice("Profile saved."); }
+    try { setSession(await ilmsRouteAuth.updateProfile(String(form.get("name")))); await onChange(); setNotice("Profile saved."); }
     catch (error) { setError(errorMessage(error)); }
+    finally { setBusy(false); }
+  }
+
+  async function signOut() {
+    setBusy(true); setError("");
+    try { await signOutRoute(); router.replace("/login"); }
+    catch (cause) { setError(errorMessage(cause)); }
     finally { setBusy(false); }
   }
 
@@ -44,6 +52,6 @@ export function ProfilePanel({account,onChange}:{account:IlmsSession;onChange:()
       <Link href="/workspace/account/security" className="flex min-h-12 items-center gap-3 rounded-xl bg-[#eef3eb] px-3.5 text-sm font-semibold text-[#244b35] hover:bg-[#e4ede0]"><ShieldCheck size={18} aria-hidden="true" />Account security<ChevronRight size={17} className="ml-auto" aria-hidden="true" /></Link>
     </nav>
     {notice && <p role="status" className="mt-4 text-sm font-semibold text-[#244b35]">{notice}</p>}
-    <button type="button" onClick={() => { signOutIlms(); router.replace("/login"); }} className={`mt-7 text-sm ${linkClass}`}>Sign out</button>
+    <button type="button" onClick={() => void signOut()} disabled={busy} className={`mt-7 text-sm ${linkClass}`}>Sign out</button>
   </section>;
 }
