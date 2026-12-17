@@ -9,7 +9,7 @@ const stories=[
  ["communication","communication.webp","Farmer support","Ask for help. Stay in touch.","Message your extension officer and follow up in one place."],
  ["tracking","collar.webp","Animal tracking","Track your livestock.","See the last location reported by a supported tracker."],
  ["reporting","health.webp","Illness reporting","Spot signs of illness early.","Report symptoms you notice in your animals."],
- ["outbreak","outbreak.webp","Nearby outbreak alerts","Outbreak nearby? Know what to do.","Get verified local warnings and practical tips to protect your livestock."],
+ ["outbreak","outbreak.webp","Early Disease Alerts","Outbreak nearby? Know what to do.","See warnings about confirmed outbreaks nearby and precautions for your livestock."],
 ];
 const photo=page=>page.waitForFunction(()=>[...document.querySelectorAll(".field-hero-frame img")].length===6&&[...document.querySelectorAll(".field-hero-frame img")].every(img=>img.complete&&img.naturalWidth>0));
 const heroRegion=page=>page.getByRole("region",{name:"L-PRES product highlights"});
@@ -55,6 +55,11 @@ test("all six images, headlines and one-line stories match on desktop and mobile
    await checkStory(page,stories.length-1);
    await hero.getByRole("link",{name:"Explore ILMS"}).click();
    await page.waitForURL("**/#features");
+   const features=page.locator("#features");
+   await features.getByRole("heading",{name:"Early Disease Alerts",exact:true}).waitFor();
+   await features.getByText(/authorities confirm an outbreak nearby.*SMS delivery is planned/).waitFor();
+   await features.getByRole("heading",{name:"Report animal illness",exact:true}).waitFor();
+   await features.getByText("Send symptoms you notice in your animals for veterinary review.",{exact:true}).waitFor();
    await page.close();
   }
  }finally{await b.close()}
