@@ -86,7 +86,7 @@ test("live workspace preserves records across browser contexts without reading s
     await click(farmer,"Verify and claim");
     const claim=await claimResponse;
     assert.equal(claim.status(),400,"an unissued registration must be rejected by the actual backend");
-    await visible(farmer.getByRole("alert"));
+    await visible(farmer.getByRole("alert").filter({hasText:"ILMS could not verify this claim"}));
     assert(!(await claim.text()).includes("ci-invalid-claim-secret-0000"));
     assert.equal(await farmer.getByText(/Tracker claimed/).count(),0);
     assert(await farmer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"mobile tracking should not overflow");
