@@ -27,26 +27,26 @@ Vercel production builds from `main`. The deployment at `6a65980` was verified *
 
 ## Backend delivery on `feat/ilms-complete-backend`
 
-The frontend and browser adapters stay unchanged. Only backend implementation, isolated GitHub Actions verification and Render preparation are in scope now.
+The frontend and browser adapters stay unchanged. [PR #11](https://github.com/Rexzy2005/L-Pres/pull/11) implements the backend. The [PostgreSQL Actions run](https://github.com/Rexzy2005/L-Pres/actions/runs/49976462884) verified both clean initialization and legacy migration at `27d7cc4`, with 25 ILMS tests on each migrated database and 60 configuration/legacy checks in the fresh job. This does not verify a live provider or deployed environment. The [API and schema artifact](https://github.com/Rexzy2005/L-Pres/actions/runs/49976462884/artifacts/17081355887) records the exact tested contract.
 
 | Phase | Status | Evidence and next checkpoint |
 | --- | --- | --- |
 | 0: Baseline and contract audit | IMPLEMENTED | Established the prior PostgreSQL head and [server counterpart matrix](docs/10-API-DOCUMENTATION.md). |
-| 1: PostgreSQL, verification and deployment controls | IMPLEMENTED | Neon configuration in [#10](https://github.com/Rexzy2005/L-Pres/pull/10); branch adds clean and legacy-upgrade PostgreSQL CI, schema-aware readiness and a gated migration workflow. New checks pending. |
+| 1: PostgreSQL, verification and deployment controls | VERIFIED | Neon configuration in [#10](https://github.com/Rexzy2005/L-Pres/pull/10); branch adds clean and legacy-upgrade PostgreSQL CI, schema-aware readiness and a gated migration workflow. Both migration paths and the Render route boundary passed in Actions. |
 | 2: Identity, sessions and permissions | IMPLEMENTED | Persist accounts, scoped grants and auditable actions; preserve the legacy API. |
 | 3–4: Farms, livestock, custody, records and finance | IMPLEMENTED | Model ownership, inventory, monetary records and reports. |
 | 5: Health, advisories and extension | IMPLEMENTED | Separate privately reported symptoms from authorized area-wide advice. |
 | 6: Exchange and market linkage | IMPLEMENTED | Manage approvals, listings, reservations, outcomes and complaints. |
 | 7: Tracking and livestock security | IMPLEMENTED | Secure device identity, normalized telemetry, scoped location history and incidents. |
 | 8–9: Communications, notifications, storage, reporting | IMPLEMENTED | Private scoped conversations, persistent delivery queue and attachment boundaries. |
-| 10: Full backend, migrations and cross-workspace verification | IN PROGRESS | Use GitHub Actions with ephemeral PostgreSQL, never the actual Neon database. |
+| 10: Backend integration, migrations and regression checks | VERIFIED | Actual HTTP flows exercised against isolated PostgreSQL, including farmer → health officer → extension → private messaging and notifications. Real providers and frontend cutover are separate. |
 | 11: Render handoff, deployment and frontend cutover | IMPLEMENTED / DEFERRED | Prepare rollout instructions now; deployment and cutover are not authorized in this phase. |
 
 ## Pending integration
 
 - **Live tracking:** Confirm the device model, transport, and sample telemetry with the hardware team. Verify the latest fix, timestamps, and no-signal behavior with one physical device before expanding the rollout.
 - **Production identity and data:** Connect server sessions, role checks, and persistent records. The shipped frontend currently uses browser-local review data and is not ready for real farmer records or credentials.
-- **Alerts and recovery:** Connect approved advisory sources and a delivery provider for SMS, push, and account recovery. The UI does not send those messages today; background scheduling and cross-device synchronization still need backend support.
+- **Alerts and recovery:** Connect approved advisory sources and a delivery provider for SMS, push, and account recovery. The UI does not send those messages today; in-app background availability is persisted, while closed-browser external delivery still needs an approved worker and provider setup.
 - **Private attachments and operational review:** Connect access-controlled storage and prepare real accounts and site-specific checks before onboarding farmers.
 
 Update this log when a PR ships or a blocker changes. Record the PR, the check or deployment evidence, and the next dependency. Keep feature requirements and detailed contracts in `docs/`.
