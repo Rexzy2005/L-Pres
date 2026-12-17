@@ -52,8 +52,10 @@ test("authenticated dashboards match PostgreSQL and keep failed loads explicit",
       assert.equal(await page.locator("[data-metric=messages] strong").count() === 0 || (await page.locator("[data-metric=messages] strong").innerText()).trim() !== "5", true);
       const radius = await page.locator(".ilms-card").first().evaluate((element) => getComputedStyle(element).borderRadius);
       assert.equal(radius, "0px", role + " cards should be square");
-      await page.locator("[data-metric]").first().focus();
-      const outline = await page.locator("[data-metric]").first().evaluate((element) => getComputedStyle(element).outlineStyle);
+      const outline = await page.locator("[data-metric]").first().evaluate((element) => {
+        element.focus({ focusVisible: true });
+        return getComputedStyle(element).outlineStyle;
+      });
       assert.notEqual(outline, "none");
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, role + " mobile overflow");
       await page.screenshot({ path: path.join(shots, role + "-mobile.png"), fullPage: true });

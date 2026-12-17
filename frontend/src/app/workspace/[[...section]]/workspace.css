@@ -131,6 +131,6 @@
  .ilms-bottom>a,.ilms-bottom>button,.ilms-form :is(input,select,textarea),.ilms-search input,
  .ilms-chat select,.ilms-messages p,.ilms-drawer-profile,.ilms-drawer-avatar,.ilms-opening
 ){border-radius:0}
-.ilms-workspace :is(a,button,input,select,textarea,summary,[role=combobox]):focus-visible{
+.ilms-workspace :is(a,button,input,select,textarea,summary,[role=combobox]):is(:focus,:focus-visible){
  outline:3px solid #244a35;outline-offset:2px
 }
