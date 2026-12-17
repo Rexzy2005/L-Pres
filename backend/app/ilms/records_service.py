@@ -3,7 +3,7 @@
 import hashlib
 import json
 import secrets
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -124,9 +124,9 @@ def farm_animal(db, farm, animal_id, *, active=True):
 def money(db, actor, record, direction, amount, paid):
     fail(paid < 0 or amount is not None and paid > amount or amount is None and paid != 0,
          "Amount exchanged cannot exceed the transaction value.")
-    if amount is None:
+    if amount is None or amount == 0:
         return
-    fail(amount <= 0 or direction not in {"income", "expense"}, "Invalid financial entry.")
+    fail(amount < 0 or direction not in {"income", "expense"}, "Invalid financial entry.")
     amount, paid = Decimal(amount), Decimal(paid)
     fail(amount != amount.quantize(Decimal(".01")) or paid != paid.quantize(Decimal(".01")), "Use at most two decimal places.")
     entry = IlmsFinancialEntry(farm_id=record.farm_id, record_id=record.id, direction=direction,
@@ -166,16 +166,21 @@ def create_animal(db: Session, actor: Actor, farm_id: UUID, data: AnimalCreate):
     fail(data.kind == "individual" and data.sex == "mixed", "An individual cannot have mixed sex composition.")
     fail(bool(data.group_id) != bool(data.group_purpose) or (data.kind == "group" and bool(data.group_id)),
          "Specify a group and valid association purpose for an individual.")
-    fail(data.species == "other" and not data.other_species, "Specify the approved livestock species.")
     group = farm_animal(db, farm, data.group_id) if data.group_id else None
     identified = group is not None and data.group_purpose == "identify_existing"
     if group is not None:
         fail(group.kind != "group" or group.species != data.species, "Choose a group of the same species.")
+    other_name = group.attributes.get("other_species") if group and data.species == "other" else data.other_species
+    fail(data.species == "other" and not other_name, "Specify the approved livestock species.")
+    fail(data.species == "other" and group is not None and data.other_species is not None
+         and data.other_species.casefold() != other_name.casefold(), "Animal species must match the group.")
     if identified:
         fail(group.unidentified_count < 1, "No unidentified animals remain in this group.", 409)
         fail(data.cost is not None or data.paid != 0, "Identification is not a livestock acquisition.")
         group.unidentified_count -= 1
     attrs = data.model_dump(mode="json", include={"breed", "sex", "born_on", "acquired_on", "weight_kg", "purpose", "notes", "other_species"}, exclude_none=True)
+    if data.species == "other":
+        attrs["other_species"] = other_name
     item = IlmsAnimal(farm_id=farm.id, species=data.species, name=data.name, kind=data.kind, status="active",
                       group_id=group.id if group else None, unidentified_count=data.count if data.kind == "group" else 0, attributes=attrs)
     db.add(item)
@@ -264,6 +269,9 @@ def create_record(db: Session, actor: Actor, farm_id: UUID, data: RecordCreate):
     if actor.role == "extension":
         fail(farm.farm_type != "livestock" or not farm.active or data.activity not in HEALTH | {"production","weight"}
              or data.amount is not None or data.paid != 0, "This operation cannot be recorded on behalf of the farmer.", 403)
+        fail(not data.consent_reference, "Record the farmer authorization or consent reference for assisted activity.")
+    else:
+        fail(data.consent_reference is not None, "Consent references are for officer-assisted records.")
     prior, digest = receipt(db, actor, farm, "record.create", data)
     if prior:
         return db.get(IlmsFarmRecord, prior.resource_id)
@@ -345,6 +353,8 @@ def create_record(db: Session, actor: Actor, farm_id: UUID, data: RecordCreate):
         unit = "kg"
     fail(activity == "illness" and not data.note, "Describe the observation.")
     attrs = {"species": animal.species if animal else data.species, "product": data.product}
+    if actor.role == "extension":
+        attrs["authorization_reference"] = data.consent_reference
     rec = record(db, actor, farm, activity=activity, day=data.effective_on, animal=animal, target=target,
                  stock=stock, quantity=qty, delta=delta, unit=unit, note=data.note, follow_up=data.follow_up_on,
                  attributes={k:v for k,v in attrs.items() if v is not None})
@@ -352,6 +362,14 @@ def create_record(db: Session, actor: Actor, farm_id: UUID, data: RecordCreate):
     remember(db, actor, farm, data, digest, rec.id)
     audit(db, actor, "farm.activity.recorded", farm.id, rec.id, activity=activity)
     db.flush()
+    if activity == "vaccination" and data.follow_up_on and data.follow_up_on >= when() and animal.status == "active":
+        from app.ilms.comms.notifications import notify
+        available = datetime.combine(max(when(), data.follow_up_on - timedelta(days=7)),
+                                     time.min, ZoneInfo("Africa/Lagos"))
+        notify(db, farm.owner_id, "vaccination-reminder", "Vaccination follow-up",
+               f"A farm record has a follow-up scheduled for {data.follow_up_on.isoformat()}.",
+               resource_type="farm_record", resource_id=rec.id,
+               event_key=f"vaccination:{rec.id}:{data.follow_up_on}", available_at=available)
     return rec
 
 
@@ -404,6 +422,9 @@ def receiving_code(db, actor, farm_id):
     else:
         db.add(IlmsCustodyCode(farm_id=farm.id, digest=digest, expires_at=expires))
     audit(db, actor, "custody.receiving_code.issued", farm.id)
+    # SessionLocal disables autoflush. Make new and rotated codes visible to
+    # the same transaction without transferring commit ownership to this helper.
+    db.flush()
     return {"code": code, "expires_at": expires}
 
 

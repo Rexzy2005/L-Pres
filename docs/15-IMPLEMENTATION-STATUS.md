@@ -1,6 +1,6 @@
 # ILMS implementation status
 
-The fork's earlier standalone /ilms demonstration is removed by this replacement. ILMS is the public product at `/`. The existing Next.js app now enters the connected ILMS workspaces through `/login`, `/register`, and `/onboarding`. The established FastAPI source, poultry data and prior deployment configuration are unchanged. Legacy routes are not part of the ILMS navigation.
+The fork's earlier standalone /ilms demonstration is removed by this replacement. ILMS is the public product at `/`. The existing Next.js app now enters the connected ILMS workspaces through `/login`, `/register`, and `/onboarding`. This section records the shipped frontend baseline; see server implementation below. Existing poultry data and API routes are retained. Legacy routes are not part of the ILMS navigation.
 
 | Area | Implemented for review |
 |---|---|
@@ -13,7 +13,7 @@ The fork's earlier standalone /ilms demonstration is removed by this replacement
 
 Review data and actions use a temporary browser adapter. Browser authorization is for the review only, not a server security boundary. Do not use live credentials, institutional information, actual livestock locations or real farmer records. Browser activity is not synchronized between separate devices. Institutional accounts require an authorized bootstrap account or review fixtures provisioned outside the product interface.
 
-Still required before production: server authentication/account recovery, authorization and auditing, durable data and cross-device synchronization, operational onboarding, approved external channels and institutional data feeds. For GPS, obtain the agreed device protocol, authentication/provisioning and event schema before implementing ingestion or claiming verified hardware connectivity. No device communications, diagnosis, official data feed, external messages or payments are executed by this code.
+Before production: connect the existing frontend to the authorized server API, verify scoped operational onboarding, and activate only approved external providers. For physical GPS acceptance, map the actual device transport to the normalized server gateway and verify a real fix and loss-of-signal behavior. No device communications, diagnosis, official data feed, external messages or payments are executed by this code.
 
 The follow-up frontend pass adds account recovery and preferences, veterinary approval and directory screens, assisted onboarding and field tasks, the staff registry and organization/complaint workflows, incident timelines and conditional safe zones, contextual attachments, activity links, and expanded reports. External service activation and production enforcement remain separate. See [screen-to-service handoff](17-FRONTEND-BACKEND-HANDOFF.md).
 
@@ -23,3 +23,6 @@ Verification runs only in GitHub Actions. CI covers TypeScript, domain and legac
 ## Server implementation branch
 
 The existing frontend remains unchanged while the backend is built against this contract. See [progress.md](../progress.md#backend-delivery-on-featilms-complete-backend) for milestone status. PostgreSQL CI includes fresh initialization and a simulated legacy upgrade. Production rendering, live Neon migrations, actual device telemetry and provider delivery are not verified by those checks.
+
+
+The backend implementation includes persisted statement and application data, stored identity and scope, health case and official alert lifecycles, marketplace transactions, GPS security, private files, scoped reporting and durable communications. See the [actual endpoint matrix](10-API-DOCUMENTATION.md) and [CI approach](13-TESTING-AND-QUALITY-ASSURANCE.md). Mark implementation independently from verified workflow execution; check the precise PR commit.

@@ -67,9 +67,6 @@ jobs:
         run: python -m alembic upgrade head
       - name: Check exact database revision, schema readiness and OpenAPI generation
         run: python -m scripts.check_ci_schema ${{ matrix.scenario }}
-      - name: Verify configuration and existing API regressions
-        if: matrix.scenario == 'fresh'
-        run: python -m pytest -q tests_config tests
       - name: Verify actual HTTP routes against migrated PostgreSQL
         run: python -m pytest -q tests_ilms
       - uses: actions/upload-artifact@v4
@@ -80,3 +77,6 @@ jobs:
             backend/ilms-openapi.json
             backend/ilms-schema.md
           if-no-files-found: error
+      - name: Verify existing backend regression suite separately
+        if: ${{ !cancelled() && matrix.scenario == 'fresh' }}
+        run: python -m pytest -q tests_config tests

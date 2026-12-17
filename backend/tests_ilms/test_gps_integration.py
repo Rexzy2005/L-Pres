@@ -34,7 +34,8 @@ def actors(db_session):
                     role=UserRole.ADMIN if role == "admin" else UserRole.FARMER, status=AccountStatus.ACTIVE)
         db.add(user)
         db.flush()
-        db.add(Profile(user_id=user.id, role=role, district=district, privacy_accepted_at=at))
+        db.add(Profile(user_id=user.id, role=role, district=district, privacy_accepted_at=at,
+                       onboarding_complete=True))
         db.add(AuthSession(user_id=user.id, access_digest=digest("access", token),
                            refresh_digest=digest("refresh", token_urlsafe(32)), created_at=at,
                            access_expires_at=at+timedelta(hours=1), refresh_expires_at=at+timedelta(hours=2)))

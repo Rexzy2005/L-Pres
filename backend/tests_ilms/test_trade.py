@@ -100,3 +100,48 @@ def test_org_lifecycle_suspends_market_relationship_not_individual_profile(db_se
         my_membership(db,partner)
     assert denied.value.status_code==403
     assert db.get(Profile,partner.user_id).role=="partner"
+
+
+def test_partner_sees_only_published_market_stock_and_partial_sale_posts_once(db_session):
+    from app.ilms.records_models import IlmsAnimal, IlmsFarm, IlmsFinancialEntry, IlmsSpecies
+    db=db_session
+    farmer=account(db,"farmer")
+    partner=account(db,"partner")
+    admin=account(db,"admin")
+    crop=account(db,"crop")
+    if db.get(IlmsSpecies,"cattle") is None:
+        db.add(IlmsSpecies(code="cattle", label="Cattle", production_units={}))
+        db.flush()
+    farm=IlmsFarm(owner_id=farmer.user_id,name="Review farm",district="Bassa",community="Bassa",farm_type="livestock")
+    db.add(farm)
+    db.flush()
+    animal=IlmsAnimal(farm_id=farm.id,species="cattle",name="Cattle group",kind="group",unidentified_count=5)
+    db.add(animal)
+    db.commit()
+    org=new_organization(OrganizationBody(name="Authorized Cattle Co-op",district="Bassa"),admin,db)
+    organization_status(org["id"],OrgStatus(status="approved",reason="Approval recorded"),admin,db)
+    representative_status(org["id"],Representative(user_id=partner.user_id,active=True),admin,db)
+    listing=create_listing(NewListing(title="Available cattle",resource="livestock",category="Cattle",unit="head",
+        district="Bassa",location="General Bassa area",condition="Condition available on request",
+        quantity=D(3),animal_id=animal.id),farmer,db)
+    with pytest.raises(HTTPException) as draft:
+        get_listing(listing["id"],partner,db)
+    assert draft.value.status_code==404
+    listing_status(listing["id"],ListingStatus(status="active"),farmer,db)
+    public=get_listing(listing["id"],partner,db)
+    assert public["available"]==D(3)
+    assert not {"animal_id","farm_id","latitude","financial_records"} & public.keys()
+    with pytest.raises(HTTPException) as blocked:
+        request_engagement(listing["id"],EngagementBody(quantity=D(1)),crop,db)
+    assert blocked.value.status_code==404
+    db.rollback()
+    request=request_engagement(listing["id"],EngagementBody(quantity=D(2)),partner,db)
+    engagement_status(request["id"],EngagementStatus(status="accepted"),farmer,db)
+    assert db.get(IlmsAnimal,animal.id).unidentified_count==5
+    result=engagement_status(request["id"],EngagementStatus(status="completed",quantity=D(1),amount=D(100),paid=D(30)),farmer,db)
+    duplicate=engagement_status(request["id"],EngagementStatus(status="completed",quantity=D(1),amount=D(100),paid=D(30)),farmer,db)
+    assert result["record_id"]==duplicate["record_id"]
+    assert db.get(IlmsAnimal,animal.id).unidentified_count==4
+    assert get_listing(listing["id"],partner,db)["available"]==D(2)
+    financial=db.execute(select(IlmsFinancialEntry).where(IlmsFinancialEntry.record_id==result["record_id"])).scalar_one()
+    assert (financial.amount,financial.settled)==(D(100),D(30))

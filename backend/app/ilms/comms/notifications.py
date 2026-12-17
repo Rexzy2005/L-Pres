@@ -10,6 +10,16 @@ CHANNELS = ("in_app", "sms", "email", "push")
 MAX_ATTEMPTS = 5
 
 
+# This checks current ownership and status, not the state when the job was queued.
+# It is used without interpolation of user-supplied SQL.
+CURRENT_RESOURCE = """(n.kind <> 'vaccination-reminder' OR EXISTS (
+    SELECT 1 FROM ilms_farm_records fr
+    JOIN ilms_animals a ON a.id=fr.animal_id AND a.farm_id=fr.farm_id
+    JOIN ilms_farms f ON f.id=fr.farm_id
+    WHERE fr.id=n.resource_id AND f.owner_id=n.recipient_id AND f.active AND a.status='active'
+      AND fr.follow_up_on >= (now() AT TIME ZONE 'Africa/Lagos')::date))"""
+
+
 def preference(db: Session, user_id: UUID, kind: str, channel: str) -> bool:
     value = db.execute(text("""
         SELECT enabled FROM ilms_notification_preferences
@@ -82,13 +92,17 @@ def process_one(db: Session, providers: dict[str, DeliveryProvider]) -> bool:
         UPDATE ilms_delivery_outbox o SET status='processing',attempts=o.attempts+1,
             lease_until=now()+interval '5 minutes',claim_token=:token,updated_at=now()
         FROM next,ilms_notifications n WHERE o.id=next.id AND n.id=o.notification_id
-        RETURNING o.id,o.channel,o.attempts,n.recipient_id,n.kind
+        RETURNING o.id,o.channel,o.attempts,n.recipient_id,n.kind,n.id AS notification_id
     """), {"channels":configured,"maximum":MAX_ATTEMPTS,"token":token}).mappings().one_or_none()
     db.commit()
     if row is None:
         return False
     active = db.execute(text("SELECT 1 FROM users WHERE id=:id AND status='active'"), {"id":row["recipient_id"]}).scalar()
-    allowed = active and preference(db,row["recipient_id"],row["kind"],row["channel"])
+    current_scope = db.execute(
+        text("SELECT 1 FROM ilms_notifications n WHERE n.id=:id AND " + CURRENT_RESOURCE),
+        {"id":row["notification_id"]},
+    ).scalar()
+    allowed = active and current_scope and preference(db,row["recipient_id"],row["kind"],row["channel"])
     db.commit()
     reference, error, status = None, None, "suppressed"
     if allowed:

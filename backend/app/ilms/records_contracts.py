@@ -134,6 +134,7 @@ class RecordCreate(Idempotent):
     paid: Money = Decimal(0)
     adjustment: Literal["add","remove"] | None = None
     completed: bool | None = None
+    consent_reference: Annotated[str, Field(min_length=3,max_length=160)] | None = None
 
 
 class RecordOut(Out):

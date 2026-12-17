@@ -54,9 +54,10 @@ def test_get_my_farm(client):
     token = register_and_login(client, "08022222222", "Profile Farmer")
     headers = {"Authorization": f"Bearer {token}"}
 
-    # Before creating a farm -> 404
+    # An authenticated farmer without a registered farm gets a null profile.
     resp_empty = client.get("/api/v1/farms/me", headers=headers)
-    assert resp_empty.status_code == 404
+    assert resp_empty.status_code == 200
+    assert resp_empty.json() is None
 
     # Create farm
     client.post("/api/v1/farms", json={
@@ -74,7 +75,7 @@ def test_get_my_farm(client):
     assert resp_found.json()["farm_name"] == "Plateau Green Poultry"
 
 
-def test_prevent_duplicate_primary_farm(client):
+def test_repeat_registration_updates_same_primary_farm(client):
     token = register_and_login(client, "08033333333", "Double Farm Farmer")
     headers = {"Authorization": f"Bearer {token}"}
 
@@ -90,10 +91,12 @@ def test_prevent_duplicate_primary_farm(client):
     resp1 = client.post("/api/v1/farms", json=payload, headers=headers)
     assert resp1.status_code == 201
 
-    # Second creation -> error (one primary farm rule)
-    resp2 = client.post("/api/v1/farms", json=payload, headers=headers)
-    assert resp2.status_code == 400
-    assert "already registered a farm" in resp2.json()["detail"]
+    # A repeated registration updates the existing primary farm, not a second row.
+    resp2 = client.post("/api/v1/farms", json={**payload, "farm_name": "Updated Farm"}, headers=headers)
+    assert resp2.status_code == 201
+    assert resp2.json()["id"] == resp1.json()["id"]
+    assert resp2.json()["farm_name"] == "Updated Farm"
+    assert client.get("/api/v1/farms/me", headers=headers).json()["id"] == resp1.json()["id"]
 
 
 def test_update_my_farm(client):

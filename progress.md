@@ -31,16 +31,16 @@ The frontend and browser adapters stay unchanged. Only backend implementation, i
 
 | Phase | Status | Evidence and next checkpoint |
 | --- | --- | --- |
-| 0: Baseline and contract audit | IN PROGRESS | Compare frontend workspaces, approved requirements and existing PostgreSQL migrations; use the screen-to-service handoff as the inventory. |
+| 0: Baseline and contract audit | IMPLEMENTED | Established the prior PostgreSQL head and [server counterpart matrix](docs/10-API-DOCUMENTATION.md). |
 | 1: PostgreSQL, verification and deployment controls | IMPLEMENTED | Neon configuration in [#10](https://github.com/Rexzy2005/L-Pres/pull/10); branch adds clean and legacy-upgrade PostgreSQL CI, schema-aware readiness and a gated migration workflow. New checks pending. |
-| 2: Identity, sessions and permissions | IN PROGRESS | Persist accounts, scoped grants and auditable actions; preserve the legacy API. |
-| 3–4: Farms, livestock, custody, records and finance | IN PROGRESS | Model ownership, inventory, monetary records and reports. |
-| 5: Health, advisories and extension | IN PROGRESS | Separate privately reported symptoms from authorized area-wide advice. |
-| 6: Exchange and market linkage | IN PROGRESS | Manage approvals, listings, reservations, outcomes and complaints. |
-| 7: Tracking and livestock security | IN PROGRESS | Secure device identity, normalized telemetry, scoped location history and incidents. |
-| 8–9: Communications, notifications, storage, reporting | IN PROGRESS | Private scoped conversations, persistent delivery queue and attachment boundaries. |
-| 10: Full backend, migrations and cross-workspace verification | NOT STARTED | Use GitHub Actions with ephemeral PostgreSQL, never the actual Neon database. |
-| 11: Render handoff, deployment and frontend cutover | IN PROGRESS / DEFERRED | Prepare rollout instructions now; deployment and cutover are not authorized in this phase. |
+| 2: Identity, sessions and permissions | IMPLEMENTED | Persist accounts, scoped grants and auditable actions; preserve the legacy API. |
+| 3–4: Farms, livestock, custody, records and finance | IMPLEMENTED | Model ownership, inventory, monetary records and reports. |
+| 5: Health, advisories and extension | IMPLEMENTED | Separate privately reported symptoms from authorized area-wide advice. |
+| 6: Exchange and market linkage | IMPLEMENTED | Manage approvals, listings, reservations, outcomes and complaints. |
+| 7: Tracking and livestock security | IMPLEMENTED | Secure device identity, normalized telemetry, scoped location history and incidents. |
+| 8–9: Communications, notifications, storage, reporting | IMPLEMENTED | Private scoped conversations, persistent delivery queue and attachment boundaries. |
+| 10: Full backend, migrations and cross-workspace verification | IN PROGRESS | Use GitHub Actions with ephemeral PostgreSQL, never the actual Neon database. |
+| 11: Render handoff, deployment and frontend cutover | IMPLEMENTED / DEFERRED | Prepare rollout instructions now; deployment and cutover are not authorized in this phase. |
 
 ## Pending integration
 

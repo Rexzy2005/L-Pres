@@ -13,7 +13,7 @@ from app.ilms.records_contracts import (
     RecordCreate, SettlementCreate, TransferOffer,
 )
 from app.ilms.records_models import (
-    IlmsAnimal, IlmsAnimalIdentifier, IlmsFarmRecord, IlmsFinancialEntry, IlmsRecordAudit, IlmsSpecies,
+    IlmsAnimal, IlmsAnimalIdentifier, IlmsFarmAssignment, IlmsFarmRecord, IlmsFinancialEntry, IlmsRecordAudit, IlmsSpecies,
 )
 from app.ilms.records_reports import export_csv, report, safe_cell
 from app.ilms.records_service import (
@@ -29,6 +29,7 @@ class Accounts:
     farmer: Actor
     recipient: Actor
     supervisor: Actor
+    extension: Actor
 
 
 @pytest.fixture
@@ -38,7 +39,7 @@ def accounts(db_session):
         if not db_session.get(IlmsSpecies,code):
             db_session.add(IlmsSpecies(code=code,label=label,production_units=products))
     actors = []
-    for index, (role,district) in enumerate([("farmer","Bassa"),("farmer","Jos South"),("supervisor","Bassa")]):
+    for index, (role,district) in enumerate([("farmer","Bassa"),("farmer","Jos South"),("supervisor","Bassa"),("extension","Bassa")]):
         user = User(id=uuid4(),full_name=f"Synthetic Test {index}",phone=f"08000000{index:03d}",
                     hashed_password="not-used-by-record-service-tests",role=UserRole.FARMER)
         db_session.add(user)
@@ -156,3 +157,51 @@ def test_review_checks_scope_and_correction_invalidates_evidence(db_session, acc
     assert "acquired,cattle,1,0" in csv
     assert safe_cell("  =1+1")=="'  =1+1"
     assert db.scalar(select(IlmsRecordAudit.id).where(IlmsRecordAudit.event=="reports.csv.exported")) is not None
+
+
+def test_assisted_write_requires_assignment_and_consent_reference(db_session, accounts):
+    db = db_session
+    f = farm(db, accounts.farmer)
+    animal = register(db, accounts.farmer, f, "register-observation-animal", kind="individual")
+    db.commit()
+    data = RecordCreate(activity="weight", animal_id=animal.id, effective_on=when(), quantity="30.0",
+                        idempotency_key="extension-reviewed-weight")
+    with pytest.raises(HTTPException):
+        create_record(db, accounts.extension, f.id, data)
+    db.add(IlmsFarmAssignment(farm_id=f.id, user_id=accounts.extension.user_id,
+                               assigned_by=accounts.supervisor.user_id, active=True))
+    db.commit()
+    with pytest.raises(HTTPException):
+        create_record(db, accounts.extension, f.id, data)
+    result = create_record(db, accounts.extension, f.id, data.model_copy(update={"consent_reference":"Synthetic visit consent"}))
+    db.commit()
+    assert result.actor_id == accounts.extension.user_id
+    assert result.attributes["authorization_reference"] == "Synthetic visit consent"
+
+
+def test_vaccination_reminder_is_deduplicated_and_still_scoped(db_session, accounts, client):
+    from sqlalchemy import text
+    from app.ilms.access import get_actor
+    from app.main import app
+
+    db = db_session
+    owner = accounts.farmer
+    profile = farm(db, owner)
+    animal = register(db, owner, profile, "vax-record-animal", kind="individual", identifier="synthetic vax 123")
+    payload = RecordCreate(activity="vaccination", animal_id=animal.id, effective_on=when(),
+                           follow_up_on=when(), idempotency_key="vax-original")
+    record = create_record(db, owner, profile.id, payload)
+    assert create_record(db, owner, profile.id, payload).id == record.id
+    db.commit()
+    assert db.scalar(text("SELECT count(*) FROM ilms_notifications WHERE kind='vaccination-reminder'")) == 1
+    app.dependency_overrides[get_actor] = lambda: owner
+    try:
+        path = "/api/v1/ilms/notifications"
+        response = client.get(path)
+        assert response.status_code == 200, response.text
+        assert response.json()["items"][0]["resource_id"] == str(record.id)
+        animal.status = "sold"
+        db.commit()
+        assert client.get(path).json()["items"] == []
+    finally:
+        app.dependency_overrides.pop(get_actor, None)

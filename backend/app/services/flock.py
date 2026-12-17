@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 from typing import List, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import select, and_
@@ -97,7 +98,7 @@ class FlockService:
             type=FlockMovementType.INITIAL_STOCKING,
             direction=MovementDirection.INFLOW,
             quantity=data.initial_birds,
-            date=data.acquisition_date or datetime.utcnow().strftime("%Y-%m-%d"),
+            date=data.acquisition_date or datetime.now(timezone.utc).date().isoformat(),
             reason="Opening bird count for newly registered flock",
             destination_house=house.name,
             created_by=user.id,

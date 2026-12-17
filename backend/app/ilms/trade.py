@@ -479,7 +479,8 @@ class RecordEngagement(Input):
 def record_exchange(engagement_id: UUID, body: RecordEngagement,
                     actor: Actor = Depends(get_actor), db: Session = Depends(get_db)):
     from app.ilms.records_access import farm_for_actor
-    from app.ilms.records_models import IlmsFarmRecord, IlmsFeedStock, IlmsFinancialEntry
+    from app.ilms.records_models import IlmsFarmRecord, IlmsFeedStock
+    from app.ilms.records_service import money
     require(actor,"farmer")
     farm=farm_for_actor(db,actor,body.farm_id,write=True,lock=True)
     first=row(db,engagements,engagement_id)
@@ -510,8 +511,7 @@ def record_exchange(engagement_id: UUID, body: RecordEngagement,
     db.add(record)
     db.flush()
     if e["amount"] is not None and e["amount"]>0:
-        db.add(IlmsFinancialEntry(farm_id=farm.id,record_id=record.id,direction="expense" if feed else "income",
-            amount=e["amount"],settled=e["paid"] or ZERO))
+        money(db,actor,record,"expense" if feed else "income",e["amount"],e["paid"] or ZERO)
     change(db,engagements,engagement_id,record_id=record.id,updated_at=now())
     audit(db,actor,"trade.engagement.record","trade_engagement",engagement_id)
     db.commit()

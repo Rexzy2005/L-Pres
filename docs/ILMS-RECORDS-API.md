@@ -16,6 +16,7 @@ Conventions:
 
 - Canonical species and activity keys are lowercase snake case. UI labels are mapped through reference data and operation adapters. UUIDs are opaque identifiers.
 - Consequential record-writing requests take an `idempotency_key`; retry the exact same payload and key for retry after a dropped response. A changed request with the same key is rejected.
+- An assigned extension worker can use the same validated activity endpoint only for permitted non-financial observations with a `consent_reference`. The server records the authenticated worker, the farm owner through the record relationship, and the consent reference.
 - API accepts decimal strings for naira and stock quantities to preserve precision. Use the string representation of response decimals when rendering or re-submitting exact values.
 - For verified evidence, a specific correction revision is reviewed; profile verification is not record verification. New corrections and settlements can invalidate the verified badge. Institutional endpoints report aggregate counts/metrics and do not expose raw record notes, attachment contents, or individually identified livestock.
 - Available inventory excludes inactive individuals; group population combines unidentified headcount and active identified members without duplication. Custody receipts transfer eligible stock and end former device pairings for individual transfers without deleting history.

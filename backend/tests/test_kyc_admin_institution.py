@@ -1,7 +1,7 @@
 import uuid
 import pytest
 from app.models.user import User
-from app.services.auth import AuthService
+from app.core.security import get_password_hash
 from app.shared.enums import UserRole, AccountStatus
 
 
@@ -36,7 +36,7 @@ def setup_admin(client, db_session, phone="08099999999", full_name="Platform Adm
     admin = User(
         full_name=full_name,
         phone=phone,
-        hashed_password=AuthService.hash_password("adminpassword123"),
+        hashed_password=get_password_hash("adminpassword123"),
         role=UserRole.ADMIN,
         status=AccountStatus.ACTIVE
     )
@@ -56,7 +56,7 @@ def setup_institutional_user(client, db_session, phone="08088888888", full_name=
     inst_user = User(
         full_name=full_name,
         phone=phone,
-        hashed_password=AuthService.hash_password("instpass123"),
+        hashed_password=get_password_hash("instpass123"),
         role=UserRole.INSTITUTIONAL_USER,
         status=AccountStatus.ACTIVE
     )
@@ -77,9 +77,10 @@ def setup_institutional_user(client, db_session, phone="08088888888", full_name=
 def test_farmer_kyc_submission_and_duplicate_guard(client):
     headers, farm = setup_farmer(client, "08011111111", "Musa Plateau")
 
-    # Initial get -> 404
+    # Before submission the current application is null.
     get_res = client.get("/api/v1/kyc/me", headers=headers)
-    assert get_res.status_code == 404
+    assert get_res.status_code == 200
+    assert get_res.json() is None
 
     # Submit KYC
     submit_res = client.post("/api/v1/kyc/submit", json={
