@@ -1,10 +1,27 @@
 import { type Input, type Role, type State, speciesList, transition } from "./domain";
 
+export type CaseAttachment = {name:string; mime:string; data:string};
+export type FieldTask = {id:string; farmer:string; worker:string; title:string; due:string; done?:string; outcome?:string};
+export type AssistedIntake = {id:string; worker:string; name:string; farm:string; species:string; date:string; stage:"Awaiting farmer"|"Completed"; farmer?:string};
+export type VeterinaryEntry = {id:string; area:string; name:string; practice:string; credential:string; contact:string; status:"Pending"|"Verified"|"Declined"; review?:string};
+const attachmentsAllowed = ["image/jpeg","image/png","image/webp","application/pdf"];
+function attachment(input:Input):CaseAttachment|undefined {
+ if(!input.attachment)return;
+ const mime=input.attachmentMime;
+ const prefix="data:"+mime+";base64,";
+ assert(attachmentsAllowed.includes(mime)&&input.attachment.startsWith(prefix)&&input.attachment.length<=270000,"Choose a JPEG, PNG, WebP or PDF under 200 KB.");
+ const raw=input.attachment.slice(prefix.length);
+ assert(/^[A-Za-z0-9+/]+={0,2}$/.test(raw)&&raw.length%4===0,"Invalid attachment encoding.");
+ const signature=atob(raw.slice(0,16));
+ const verified=mime==="image/jpeg"?signature.startsWith("\xFF\xD8\xFF"):mime==="image/png"?signature.startsWith("\x89PNG\r\n\x1a\\n"):mime==="image/webp"?signature.startsWith("RIFF")&&signature.slice(8)==="WEBP":signature.startsWith("%PDF-");
+ assert(verified,"The attachment content does not match its file type.");
+ return {name:required(input.attachmentName,"attachment name",160),mime,data:input.attachment};
+}
 type History = { by: string; at: string; event: string; note?: string };
-export type HealthDetail = { affected: number; deaths: number; onset: string; severity: string; worker?: string; history: History[] };
+export type HealthDetail = { affected: number; deaths: number; onset: string; severity: string; worker?: string; reviewer?: string; attachment?:CaseAttachment; history: History[] };
 export type RequestDetail = { category: string; stage: string; due?: string; history: History[] };
 export type NoticeDetail = { kind: "advisory" | "announcement"; severity: string; action: string; approvals: History[]; recipients: string[]; acknowledgments: Record<string,string>; expiry?: string; state: "Draft"|"Approved"|"Published"|"Withdrawn" };
-type OpsData = { health: Record<string,HealthDetail>; requests: Record<string,RequestDetail>; notices: Record<string,NoticeDetail>; verified: Record<string,string>; risk: { affected: number; mortality: number } };
+type OpsData = { health: Record<string,HealthDetail>; requests: Record<string,RequestDetail>; notices: Record<string,NoticeDetail>; verified: Record<string,string>; tasks?: FieldTask[]; intakes?: AssistedIntake[]; vets?: VeterinaryEntry[]; risk: { affected: number; mortality: number } };
 type ExtendedState = State & { operations?: OpsData };
 const blank = ():OpsData => ({health:{},requests:{},notices:{},verified:{},risk:{affected:3,mortality:1}});
 const now=()=>new Date().toISOString();
@@ -39,7 +56,7 @@ export function operationTransition(previous:State, actor:string, action:string,
   assert(["Routine","Urgent"].includes(input.severity),"Choose the observed severity.");
   const caseId=id();
   s.cases.unshift({id:caseId,owner:actor,animal:animal.id,detail:required(input.detail,"symptoms",500),stage:"Submitted",verification:""});
-  ops.health[caseId]={affected,deaths,onset,severity:input.severity,history:[event("Submitted")]};
+  ops.health[caseId]={affected,deaths,onset,severity:input.severity,attachment:attachment(input),history:[event("Submitted")]};
   s.users.filter(x=>x.enabled&&x.role==="health"&&x.area===u.area).forEach(x=>notify(x.id,"An animal health report is awaiting review."));
   break;
  }
@@ -49,6 +66,13 @@ export function operationTransition(previous:State, actor:string, action:string,
   const h=ops.health[c.id]??=( {affected:1,deaths:0,onset:"",severity:"Routine",history:[]} );
   const op=input.event;
   if(op==="Farmer response"){assert(c.owner===actor&&c.stage!=="Closed","This report cannot receive a response.");assert(h.history.some(x=>x.event==="Information requested"),"There is no open information request.");}
+  else if(op==="Refer to animal health"){
+   allow("extension");
+   assert(c.stage!=="Closed"&&(h.worker===actor||s.assignments[c.owner]===actor),"This case is not assigned to you.");
+   const reviewer=s.users.find(x=>x.id===input.reviewer&&x.enabled&&x.role==="health"&&x.area===u.area);
+   assert(reviewer,"Choose an animal health officer in your jurisdiction.");
+   h.reviewer=reviewer.id;c.stage="Referred";notify(reviewer.id,"An extension worker referred an animal health case.");
+  }
   else if(op==="Field observation"){allow("extension");assert((h.worker===actor||s.assignments[c.owner]===actor)&&c.stage!=="Closed","This case is not assigned to you.");}
   else {
    allow("health");assert(c.stage!=="Closed","This report is closed.");
@@ -124,6 +148,41 @@ export function operationTransition(previous:State, actor:string, action:string,
   const note=required(input.note,"request note");
   d.history.push(event(next,note));r.note=note;break;
  }
+ case "ops.fieldTask":{
+  allow("extension");
+  const farmer=s.users.find(x=>x.id===input.farmer&&x.role==="farmer"&&x.enabled);
+  assert(farmer&&s.assignments[farmer.id]===actor,"Choose a farmer assigned to you.");
+  const due=calendar(input.due,"follow-up date");assert(due>=now().slice(0,10),"Choose today or a future date.");
+  (ops.tasks??=[]).unshift({id:id(),farmer:farmer.id,worker:actor,title:required(input.title,"follow-up title",120),due});break;
+ }
+ case "ops.fieldComplete":{
+  allow("extension");
+  const task=ops.tasks?.find(x=>x.id===input.id&&x.worker===actor&&!x.done&&s.assignments[x.farmer]===actor);
+  assert(task,"Follow-up task unavailable.");task.outcome=required(input.note,"follow-up outcome",500);task.done=now();break;
+ }
+ case "ops.intake":{
+  allow("extension");
+  (ops.intakes??=[]).unshift({id:id(),worker:actor,name:required(input.name,"farmer name",100),farm:required(input.farm,"farm name",100),species:required(input.species,"species",120),date:now(),stage:"Awaiting farmer"});break;
+ }
+ case "ops.intakeComplete":{
+  allow("extension");
+  const draft=ops.intakes?.find(x=>x.id===input.id&&x.worker===actor&&x.stage==="Awaiting farmer");
+  const farmer=s.users.find(x=>x.id===input.farmer&&x.role==="farmer"&&x.enabled);
+  assert(draft&&farmer&&s.assignments[farmer.id]===actor,"Choose an assigned farmer with a completed registration.");
+  draft.stage="Completed";draft.farmer=farmer.id;notify(farmer.id,"Your extension officer completed the assisted onboarding record.");break;
+ }
+ case "ops.vetSubmit":{
+  allow("health");const contact=required(input.contact,"contact number",28);assert(/^\+?[0-9 ()-]{7,28}$/.test(contact),"Enter a valid contact number.");
+  const reference=required(input.credential,"credential reference",80);
+  const entries=ops.vets??=[];
+  assert(!entries.some(x=>x.credential.toLowerCase()===reference.toLowerCase()&&x.status!=="Declined"),"This credential is already on file.");
+  entries.unshift({id:id(),area:u.area,name:required(input.name,"professional name",100),practice:required(input.practice,"practice name",120),credential:reference,contact,status:"Pending"});break;
+ }
+ case "ops.vetReview":{
+  allow("supervisor");const vet=ops.vets?.find(x=>x.id===input.id&&x.area===u.area&&x.status==="Pending");
+  assert(vet&&(input.status==="Verified"||input.status==="Declined"),"Credential review unavailable.");
+  vet.status=input.status;vet.review=required(input.note,"review note",350);break;
+ }
  case "ops.export": allow("supervisor"); break;
  case "ops.verify":{
   allow("supervisor");const f=s.users.find(x=>x.id===input.id&&x.role==="farmer");
@@ -149,6 +208,10 @@ export function operationView(state:State, actor:string){
  const ownRequests=state.support.filter(r=>r.owner===actor||r.assigned===actor||["supervisor","coordinator"].includes(user.role)&&area(r.owner));
  const notices=state.notices.filter(n=>{const d=ops.notices[n.id];return d&&(d.recipients.includes(actor)||["health","supervisor"].includes(user.role)&&(n.area===user.area||n.area==="All"));});
  const contacts=state.users.filter(x=>x.enabled&&x.id!==actor&&(Object.entries(state.assignments).some(([owner,staff])=>owner===actor&&staff===x.id||owner===x.id&&staff===actor)||state.exchanges.some(e=>e.from===actor&&e.to===x.id||e.to===actor&&e.from===x.id)||state.support.some(r=>r.owner===actor&&r.assigned===x.id||r.assigned===actor&&r.owner===x.id)||state.cases.some(c=>c.owner===actor&&x.role==="health"&&x.area===user.area||c.owner===x.id&&user.role==="health"&&area(c.owner))||state.messages.some(m=>m.from===actor&&m.to===x.id||m.to===actor&&m.from===x.id)));
- return {health:ownCases.map(c=>({...c,info:ops.health[c.id],priority:!!ops.health[c.id]&&(ops.health[c.id].affected>=ops.risk.affected||ops.health[c.id].deaths>=ops.risk.mortality||ops.health[c.id].severity==="Urgent")})),requests:ownRequests.map(r=>({...r,info:ops.requests[r.id]})),notices:notices.map(n=>{const details=ops.notices[n.id];const {recipients,acknowledgments,...info}=details;return {...n,info,acknowledged:!!acknowledgments[actor],audience:user.role==="supervisor"?recipients.length:undefined,acknowledgedCount:user.role==="supervisor"?Object.keys(acknowledgments).length:undefined};}),contacts:contacts.map(({id,name,role})=>({id,name,role})),assigned:state.users.find(x=>x.id===state.assignments[actor])?.name,verified:Object.fromEntries(Object.entries(ops.verified).filter(([id])=>id===actor||user.role==="supervisor"&&area(id))),assignments:Object.fromEntries(Object.entries(state.assignments).filter(([owner,staff])=>owner===actor||staff===actor||["coordinator","supervisor"].includes(user.role)&&area(owner))),risk:user.role==="health"?ops.risk:undefined};
+ return {health:ownCases.map(c=>({...c,info:ops.health[c.id],priority:!!ops.health[c.id]&&(ops.health[c.id].affected>=ops.risk.affected||ops.health[c.id].deaths>=ops.risk.mortality||ops.health[c.id].severity==="Urgent")})),requests:ownRequests.map(r=>({...r,info:ops.requests[r.id]})),notices:notices.map(n=>{const details=ops.notices[n.id];const {recipients,acknowledgments,...info}=details;return {...n,info,acknowledged:!!acknowledgments[actor],audience:user.role==="supervisor"?recipients.length:undefined,acknowledgedCount:user.role==="supervisor"?Object.keys(acknowledgments).length:undefined};}),contacts:contacts.map(({id,name,role})=>({id,name,role})),assigned:state.users.find(x=>x.id===state.assignments[actor])?.name,verified:Object.fromEntries(Object.entries(ops.verified).filter(([id])=>id===actor||user.role==="supervisor"&&area(id))),assignments:Object.fromEntries(Object.entries(state.assignments).filter(([owner,staff])=>owner===actor||staff===actor||["coordinator","supervisor"].includes(user.role)&&area(owner))),risk:user.role==="health"?ops.risk:undefined,
+ tasks:(ops.tasks??[]).filter(x=>x.worker===actor&&state.assignments[x.farmer]===actor||["supervisor","coordinator"].includes(user.role)&&area(x.farmer)),
+ intakes:(ops.intakes??[]).filter(x=>x.worker===actor),
+ healthOfficers:user.role==="extension"?state.users.filter(x=>x.enabled&&x.role==="health"&&x.area===user.area).map(({id,name})=>({id,name})):[],
+ vets:(ops.vets??[]).filter(x=>x.area===user.area&&(["supervisor","health"].includes(user.role)||x.status==="Verified"&&["farmer","extension"].includes(user.role))).map(x=>["health","supervisor"].includes(user.role)?x:{...x,credential:"",review:undefined})};
 }
 export type OperationsView=ReturnType<typeof operationView>;
