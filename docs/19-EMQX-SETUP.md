@@ -57,6 +57,18 @@ HARDWARE_SMS_ENABLED=false
 
 Leave the individual `MQTT_*_TOPIC` variables unset to use the exact v1 topics above. A deliberately blank family disables that capability; do not set blank values by copying obsolete templates or override topic patterns.
 
+In the separate **L-PRES API web service**, use its existing Neon and server
+configuration. After the worker's authorized TLS and subscription checks pass,
+set only `HARDWARE_INTEGRATION_ENABLED=true` and
+`HARDWARE_TRANSPORT=mqtt` there to enable farmer command controls. The API uses
+the ILMS v1 defaults; if an outbound topic family was intentionally disabled,
+mirror that explicit blank value on the API. This declares the available
+transport, not a live connection. Keep `HARDWARE_SMS_ENABLED=false` on both
+services until the consented modem/SIM test; then enable it on both if approved.
+Do not set `MQTT_USERNAME`, `MQTT_PASSWORD`, or client TLS private keys on the
+API or Vercel.
+
+
 The worker also needs the same approved server-side ILMS data/configuration dependencies as the API, including its Neon connection. Apply schema changes through the protected migration process, not worker startup. If system roots do not validate the assigned broker, upload the downloaded CA as a Render secret file and set `MQTT_TLS_CA_PATH` to its mounted path; do not disable TLS verification. Leave client certificate/key settings empty for this username/password setup.
 
 Use backend root directory `backend`, the repository's backend dependency install/build instructions and start command `python -m app.ilms.hardware_worker`. Run exactly one consumer for this scope and keep its client ID stable across replacement. Do not add workers inside API replicas, and do not set broker secrets in Vercel.

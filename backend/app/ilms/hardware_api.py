@@ -94,7 +94,9 @@ def caller_device(db, actor, device_id, response, *, write=False):
 
 def native_record(db, d):
     r = db.get(HardwareRegistry, d.id)
-    return r if r and r.claimed_at else None
+    if not r or not r.claimed_at:
+        return None
+    return r if r.claimed_by == farm_for(db, d.farm_id).owner_id else None
 
 
 def native_ready(db, d):

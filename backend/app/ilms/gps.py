@@ -267,6 +267,10 @@ def associate(device_id: UUID, body: AssociationInput, actor: Actor = Depends(ge
     d = device_for(db, device_id, lock=True)
     if d.status == "revoked":
         raise HTTPException(409, "A revoked tracker cannot be paired")
+    from app.ilms.hardware_registry_models import HardwareRegistry
+    registry = db.get(HardwareRegistry, d.id)
+    if registry and (d.status != "active" or registry.claimed_by != actor.user_id):
+        raise HTTPException(409, "Claim and activate this collar before pairing it")
     if animal is not None:
         identified = db.scalar(select(IlmsAnimalIdentifier.id).where(
             IlmsAnimalIdentifier.animal_id == animal.id, IlmsAnimalIdentifier.active.is_(True)).limit(1))
@@ -587,6 +591,10 @@ def ingest(device_id: UUID, response: Response, body: TelemetryInput = Depends(p
     candidate_digest = digest(token)
     d = db.scalar(select(TrackerDevice).where(TrackerDevice.id == device_id).with_for_update())
     if not compare_digest(candidate_digest, d.credential_digest if d and d.credential_digest else "0"*64) or not d or d.status != "active":
+        raise auth_error
+    from app.ilms.hardware_registry_models import HardwareRegistry
+    registry = db.get(HardwareRegistry, d.id)
+    if registry and registry.claimed_by != farm_for(db, d.farm_id).owner_id:
         raise auth_error
 
     at = now()
