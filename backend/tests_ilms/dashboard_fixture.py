@@ -292,8 +292,9 @@ def seed(db):
     """), {"id": thread, "context": uuid4(), "key": "ci-dashboard"})
     db.execute(text("""
         INSERT INTO ilms_conversation_members (conversation_id, user_id, read_at) VALUES
-        (:thread, :farmer, :read_at), (:thread, :crop, NULL)
-    """), {"thread": thread, "farmer": users["farmer"].id, "crop": users["crop"].id, "read_at": NOW})
+        (:thread, :farmer, :farmer_read), (:thread, :crop, :crop_read)
+    """), {"thread": thread, "farmer": users["farmer"].id, "crop": users["crop"].id,
+           "farmer_read": NOW, "crop_read": NOW + timedelta(minutes=5)})
     for sender, at in (
         (users["crop"].id, NOW - timedelta(hours=2)),
         (users["crop"].id, NOW + timedelta(minutes=1)),
