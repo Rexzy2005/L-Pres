@@ -10,7 +10,7 @@ const password = "isolated-ci-only-password";
 const shots = path.join(__dirname, "..", "test-results", "dashboard");
 
 function expected() {
-  const raw = execFileSync("python", ["tests_ilms/dashboard_fixture.py"], {
+  const raw = execFileSync("python", ["-m", "tests_ilms.dashboard_fixture"], {
     cwd: path.join(__dirname, "..", "..", "backend"),
     env: process.env,
     encoding: "utf8",
