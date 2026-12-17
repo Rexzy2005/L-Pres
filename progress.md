@@ -14,9 +14,10 @@ Last updated: 17 December 2026 (WAT)
 | [#5](https://github.com/Rexzy2005/L-Pres/pull/5) Sync hero imagery and copy | Merged. Distinct stories for livestock, records, communication, tracking, and illness reporting. |
 | [#6](https://github.com/Rexzy2005/L-Pres/pull/6) Keep Profile in the dashboard | Merged. Profile, preferences, and security stay in the workspace. [Mobile regression check](https://github.com/Rexzy2005/L-Pres/actions/runs/49967579595) passed. |
 | [#7](https://github.com/Rexzy2005/L-Pres/pull/7) Separate illness reporting and nearby outbreak warnings | Merged. Sixth hero slide added. [Hero checks](https://github.com/Rexzy2005/L-Pres/actions/runs/49967974398) and [frontend checks](https://github.com/Rexzy2005/L-Pres/actions/runs/49967974446) passed. |
+| [#9](https://github.com/Rexzy2005/L-Pres/pull/9) Clarify Early Disease Alerts | Merged as `3cdce3b`. Platform Features and the slideshow distinguish nearby outbreak warnings and precautions from reporting illness on your farm. [Mobile and desktop checks](https://github.com/Rexzy2005/L-Pres/actions/runs/49969913214) passed. SMS remains planned. |
 | GitHub About | Updated the repository description to summarize the platform and its scope. |
 
-Vercel marked production **Ready** on commit `6a65980`, which includes both the workspace profile fix and the outbreak-warning slide.
+Vercel production builds from `main`. The deployment at `6a65980` was verified **Ready** and included the workspace profile fix and the first outbreak-warning slide. PR #9 updates both places where Early Disease Alerts are explained.
 
 ## Pending integration
 
