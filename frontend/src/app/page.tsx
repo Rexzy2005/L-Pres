@@ -1,6 +1,6 @@
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ClipboardList, Handshake, HeartPulse, MapPin, MessageSquare, Sprout, Users } from "lucide-react";
+import { LivestockHero } from "@/components/landing/livestock-hero";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { PublicHeader } from "@/components/layout/public-header";
 
@@ -22,41 +22,13 @@ const workspaces = [
   { title: "L-PRES personnel", detail: "Coordinate health, extension, market and security operations within assigned responsibilities." },
 ];
 
-const action = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#244a35] px-5 py-3 text-sm font-semibold text-white hover:bg-[#173624]";
-
 export default function HomePage() {
   return (
     <div className="min-h-screen bg-[#fbfbf8] text-[#20291f]">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-white focus:p-3">Skip to content</a>
-      <PublicHeader />
+      <div className="field-home-header"><PublicHeader /></div>
       <main id="main-content">
-        <section aria-labelledby="landing-title" className="bg-[#edf1e7] px-5 py-10 sm:px-8 sm:py-16 lg:py-20">
-          <div className="mx-auto grid max-w-7xl items-center gap-9 lg:grid-cols-[.9fr_1.1fr] lg:gap-16">
-            <div className="min-w-0">
-              <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.13em] text-[#4d644b]">
-                <MapPin size={15} aria-hidden="true" /> Plateau State, Nigeria
-              </p>
-              <h1 id="landing-title" className="mt-5 max-w-[14ch] text-[clamp(2.65rem,6vw,4.85rem)] leading-[.99] tracking-[-.045em]">
-                Better records. Better livestock care.
-              </h1>
-              <p className="mt-5 max-w-lg text-base leading-7 text-[#435442] sm:text-lg sm:leading-8">
-                Keep track of your animals, report concerns early and reach the people who can help. For cattle, goats, sheep, poultry and other livestock.
-              </p>
-              <div className="mt-7 flex flex-wrap gap-3">
-                <Link href="/register" className={action}>Create a farmer account <ArrowRight size={16} aria-hidden="true" /></Link>
-                <Link href="/#features" className="inline-flex min-h-11 items-center rounded-lg px-3 py-3 text-sm font-semibold text-[#244a35] hover:underline">Explore ILMS</Link>
-              </div>
-            </div>
-            <figure>
-              <div className="relative aspect-[3/2] overflow-hidden rounded-xl bg-[#c8d3c4]">
-                <Image src="/images/lpres-grazing-livestock.svg" alt="Cattle and goats grazing on green farmland in Nigeria" fill priority unoptimized sizes="(max-width: 1023px) 94vw, 55vw" className="object-cover" />
-              </div>
-              <figcaption className="mt-2 text-xs text-[#4d644b]">
-                Nigerian farmland · <a className="underline" href="https://commons.wikimedia.org/wiki/File:Cattle_and_goats_grazing_on_farmland,_Nigeria.jpg">Photo by Fulani215</a>
-              </figcaption>
-            </figure>
-          </div>
-        </section>
+        <LivestockHero />
 
         <section id="features" aria-labelledby="features-title" className="scroll-mt-24 px-5 py-12 sm:px-8 sm:py-20">
           <div className="mx-auto max-w-7xl">
