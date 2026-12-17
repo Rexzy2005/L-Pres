@@ -1,10 +1,12 @@
-import { getIlmsSession,type IlmsSession } from "../ilms-auth";
-import { seed,transition,type State,type Role,type Input } from "./domain";
+import { getIlmsSession,ilmsNotificationPreferences,type IlmsSession } from "../ilms-auth";
+import { seed,transition,type State,type Role,type Input,type Notification } from "./domain";
 import { operationTransition,operationView } from "./operations";
 import { applyTracking,initialTracking,isReportedMissing,isTrackingAction,scopeTracking,type TrackingState,type TrackingDevice } from "../../components/ilms/tracking/tracking-domain";
 
 import { exchangeTransition,initializeTrade,isExchangeAction,reconcileTrade,tradeView } from "./exchange-domain";
-import { communicate,conversationView,reminders } from "./communications";
+import { communicate,conversationView,reminders,tagWorkspaceNotifications } from "./communications";
+import { staffTransition,staffView,assertMarketAccess } from "./staff";
+import { reportTransition,scopeReportEvidence } from "./reports";
 import { custodyTransition,custodyView } from "./custody";
 import { livestockTransition,scopedLivestockDetail } from "./livestock";
 
@@ -41,6 +43,10 @@ function jurisdiction(s:ProductState,session:IlmsSession,owner:string){
  const area=s.users.find(u=>u.id===owner)?.area;
  return session.id===owner||!!area&&(session.jurisdiction?.includes(area)||area===s.users.find(u=>u.id===session.id)?.area);
 }
+function allowedNotification(n:Notification,session:IlmsSession){
+ const category=n.category;
+ return !category||category==="account"||category==="safety"||ilmsNotificationPreferences(session)[category];
+}
 function snapshot(s:ProductState,session:IlmsSession,role:Role){
  const a=session.id;
  const data=tradeView(s,a);
@@ -48,6 +54,8 @@ function snapshot(s:ProductState,session:IlmsSession,role:Role){
   data.listings=data.listings.filter(l=>jurisdiction(s,session,l.owner));
   data.exchanges=data.exchanges.filter(e=>data.listings.some(l=>l.id===e.listing));
  }
+ let marketAvailable=true;
+ if(role==="partner"){try{assertMarketAccess(s,session)}catch{marketAvailable=false;data.listings=[];data.exchanges=[];data.messages=[];}}
  const track=scopeTracking(s,a);
  const ops=operationView(s,a);
  const privileged=role==="admin";
@@ -58,15 +66,21 @@ function snapshot(s:ProductState,session:IlmsSession,role:Role){
    user:data.user,users:data.users.filter(u=>u.id===a||contacts.has(u.id)||privileged||staff&&jurisdiction(s,session,u.id)||role==="extension"&&s.assignments[u.id]===a),
    animals:data.animals.filter(x=>authorizedOwner(x.owner)),records:data.records.filter(x=>x.owner===a||["supervisor","extension"].includes(role)&&authorizedOwner(x.owner)),
    cases:ops.health,notices:ops.notices,listings:data.listings,exchanges:data.exchanges,
-   devices:track.devices,incidents:track.incidents,trackingAnimals:track.trackingAnimals,trackingPreferences:track.trackingPreferences,
-   support:ops.requests,messages:data.messages,notifications:data.notifications,
+   devices:track.devices,incidents:track.incidents,trackingAnimals:track.trackingAnimals,trackingPreferences:track.trackingPreferences,trackingBoundaries:track.trackingBoundaries,
+   support:ops.requests,messages:data.messages,notifications:data.notifications.filter(n=>allowedNotification(n,session)),
    audit:data.audit.filter(x=>privileged||jurisdiction(s,session,x.actor)),feed:data.feed,assignments:ops.assignments,
  };
- return {data:{...filtered,livestockDetail:scopedLivestockDetail(s,filtered)},ops,custody:custodyView(s,a),conversations:conversationView(s,a)};
+ return {data:{...filtered,livestockDetail:scopedLivestockDetail(s,filtered),reportEvidence:scopeReportEvidence(s,filtered)},ops,custody:custodyView(s,a),conversations:marketAvailable?conversationView(s,a):[],staff:staffView(s,session),marketAvailable};
 }
 export type WorkspaceSnapshot=ReturnType<typeof snapshot>;
 
-export const workspaceService={
+export interface WorkspaceGateway {
+ get():Promise<WorkspaceSnapshot>;
+ perform(action:string,input:Input):Promise<WorkspaceSnapshot>;
+ auditAccess(event:string):Promise<void>;
+}
+
+export const workspaceService:WorkspaceGateway={
  async get():Promise<WorkspaceSnapshot>{
   const {session,role}=scopedSession();
   const s=loadState();synchronize(s,session,role);reminders(s,session.id);
@@ -76,23 +90,27 @@ export const workspaceService={
  async perform(action:string,input:Input):Promise<WorkspaceSnapshot>{
   const {session,role}=scopedSession();
   const s=loadState();synchronize(s,session,role);const actor=session.id;
+  const previousIds=new Set(s.notifications.map(n=>n.id));
+  if(role==="partner"&&!["read","notifications.read-all"].includes(action)&&!action.startsWith("staff."))assertMarketAccess(s,session);
   if(["ping","access","profile","report","case","notice","publish","support","visit","announce"].includes(action))throw Error("This action is unavailable in the workspace.");
   if((role==="value"||role==="supervisor")&&action==="trade.status"){const l=s.listings.find(x=>x.id===input.id);if(!l||!jurisdiction(s,session,l.owner))throw Error("Listing outside your jurisdiction.");}
   if(action==="assign"&&(!jurisdiction(s,session,input.worker)||!jurisdiction(s,session,input.farmer)))throw Error("Choose users in your jurisdiction.");
   if(action==="message"&&!operationView(s,actor).contacts.some(x=>x.id===input.to))throw Error("This contact is outside your assignment.");
   let next:ProductState;
-  if(isTrackingAction(action)){
+  if(action==="notifications.read-all"){
+   s.notifications.filter(n=>n.to===actor&&allowedNotification(n,session)).forEach(n=>{n.read=true;});next=s;
+  } else if(isTrackingAction(action)){
    applyTracking(s,{actor,action,input,now,id:uid,notify:(to,text)=>s.notifications.unshift({id:uid(),to,text,read:false,at:now()})});
    s.audit.unshift({id:uid(),actor,event:action,at:now()});next=s;
   } else {
    if(action==="listing"&&input.resource==="Livestock"&&isReportedMissing(s,input.animal))throw Error("Resolve the missing livestock report before publishing availability.");
-   next=(communicate(s,actor,action,input)??(isExchangeAction(action)?exchangeTransition(s,actor,action,input):operationTransition(s,actor,action,input)??custodyTransition(s,actor,action,input)??livestockTransition(s,actor,action,input)??transition(s,actor,action,input))) as ProductState;
+   next=(staffTransition(s,session,action,input)??communicate(s,actor,action,input)??(isExchangeAction(action)?exchangeTransition(s,actor,action,input):reportTransition(s,actor,action,input,(owner)=>jurisdiction(s,session,owner))??operationTransition(s,actor,action,input)??custodyTransition(s,actor,action,input)??livestockTransition(s,actor,action,input)??transition(s,actor,action,input))) as ProductState;
   }
   for(const d of next.devices as TrackingDevice[]){
    const animal=next.animals.find(a=>a.id===d.animal&&a.owner===d.owner&&a.state==="active");
    if(!animal&&!d.detachedAt)d.detachedAt=now();
   }
-  reconcileTrade(next);reminders(next,actor);
+  reconcileTrade(next);reminders(next,actor);tagWorkspaceNotifications(previousIds,next,action,input);
   window.localStorage.setItem(storageKey,JSON.stringify(next));
   return snapshot(next,session,role);
  },

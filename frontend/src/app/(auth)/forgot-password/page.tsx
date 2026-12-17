@@ -1,20 +1,40 @@
+"use client";
+
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { ilmsAuth } from "@/lib/ilms-auth";
+import { actionClass, AuthError, AuthField, AuthHeading, errorMessage, linkClass } from "../auth-fields";
 
 export default function ForgotPasswordPage() {
-  return (
-    <div className="w-full">
-      <div className="mb-7">
-        <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#547253]">Account support</p>
-        <h1 className="mt-3 font-serif text-3xl font-medium tracking-[-.03em] text-[#20291f] sm:text-4xl">Need help signing in?</h1>
-        <p className="mt-2 text-sm leading-6 text-[#697268]">If you cannot access your account, contact the L-PRES team for help.</p>
-      </div>
+  const router = useRouter();
+  const [available, setAvailable] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { setAvailable(ilmsAuth.isPasswordRecoveryAvailable()); }, []);
 
-      <div className="space-y-2 rounded-[1.2rem] bg-[#f2f4ee] p-3">
-        <a href="https://lpresnigeria.gov.ng/" className="flex min-h-12 items-center gap-3 rounded-xl bg-white px-3.5 py-3 font-semibold text-[#344536]">Find L-PRES contact information</a>
-      </div>
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget), phone = String(data.get("phone") ?? "");
+    setError(""); setBusy(true);
+    try {
+      const challenge = await ilmsAuth.requestPasswordReset(phone);
+      sessionStorage.setItem("ilms.reset.pending", JSON.stringify({ phone, retryAt: challenge.retryAt }));
+      router.push("/reset-password");
+    } catch (cause) { setError(errorMessage(cause)); }
+    finally { setBusy(false); }
+  }
 
-      <Link href="/login" className="mt-6 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#244b35] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#193d2b]"><ArrowLeft size={15} /> Back to sign in</Link>
-    </div>
-  );
+  return <>
+    <div className="mb-4 inline-flex rounded-xl bg-[#e7efe5] p-3 text-[#244b35]"><ShieldCheck size={21} aria-hidden="true" /></div>
+    <AuthHeading title="Reset your password" subtitle="Enter your registered phone number to request a verification code." />
+    <form className="grid gap-4" onSubmit={submit}>
+      <AuthField label="Phone number" name="phone" type="tel" autoComplete="tel" placeholder="0801 234 5678" required disabled={!available} />
+      <AuthError error={error} />
+      {available === false && <p role="status" className="rounded-lg bg-[#f4f5ee] px-3.5 py-3 text-sm text-[#405341]">Code delivery is not connected yet. <a className={linkClass} href="https://lpresnigeria.gov.ng/">Contact L-PRES for account help</a>.</p>}
+      <button type="submit" className={actionClass} disabled={!available || busy}>{busy ? "Requesting…" : "Request verification code"}</button>
+    </form>
+    <Link href="/login" className={`mt-6 inline-flex items-center gap-2 text-sm ${linkClass}`}><ArrowLeft size={15} aria-hidden="true" /> Back to sign in</Link>
+  </>;
 }

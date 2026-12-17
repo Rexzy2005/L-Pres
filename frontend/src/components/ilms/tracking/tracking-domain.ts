@@ -8,13 +8,19 @@ export type TrackingPoint = {
   id?: string;
 };
 
+export type TrackingEventKind = "gate-entry" | "gate-exit" | "boundary-exit" | "battery-low" | "offline" | "reconnected" | "tamper";
+export type TrackingEvent = {id:string; kind:TrackingEventKind; at:string};
+export type TrackingBoundary = {id:string; owner:string; device:string; name:string; latitude:number; longitude:number; metres:number; enabled:boolean};
+export type IncidentOutcome = "recovered" | "not-recovered" | "referred" | "duplicate";
+export type IncidentUpdate = {id:string; at:string; role:"Farmer"|"Security officer"|"Extension worker"; kind:"reported"|"update"|"resolved"|"reopened"; text:string};
 export type TrackingDevice = {
   id: string;
   owner: string;
   animal: string;
   serial: string;
   points: TrackingPoint[];
-  capabilities?: { coordinates: boolean; battery: boolean; siteEvents: boolean };
+  capabilities?: { coordinates: boolean; battery: boolean; siteEvents: boolean; boundary?:boolean; connectivityEvents?:boolean; tamper?:boolean };
+  events?:TrackingEvent[];
   connection?: "reporting" | "offline" | "unknown";
   battery?: number;
   detachedAt?: string;
@@ -25,7 +31,10 @@ export type TrackingIncident = {
   owner: string;
   animal: string;
   reason: string;
-  state: "Open" | "Recovered";
+  state: "Open" | "Recovered" | "Closed";
+  observedAt?:string;
+  outcome?:IncidentOutcome;
+  timeline?:IncidentUpdate[];
   at: string;
   kind?: "missing" | "suspected-theft" | "boundary" | "device";
   quantity?: number;
@@ -53,12 +62,36 @@ export type TrackingState = {
   assignments: Record<string, string>;
   trackingScopes?: Record<string, { ownerIds: string[]; canSeePrecise: boolean }>;
   trackingPreferences?: Record<string, TrackingPreferences>;
+  trackingBoundaries?: TrackingBoundary[];
 };
 
+export const trackingEventLabels: Record<TrackingEventKind,string> = {
+ "gate-entry":"Gate entry", "gate-exit":"Gate exit", "boundary-exit":"Safe-zone exit", "battery-low":"Low battery",
+ offline:"Device offline", reconnected:"Device reconnected", tamper:"Tamper signal"
+};
+export const incidentOutcomeLabels: Record<IncidentOutcome,string> = {
+ recovered:"Livestock found", "not-recovered":"Closed without recovery", referred:"Referred for follow-up", duplicate:"Duplicate or entered in error"
+};
+export function isInsideBoundary(point:{latitude:number;longitude:number}, boundary:TrackingBoundary){
+ const radians=(n:number)=>n*Math.PI/180;
+ const dl=radians(point.latitude-boundary.latitude);
+ const dg=radians(point.longitude-boundary.longitude);
+ const a=Math.sin(dl/2)**2+Math.cos(radians(boundary.latitude))*Math.cos(radians(point.latitude))*Math.sin(dg/2)**2;
+ return 2*6371008.8*Math.asin(Math.min(1,Math.sqrt(a)))<=boundary.metres;
+}
+export function supportedTrackingEvents(device:TrackingDevice){
+ const c=device.capabilities;
+ return (device.events??[]).filter(e=>Number.isFinite(Date.parse(e.at))&&(
+ (e.kind==="gate-entry"||e.kind==="gate-exit")&&c?.siteEvents
+ ||e.kind==="boundary-exit"&&c?.coordinates&&c?.boundary
+ ||e.kind==="battery-low"&&c?.battery
+ ||(e.kind==="offline"||e.kind==="reconnected")&&c?.connectivityEvents
+ ||e.kind==="tamper"&&c?.tamper));
+}
 const defaults = { incidentNotifications: true, deviceNotifications: true };
 
 export function isReportedMissing(data: Pick<TrackingState, "incidents">, animalId: string) {
-  return data.incidents.some(x => x.animal === animalId && x.state === "Open" &&
+  return data.incidents.some(x => x.animal === animalId && (x.state === "Open" || x.state === "Closed" && x.outcome !== "duplicate") &&
     (x.kind === "missing" || x.kind === "suspected-theft" || x.reason === "Reported missing"));
 }
 
@@ -70,10 +103,11 @@ export function scopeTracking<T extends TrackingState>(data: T, actor: string) {
   const incidents = data.incidents.filter(x => owned(x.owner) || overseen(x.owner) ||
     (user?.role === "extension" && data.assignments[x.owner] === actor));
   const devices = data.devices.filter(x => owned(x.owner) || (overseen(x.owner) && scope?.canSeePrecise))
-    .map(x => ({...x, points: x.points.filter(isValidLocation)}));
+    .map(x => ({...x, points: x.points.filter(isValidLocation), events:supportedTrackingEvents(x)}));
   const trackingAnimals = data.animals.filter(x => owned(x.owner) || overseen(x.owner) ||
     (user?.role === "extension" && data.assignments[x.owner] === actor && incidents.some(y => y.animal === x.id)));
-  return { devices, incidents, trackingAnimals, trackingPreferences: data.trackingPreferences?.[actor] ?? defaults };
+  const visibleBoundaries=(data.trackingBoundaries??[]).filter(x=>devices.some(d=>d.id===x.device&&d.owner===x.owner));
+  return { devices, incidents, trackingAnimals, trackingBoundaries:visibleBoundaries, trackingPreferences: data.trackingPreferences?.[actor] ?? defaults };
 }
 
 export function isValidLocation(point: TrackingPoint): point is TrackingPoint & {latitude: number; longitude: number} {
@@ -94,7 +128,7 @@ export function locationHistory(points: TrackingPoint[]) {
   });
 }
 
-export const trackingActions = ["pair", "detach-tracker", "reassign-tracker", "missing", "recover", "tracking-preferences"] as const;
+export const trackingActions = ["pair", "detach-tracker", "reassign-tracker", "missing", "recover", "incident-update", "incident-reopen", "boundary-save", "boundary-remove", "tracking-preferences"] as const;
 export type TrackingAction = (typeof trackingActions)[number];
 
 export function isTrackingAction(action: string): action is TrackingAction {
@@ -144,6 +178,26 @@ export function applyTracking(data: TrackingState, context: Context) {
     device.detachedAt = now();
     return;
   }
+  if (action==="boundary-save"||action==="boundary-remove"){
+    const device=data.devices.find(d=>d.id===input.id&&d.owner===actor&&!d.detachedAt);
+    if(!farmer||!device?.capabilities?.boundary||!device.capabilities.coordinates)throw new Error("Choose one of your active trackers with safe-zone support.");
+    const boundaries=(data.trackingBoundaries??=[]);
+    const index=boundaries.findIndex(b=>b.device===device.id&&b.owner===actor);
+    if(action==="boundary-remove"){
+      if(index<0)throw new Error("This tracker has no configured safe zone.");
+      boundaries.splice(index,1);
+      return;
+    }
+    const name=(input.name??"").trim();
+    const lat=Number(input.latitude),lng=Number(input.longitude),metres=Number(input.metres);
+    if(!name||name.length>60)throw new Error("Enter a safe-zone name of 60 characters or fewer.");
+    if(!input.latitude?.trim()||!input.longitude?.trim()||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)throw new Error("Enter valid centre coordinates.");
+    if(!Number.isInteger(metres)||metres<25||metres>5000)throw new Error("Enter a radius from 25 to 5,000 metres.");
+    const saved={id:index>=0?boundaries[index].id:id(),owner:actor,device:device.id,name,latitude:lat,longitude:lng,metres,enabled:input.enabled==="true"};
+    if(index>=0)boundaries[index]=saved;
+    else boundaries.push(saved);
+    return;
+  }
   if (action === "missing") {
     const animal = findAnimal();
     if (isReportedMissing(data, animal.id)) throw new Error("This animal or group already has an open incident.");
@@ -154,8 +208,10 @@ export function applyTracking(data: TrackingState, context: Context) {
     }
     const details = (input.details ?? "").trim();
     if (!details || details.length > 500) throw new Error("Add last known details in 500 characters or fewer.");
+    const logged=now(), observed=input.observedAt?new Date(input.observedAt):null;
+    if(observed&&(!Number.isFinite(observed.valueOf())||observed.valueOf()>Date.parse(logged)))throw new Error("Enter a valid incident time that is not in the future.");
     data.incidents.unshift({id:id(), owner:actor, animal:animal.id, reason:kind === "suspected-theft" ? "Suspected theft" : "Reported missing", kind,
-      at:now(), state:"Open", quantity, details});
+      at:logged, observedAt:observed?.toISOString(), state:"Open", quantity, details, timeline:[{id:id(),at:logged,role:"Farmer",kind:"reported",text:"Incident reported."}]});
     data.listings.forEach(x=>{ if (x.resource === "Livestock" && x.animal === animal.id) x.available = false; });
     Object.entries(data.trackingScopes ?? {}).forEach(([recipient, permission]) => {
       if (permission.ownerIds.includes(actor) && data.users.some(x=>x.id===recipient && x.enabled && x.role==="security")) {
@@ -166,13 +222,34 @@ export function applyTracking(data: TrackingState, context: Context) {
     if (worker) notify(worker, "An assigned farm reported missing livestock.");
     return;
   }
-  if (action === "recover") {
+  if (action === "recover" || action === "incident-update" || action === "incident-reopen") {
     const scope = user.role === "security" ? data.trackingScopes?.[actor] : undefined;
-    const incident = data.incidents.find(x => x.id === input.id && x.state === "Open" &&
-      ((farmer && x.owner === actor) || scope?.ownerIds.includes(x.owner)));
+    const incident = data.incidents.find(x => x.id === input.id && (action==="incident-reopen"?x.state==="Closed"&&x.outcome!=="duplicate":x.state==="Open") &&
+      ((farmer && x.owner === actor) || scope?.ownerIds.includes(x.owner) || action==="incident-update"&&user.role==="extension"&&data.assignments[x.owner]===actor));
     if (!incident) throw new Error("This incident is not available to your account.");
-    incident.state = "Recovered";
-    incident.resolvedAt = now();
+    const role=farmer?"Farmer":user.role==="security"?"Security officer":"Extension worker";
+    const comment=(input.note??"").trim(), at=now();
+    if(comment.length>500||(action==="incident-update"||action==="incident-reopen")&&!comment)throw new Error("Enter an update of 500 characters or fewer.");
+    if(action==="incident-reopen"){
+      incident.state="Open";
+      incident.resolvedAt=undefined;
+      incident.outcome=undefined;
+      (incident.timeline??=[]).push({id:id(),at,role,kind:"reopened",text:comment});
+      if(actor!==incident.owner&&(data.trackingPreferences?.[incident.owner]??defaults).incidentNotifications)notify(incident.owner,"A livestock security incident was reopened.");
+      return;
+    }
+    if(action==="incident-update"){
+      (incident.timeline??=[]).push({id:id(),at,role,kind:"update",text:comment});
+      if(actor!==incident.owner&&(data.trackingPreferences?.[incident.owner]??defaults).incidentNotifications)notify(incident.owner,"A livestock security incident has an update.");
+      return;
+    }
+    const outcome=(input.outcome||"recovered") as IncidentOutcome;
+    if(!Object.prototype.hasOwnProperty.call(incidentOutcomeLabels,outcome))throw new Error("Choose a valid outcome.");
+    if(outcome!=="recovered"&&!comment)throw new Error("Explain why this incident is being closed.");
+    incident.state = outcome==="recovered"?"Recovered":"Closed";
+    incident.outcome=outcome;
+    incident.resolvedAt = at;
+    (incident.timeline??=[]).push({id:id(),at,role,kind:"resolved",text:incidentOutcomeLabels[outcome]+(comment?": "+comment:".")});
     if (actor !== incident.owner && (data.trackingPreferences?.[incident.owner] ?? defaults).incidentNotifications) {
       notify(incident.owner, "A livestock security incident has been resolved.");
     }
@@ -191,7 +268,8 @@ export function initialTracking(at: string) {
     trackingScopes: { security: { ownerIds: ["farmer"], canSeePrecise: true } },
     devices: [{
       id: "gps", animal: "cow", owner: "farmer", serial: "IL-TK-024", connection: "offline" as const,
-      capabilities: {coordinates: true, battery: false, siteEvents: false},
+      capabilities: {coordinates: true, battery: false, siteEvents: false, boundary:true, connectivityEvents:true},
+      events: [{id:"fixture-offline", kind:"offline" as const, at}],
       points: [
         {id:"fixture-point-a", at:new Date(time-15*60_000).toISOString(), latitude:9.8263, longitude:8.9011},
         {id:"fixture-point-b", at:new Date(time-10*60_000).toISOString(), latitude:9.8266, longitude:8.9014},

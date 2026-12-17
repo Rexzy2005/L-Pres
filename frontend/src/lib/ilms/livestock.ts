@@ -62,7 +62,7 @@ export function scopedLivestockDetail(state:State, data:View) {
     records:Object.fromEntries(data.records.map(r=>[r.id,d.records[r.id]]).filter(([,v])=>Boolean(v))),
     stocks:d.stocks.filter(x=>x.owner===data.user.id), requests:{} } as Detail;
 }
-export const livestockDetails = (view:View) => detail(view);
+export const livestockDetails = (state:State) => detail(state);
 export function livestockCount(a:Animal, all:Animal[]) {
   if(a.state!=="active")return 0;
   return a.tag?1:a.untagged+population(all.filter(x=>x.group===a.id));
