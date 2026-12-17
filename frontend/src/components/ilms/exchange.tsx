@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowLeft, ArrowUpRight, Boxes, ClipboardList, Leaf, MapPin, Package, Plus, Search, SlidersHorizontal, Sprout, Store } from "lucide-react";
+import "./exchange-mobile.css";
 import { Select } from "@/components/ilms/select";
 import { ExchangeReport } from "./staff-panel";
 import { isReportedMissing } from "./tracking/tracking-domain";
@@ -9,7 +11,7 @@ import { listingDetails, photoFor, reservedFor, type TradeListing, type TradeReq
 
 type Props = {view:View;mode:"exchange"|"market";run:(action:string,input:Input)=>Promise<unknown>|unknown};
 type Tab = "browse" | "listings" | "requests";
-const field = "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800";
+const field = "mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800";
 const label = "block text-sm font-medium text-slate-700";
 const cta = "inline-flex min-h-10 items-center justify-center rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800";
 const basic = "inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800";
@@ -23,7 +25,7 @@ function ListingImage({listing}:{listing:TradeListing}) {
   if(!src) return null;
   // Local curated photos and user-selected browser image data need no remote Next optimizer.
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="" loading="lazy" className="aspect-[2/1] w-full object-cover" />;
+  return <img src={src} alt="" loading="lazy" className="exchange-listing-photo w-full object-cover" />;
 }
 
 export function ExchangePanel({view,mode,run}:Props) {
@@ -36,6 +38,7 @@ export function ExchangePanel({view,mode,run}:Props) {
   const [query,setQuery]=useState("");
   const [category,setCategory]=useState("");
   const [location,setLocation]=useState("");
+  const [filtersOpen,setFiltersOpen]=useState(false);
   const [limit,setLimit]=useState("");
   const [availableOnly,setAvailableOnly]=useState(true);
   const [selected,setSelected]=useState("");
@@ -91,19 +94,21 @@ export function ExchangePanel({view,mode,run}:Props) {
     const reader=new FileReader();reader.onload=()=>setPhoto(String(reader.result));reader.onerror=()=>setPhotoError("The selected photo could not be opened.");reader.readAsDataURL(f);
   };
   const showEdit=(x:TradeListing|"new")=>{setEditing(x);setListingCategory(x!=="new"&&x.resource==="Feed" || user.role==="crop" ? "Feed" : "Manure");setPhoto("");setPhotoError("");setSelected("");setTab("listings");};
+  const filterCount=Number(!!category)+Number(!!location.trim())+Number(!!limit)+Number(!availableOnly);
+  const clearFilters=()=>{setQuery("");setCategory("");setLocation("");setLimit("");setAvailableOnly(true);};
   if(!roleAllowed) return null;
-  return <section aria-label={market?"Institutional market":"Agricultural exchange"} className="min-w-0 space-y-5 text-slate-900">
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><p className="mb-1 text-xs font-semibold uppercase tracking-wider text-emerald-800">{market?"Market linkages":"Farm resources"}</p><h2 className="text-2xl font-semibold">{market?"Institutional market":"Agricultural exchange"}</h2>
-      <p className="mt-1 text-sm text-slate-600">{market?"Connect approved market partners with livestock farmers.":"Find available feed and manure, agree arrangements and track requests."}</p></div>
-      {owner && <button type="button" className={cta} onClick={()=>showEdit("new")}>{market?"Offer livestock":user.role==="crop"?"List feed":"List resource"}</button>}
+  return <section aria-label={market?"Institutional market":"Agricultural exchange"} className="ilms-exchange min-w-0 space-y-5 text-slate-900">
+    <div className="exchange-intro">
+      <div className="min-w-0"><p className="exchange-kicker">{market?<Store size={14} aria-hidden/>:<Sprout size={14} aria-hidden/>}{market?"Market linkages":"Farm resources"}</p><h2 className="exchange-heading">{market?"Institutional market":"Agricultural exchange"}</h2>
+      <p className="exchange-description">{market?"Connect approved market partners with livestock farmers.":"Find feed and manure, or list what your farm has to spare."}</p></div>
+      {owner && <button type="button" className={cta+" exchange-create"} onClick={()=>showEdit("new")}><Plus size={17} aria-hidden/>{market?"Offer livestock":user.role==="crop"?"List feed":"List resource"}</button>}
     </div>
-    <nav aria-label="Exchange views" className="flex flex-wrap gap-2">
-      {(["browse","listings","requests"] as const).filter(x=>!(x==="listings"&&!owner&&!oversight)&&!(x==="browse"&&market&&user.role==="farmer")).map(x=><button key={x} type="button" aria-pressed={x===tab} className={x===tab?cta:basic} onClick={()=>{setTab(x);setSelected("");setEditing(null);setRequestSelected("");}}>{x==="browse"?"Browse":x==="listings"?(oversight?"Manage listings":"My listings"):(oversight?"Request oversight":"Requests")}</button>)}
+    <nav aria-label="Exchange views" className="exchange-nav">
+      {(["browse","listings","requests"] as const).filter(x=>!(x==="listings"&&!owner&&!oversight)&&!(x==="browse"&&market&&user.role==="farmer")).map(x=>{const Icon=x==="browse"?Search:x==="listings"?Boxes:ClipboardList;return <button key={x} type="button" aria-pressed={x===tab} className="exchange-tab" onClick={()=>{setTab(x);setSelected("");setEditing(null);setRequestSelected("");}}><Icon size={16} aria-hidden/><span>{x==="browse"?"Browse":x==="listings"?(oversight?"Manage listings":"My listings"):(oversight?"Request oversight":"Requests")}</span></button>})}
     </nav>
     {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-900">{error}</p>}
-    {editing && <form key={editItem?.id??"new"} className="space-y-4 rounded-xl bg-slate-50 p-4" onSubmit={async e=>{
+    {editing && <form key={editItem?.id??"new"} className="exchange-form space-y-4" onSubmit={async e=>{
       e.preventDefault();if(photoError)return;
       const v=values(e);v.resource=market?"Livestock":listingCategory;if(editItem)v.id=editItem.id;if(photo)v.photo=photo;
       if(await doRun("trade.save",v,"Listing saved.")){setEditing(null);setPhoto("");}
@@ -127,21 +132,29 @@ export function ExchangePanel({view,mode,run}:Props) {
         <Select label="Visibility" name="status" defaultValue={editDetails?.status==="Paused"?"Paused":editDetails?.status==="Active"?"Active":"Draft"} options={[{value:"Draft",label:"Draft (private)"},{value:"Active",label:"Publish"},{value:"Paused",label:"Paused"}]} required/>
       </div>
       {!market&&<p className="text-sm text-slate-600">{listingCategory==="Feed"?"Describe storage and condition accurately. Listings do not certify feed suitability.":"List appropriately processed manure only. Describe how it was processed; listings are not safety certifications."}</p>}
-      <div className="flex flex-wrap gap-2"><button className={cta} disabled={pending||!!photoError}>Save listing</button><button type="button" className={basic} onClick={()=>setEditing(null)}>Cancel</button></div>
+      <div className="exchange-form-actions"><button className={cta} disabled={pending||!!photoError}>Save listing</button><button type="button" className={basic} onClick={()=>setEditing(null)}>Cancel</button></div>
     </form>}
     {tab==="browse"&&!item&&<>
-      <div className="grid gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Field title="Search"><input type="search" className={field} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search listings" /></Field>
-        <Select label="Resource type" value={category} onValueChange={setCategory} options={[{value:"",label:"All types"},...options.map(x=>({value:x,label:x}))]}/>
-        <Field title="General location"><input className={field} value={location} onChange={e=>setLocation(e.target.value)} placeholder="e.g. Jos South" /></Field>
-        <Field title="Maximum unit price (₦)"><input type="number" min="0" className={field} value={limit} onChange={e=>setLimit(e.target.value)} /></Field>
-        <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={availableOnly} onChange={e=>setAvailableOnly(e.target.checked)} /> Only unreserved listings</label>
+      <div className="exchange-filter-panel">
+        <div className="exchange-search-row">
+          <label className="exchange-search"><span className="sr-only">Search</span><Search size={18} aria-hidden/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search listings" /></label>
+          <button type="button" className="exchange-filter-toggle" aria-controls="ilms-exchange-filters" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(!filtersOpen)}><SlidersHorizontal size={17} aria-hidden/> Filters{filterCount>0&&<span className="exchange-filter-count">{filterCount}</span>}</button>
+        </div>
+        <div id="ilms-exchange-filters" className="exchange-filter-fields" data-open={filtersOpen}>
+          <Select label="Resource type" value={category} onValueChange={setCategory} options={[{value:"",label:"All types"},...options.map(x=>({value:x,label:x}))]}/>
+          <Field title="General location"><input className={field} value={location} onChange={e=>setLocation(e.target.value)} placeholder="e.g. Jos South" /></Field>
+          <Field title="Maximum unit price (₦)"><input type="number" min="0" className={field} value={limit} onChange={e=>setLimit(e.target.value)} /></Field>
+          <label className="exchange-availability-filter"><input type="checkbox" checked={availableOnly} onChange={e=>setAvailableOnly(e.target.checked)} /> Only unreserved listings</label>
+          {filtersOpen&&<button type="button" className={cta+" exchange-filter-done"} onClick={()=>setFiltersOpen(false)}>Done</button>}
+        </div>
       </div>
-      {filtered.length===0?<Empty>No published listings match your filters.</Empty>:<ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{filtered.map(x=>{
+      <div className="exchange-results-label"><p role="status"><strong>{filtered.length}</strong> {filtered.length===1?"listing":"listings"}</p>{(filterCount>0||query)&&<button type="button" onClick={clearFilters}>Clear filters</button>}</div>
+      {filtered.length===0?<Empty>No published listings match your filters.</Empty>:<ul className="exchange-cards">{filtered.map(x=>{
         const d=listingDetails(x);const remaining=Math.max(0,x.quantity-(x.reserved??reservedFor(requests,x.id)));
-        return <li key={x.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white"><ListingImage listing={x} /><div className="space-y-2 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">{d.type}{d.location?" · "+d.location:""}</p><h3 className="font-semibold">{x.title}</h3><p className="text-sm text-slate-600">{d.price===undefined?"Price negotiable":cash(d.price)+" / "+x.unit} · {remaining} {x.unit} available</p>
-          <button type="button" className={basic} onClick={()=>setSelected(x.id)}>View listing</button>
+        return <li key={x.id} className="exchange-card"><div className="exchange-card-media">{photoFor(x)?<ListingImage listing={x}/>:<div className="exchange-photo-fallback"><Package size={30} aria-hidden/></div>}<span className="exchange-resource-tag"><Leaf size={13} aria-hidden/>{x.resource}</span></div><div className="exchange-card-body">
+          <div><h3 className="exchange-card-title">{x.title}</h3>{d.location&&<p className="exchange-card-location"><MapPin size={14} aria-hidden/>{d.location}</p>}</div>
+          <div className="exchange-card-bottom"><div className="min-w-0"><p className="exchange-price">{d.price===undefined?"Price negotiable":cash(d.price)+" / "+x.unit}</p><p className="exchange-stock">{remaining} {x.unit} available</p></div>
+          <button type="button" className="exchange-view" onClick={()=>setSelected(x.id)}>View listing <ArrowUpRight size={15} aria-hidden/></button></div>
         </div></li>;
       })}</ul>}
     </>}
@@ -149,8 +162,8 @@ export function ExchangePanel({view,mode,run}:Props) {
       const d=listingDetails(item);
       const remaining=Math.max(0,item.quantity-(item.reserved??reservedFor(requests,item.id)));
       const permission = item.available && remaining > 0 && item.owner!==user.id && (market?user.role==="partner":item.resource==="Feed"?user.role==="farmer":user.role==="crop");
-      return <article className="overflow-hidden rounded-xl border border-slate-200 bg-white"><div className="max-w-xl"><ListingImage listing={item} /></div><div className="space-y-3 p-4">
-        <button type="button" className={basic} onClick={()=>setSelected("")}>Back to listings</button><h3 className="text-xl font-semibold">{item.title}</h3>
+      return <article className="exchange-detail"><div className="max-w-xl"><ListingImage listing={item} /></div><div className="exchange-detail-body space-y-3">
+        <button type="button" className={basic+" gap-2"} onClick={()=>setSelected("")}><ArrowLeft size={16} aria-hidden/>Back to listings</button><h3 className="text-xl font-semibold">{item.title}</h3>
         <p className="text-sm text-slate-700">{d.type} · {d.location} · {remaining} {item.unit} available · {d.price===undefined?"Negotiable":cash(d.price)+" / "+item.unit}</p>
         <p className="text-sm text-slate-600">Listed by {view.users.find(x=>x.id===item.owner)?.name??"Registered participant"}</p>
         {d.description&&<p className="text-sm">{d.description}</p>}{d.condition&&<p className="text-sm text-slate-600">{d.condition}</p>}{d.weight&&<p className="text-sm">Approximate weight: {d.weight} kg</p>}{d.readyOn&&<p className="text-sm">Available from {d.readyOn}</p>}
@@ -166,7 +179,7 @@ export function ExchangePanel({view,mode,run}:Props) {
     })()}
     {tab==="listings"&&!editing&&!item&&<>{listings.filter(x=>oversight||x.owner===user.id).length===0?<Empty>No listings have been created yet.</Empty>:<ul className="divide-y rounded-xl border border-slate-200 bg-white">{listings.filter(x=>oversight||x.owner===user.id).map(x=>{
       const d=listingDetails(x);const terminal=["Closed","Exhausted"].includes(d.status);const reserved=x.reserved??reservedFor(requests,x.id);
-      return <li key={x.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div>
+      return <li key={x.id} className="exchange-manage-row"><div className="min-w-0">
         <h3 className="font-semibold">{x.title}</h3><p className="text-sm text-slate-600">{d.status} · {x.quantity} {x.unit} remaining · {reserved} reserved · {d.sold} completed</p>
       </div><div className="flex flex-wrap gap-2">
         <button type="button" className={basic} onClick={()=>setSelected(x.id)}>Details</button>
@@ -178,7 +191,7 @@ export function ExchangePanel({view,mode,run}:Props) {
     {tab==="requests"&&<>{requests.length===0?<Empty>No requests yet. Requests and responses appear here.</Empty>:<ul className="space-y-3">{requests.map(q=>{
       const l=listings.find(x=>x.id===q.listing)!;const inbound=q.to===user.id;const outbound=q.from===user.id;const steps=q.detail;
       const record=q.state==="Completed"&&steps&&!steps.recorded&&user.role==="farmer"&&((inbound&&l.resource==="Manure")||(outbound&&l.resource==="Feed"));
-      return <li key={q.id} id={"request-"+q.id} className="space-y-2 rounded-xl border border-slate-200 bg-white p-4">
+      return <li key={q.id} id={"request-"+q.id} className="exchange-request-card space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold">{l.title}</h3><p className="text-sm text-slate-600">{inbound?"Incoming":outbound?"Sent":"Under oversight"} · {q.quantity} {l.unit} · {q.state}</p></div>
         {(inbound||outbound)&&<button type="button" className={basic} onClick={()=>setRequestSelected(requestSelected===q.id?"":q.id)}>{requestSelected===q.id?"Hide conversation":"View conversation"}</button>}</div>
         {steps?.terms&&<p className="text-sm">Proposal: {steps.terms}</p>}{steps?.note&&<p className="text-sm">Initial message: {steps.note}</p>}{steps?.completed!==undefined&&<p className="text-sm">Completed: {steps.completed} {l.unit}</p>}
