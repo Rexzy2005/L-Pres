@@ -124,17 +124,33 @@ def _match(db,device,association,fence,direction,at,source):
             return candidate
     return None
 
-def _notify_exit(db,device,association,event,received):
-    if (event.direction!="exit" or event.alert_id is not None or association.ended_at is not None or
-        received-event.occurred_at>NOTIFY_AGE):
+def _notify_transition(db,device,association,event,received):
+    if (event.alert_id is not None or association.ended_at is not None or received-event.occurred_at>NOTIFY_AGE):
         return
     farm=db.get(IlmsFarm,association.farm_id)
     if not farm or not farm.active or device.status!="active":
         return
     from app.ilms.comms.notifications import notify
-    event.alert_id=notify(db,farm.owner_id,"livestock_security","Livestock crossed a configured boundary",
+    from app.ilms.hardware_api import allows_alert, native_record
+    native=native_record(db,device)
+    if (not native and event.direction!="exit") or (native and not allows_alert(db,device.id,"safe-zone-"+event.direction)):
+        return
+    title=("Livestock crossed a configured boundary" if event.direction=="exit" else
+           "Livestock returned inside a configured boundary")
+    event.alert_id=notify(db,farm.owner_id,"livestock_security",title,
         "Review the latest authorized location in your tracking workspace.",
-        resource_type="tracking_device",resource_id=device.id,event_key="geofence:transition:"+str(event.id))
+        resource_type="tracking_device",resource_id=device.id,event_key="geofence:transition:"+str(event.id),
+        external=not bool(native))
+
+
+def fence_distance(db, fence, latitude, longitude):
+    if fence.shape == "circle":
+        from app.ilms.hardware_spatial import geography_distance
+        measured = geography_distance(db, fence.latitude, fence.longitude, latitude, longitude)
+        if measured is not None:
+            return measured - fence.radius_m
+    return signed_distance(fence, latitude, longitude)
+
 
 def evaluate_fix(db: Session, device, association, event):
     """Update the cloud state and return a canonical transition or None."""
@@ -147,14 +163,7 @@ def evaluate_fix(db: Session, device, association, event):
     existing=_same_state(state,association,fence,assignment)
     if existing and at<=state.evaluated_at:
         return None # Delayed telemetry belongs to history, never the present.
-    distance = None
-    if fence.shape == "circle":
-        from app.ilms.hardware_spatial import geography_distance
-        measured = geography_distance(db, fence.latitude, fence.longitude, event.latitude, event.longitude)
-        if measured is not None:
-            distance = measured - fence.radius_m
-    if distance is None:
-        distance = signed_distance(fence,event.latitude,event.longitude)
+    distance = fence_distance(db, fence, event.latitude, event.longitude)
     relation,band=classify(distance,event.accuracy_m,fence.tolerance_m)
     if state is None:
         state=FenceState(device_id=device.id)
@@ -192,7 +201,7 @@ def evaluate_fix(db: Session, device, association, event):
             longitude=event.longitude,accuracy_m=event.accuracy_m,signed_distance_m=distance)
         db.add(canonical)
         db.flush()
-    _notify_exit(db,device,association,canonical,event.received_at)
+    _notify_transition(db,device,association,canonical,event.received_at)
     return canonical
 
 def record_local_boundary(db: Session, device, association, *, local_event_id: str, fence_id: UUID,
@@ -229,14 +238,7 @@ def record_local_boundary(db: Session, device, association, *, local_event_id: s
     if fence and fence.id==event.fence_id and event.fence_version!=fence.version:
         result.status="version_mismatch"
     elif _in_effect(assignment,fence,association,at) and fence.id==event.fence_id:
-        distance = None
-    if fence.shape == "circle":
-        from app.ilms.hardware_spatial import geography_distance
-        measured = geography_distance(db, fence.latitude, fence.longitude, event.latitude, event.longitude)
-        if measured is not None:
-            distance = measured - fence.radius_m
-    if distance is None:
-        distance = signed_distance(fence,event.latitude,event.longitude)
+        distance = fence_distance(db, fence, event.latitude, event.longitude)
         relation,_=classify(distance,event.accuracy_m,fence.tolerance_m)
         expected="outside" if event.transition=="exit" else "inside"
         if relation is None:
@@ -269,7 +271,7 @@ def record_local_boundary(db: Session, device, association, *, local_event_id: s
                     result.status="historical" if received-at>NOTIFY_AGE else "device_only"
             if canonical:
                 result.transition_id=canonical.id
-                _notify_exit(db,device,association,canonical,received)
+                _notify_transition(db,device,association,canonical,received)
     db.add(result)
     db.flush()
     return {"accepted":True,"duplicate":False,"cursor":result.id,"status":result.status,"transition_id":result.transition_id}

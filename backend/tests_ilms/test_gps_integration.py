@@ -184,3 +184,102 @@ def test_tracking_discovery_returns_only_authorized_farm_metadata(client, tracki
     assert client.get(path, headers=external).json()["items"] == []
     assert client.put(grants_path, headers=admin, json={**grant, "precise": True}).status_code == 200
     assert client.get(path, headers=officer).json()["items"][0]["may_view_locations"] is True
+
+
+def test_geofence_geometry_rejects_unsupported_rings_and_classifies_uncertainty():
+    from types import SimpleNamespace
+    from pydantic import ValidationError
+    from app.ilms.gps_geometry import classify, signed_distance
+    from app.ilms.gps_schemas import ZoneInput
+
+    closed = [[8.870, 9.850], [8.871, 9.850], [8.871, 9.851], [8.870, 9.851], [8.870, 9.850]]
+    polygon = {"type":"Polygon","coordinates":[closed]}
+    zone = ZoneInput(name="North pasture",shape="polygon",boundary=polygon)
+    candidate=SimpleNamespace(**zone.model_dump(mode="json"))
+    assert signed_distance(candidate,9.8505,8.8705)<-40
+    assert signed_distance(candidate,9.8505,8.872)>100
+    distance = signed_distance(candidate,9.8505,8.8705)
+    assert classify(distance,None,15)==(None,None)
+    assert classify(distance,100,15)[0] is None
+    assert classify(distance,5,15)[0]=="inside"
+    crossed=[closed[0],closed[2],closed[1],closed[3],closed[0]]
+    for bad in ([closed[:-1]],[crossed],[closed,closed],[[[179.9,9],[179.9,9.1],[-179.9,9.1],[179.9,9]]]):
+        with pytest.raises(ValidationError):
+            ZoneInput(name="Invalid",shape="polygon",boundary={"type":"Polygon","coordinates":bad})
+    with pytest.raises(ValidationError):
+        ZoneInput(name="Out of limits",latitude=86,longitude=8,radius_m=100)
+
+
+def test_shared_zone_versioning_and_access_are_farm_scoped(client,tracking,actors,tracker):
+    owner,other=actors["owner"]["headers"],actors["other"]["headers"]
+    route,_,_,_=tracker
+    body={"farm_id":str(actors["farm_id"]),"name":"Shared paddock","shape":"circle",
+          "latitude":9.8,"longitude":8.9,"radius_m":200}
+    assert client.post(tracking+"/geofences",json=body,headers=other).status_code==404
+    made=client.post(tracking+"/geofences",json=body,headers=owner)
+    assert made.status_code==201,made.text
+    fence=made.json()
+    assign={"fence_id":fence["id"]}
+    assert client.put(route+"/geofence",json=assign,headers=other).status_code==404
+    assert client.put(route+"/geofence",json=assign,headers=owner).json()["geofence"]["version"]==1
+    amended={key:value for key,value in body.items() if key!="farm_id"}
+    amended["radius_m"]=250
+    update=client.patch(tracking+"/geofences/"+fence["id"],json=amended,headers=owner)
+    assert update.status_code==200,update.text
+    latest=client.get(route+"/latest",headers=owner).json()
+    assert latest["safe_zone"]["radius_m"]==250 and latest["safe_zone"]["version"]==2
+    assert latest["geofence_state"]["confirmed"]=="unknown"
+    assert client.get(route+"/geofence-events",headers=other).status_code==404
+    assert client.delete(route+"/safe-zone",headers=owner).status_code==204
+    assert client.get(route+"/geofence",headers=owner).json()["geofence"] is None
+
+
+def test_local_boundary_matches_confirmed_cloud_once_and_delayed_fixes_do_not_flip_state(client,actors,tracker,db_session):
+    from uuid import UUID
+    from app.ilms.gps_geofence import record_local_boundary
+    from app.ilms.gps_models import TrackerAssociation,TrackerDevice
+
+    route,token,_,association=tracker
+    owner=actors["owner"]["headers"]
+    result=client.put(route+"/safe-zone",headers=owner,json={"name":"Fence","latitude":9.8,"longitude":8.9,
+        "radius_m":200,"tolerance_m":15,"confirm_fixes":2})
+    assert result.status_code==200,result.text
+    fence=result.json()
+    start=datetime.fromisoformat(fence["updated_at"])
+    key=UUID(route.rsplit("/",1)[-1])
+    device=db_session.get(TrackerDevice,key)
+    device.capabilities=[*device.capabilities,"boundary"]
+    db_session.commit()
+    def fix(event_id,offset,longitude,accuracy=5):
+        payload={"event_id":event_id,"kind":"position","observed_at":(start+timedelta(seconds=offset)).isoformat(),
+                 "latitude":9.8,"longitude":longitude,"accuracy_m":accuracy}
+        sent=client.post(route+"/telemetry",json=payload,headers=headers(token))
+        assert sent.status_code==200,sent.text
+    fix("inside-1",1,8.9)
+    assert client.get(route+"/geofence",headers=owner).json()["state"]["confirmed"]=="unknown"
+    fix("inside-2",2,8.9)
+    fix("uncertain",3,8.9018,35)
+    assert client.get(route+"/geofence",headers=owner).json()["state"]["relation"] is None
+    fix("outside-1",4,8.903)
+    assert client.get(route+"/geofence",headers=owner).json()["state"]["confirmed"]=="inside"
+    d=db_session.get(TrackerDevice,key,with_for_update=True)
+    a=db_session.get(TrackerAssociation,UUID(association))
+    at=start+timedelta(seconds=4)
+    fields={"local_event_id":"collar-exit-a","fence_id":UUID(fence["id"]),"fence_version":fence["version"],
+      "transition":"exit","latitude":9.8,"longitude":8.903,"accuracy_m":5.0,"observed_at":at,
+      "received_at":at+timedelta(seconds=1)}
+    local=record_local_boundary(db_session,d,a,**fields)
+    assert local["status"]=="device_only"
+    retry=record_local_boundary(db_session,d,a,**{**fields,"received_at":at+timedelta(seconds=2),"buffered":True})
+    assert retry["duplicate"] is True
+    db_session.commit()
+    fix("outside-2",5,8.903)
+    fix("delayed-inside",3.5,8.9)
+    state=client.get(route+"/geofence",headers=owner).json()["state"]
+    assert state["confirmed"]=="outside" and state["signed_distance_m"]>0
+    transitions=client.get(route+"/geofence-events",headers=owner).json()["items"]
+    assert len(transitions)==1 and transitions[0]["cloud_event_id"] is not None and transitions[0]["alert_id"] is not None
+    assert transitions[0]["id"]==local["transition_id"]
+    local_entries=client.get(route+"/local-events",headers=owner).json()["items"]
+    assert len(local_entries)==1 and local_entries[0]["status"]=="matched"
+    assert client.get(route+"/local-events",headers=actors["other"]["headers"]).status_code==404

@@ -1,11 +1,11 @@
 """Normalized server-side contract. No device transport or reporting rate is assumed."""
 import json
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import HTTPException, Request
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictFloat, ValidationError, model_validator
 
 
 TelemetryKind = Literal["position", "battery", "battery-low", "gate-entry", "gate-exit",
@@ -94,7 +94,7 @@ async def parse_telemetry(request: Request) -> TelemetryInput:
 
 class PolygonInput(StrictInput):
     type: Literal["Polygon"]
-    coordinates: list[list[tuple[float,float]]] = Field(min_length=1,max_length=1)
+    coordinates: list[Annotated[list[tuple[StrictFloat,StrictFloat]],Field(min_length=4,max_length=101)]] = Field(min_length=1,max_length=1)
 
     @model_validator(mode="after")
     def validate_vertices(self):
