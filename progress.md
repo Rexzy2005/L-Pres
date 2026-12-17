@@ -75,3 +75,10 @@ Update this log when a PR ships or a blocker changes. Record the PR, the check o
 - Added landing navigation, public category browsing and listing detail; sellers control public preview visibility. Anonymous details are deliberately minimized and existing accounts retain workspace access rules.
 - A guest request uses existing sign-in and exact-listing return. Sign-in and onboarding never submit a transaction.
 - Additive migration and verification are tracked in [Public marketplace](docs/19-PUBLIC-MARKETPLACE.md). GitHub Actions is the only automated verification path.
+
+### Native collar tracking and mobile farmer controls
+- Added farm-bound collar claims, durable native configuration, device commands and modem receipts to the existing tracking domain.
+- Extended safe zones and device/cloud event reconciliation; kept physical protocol separate behind a verified TLS MQTT codec.
+- Farmer tracking adds responsive claim, pairing, last-known status, safe-zone editing, command status, alerts and preferences.
+- Added isolated PostgreSQL and real workspace browser coverage for GitHub Actions. No local builds, migrations or tests, no production changes.
+- Physical acceptance remains pending the exact firmware contract, scoped broker credentials, authorized worker and collar/SIM verification. See [native hardware operations](docs/21-NATIVE-HARDWARE-OPERATIONS.md).

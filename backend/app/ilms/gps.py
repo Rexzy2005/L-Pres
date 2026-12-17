@@ -2,7 +2,6 @@
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from hmac import compare_digest
-from math import asin, cos, radians, sin, sqrt
 from secrets import token_urlsafe
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -17,13 +16,15 @@ from app.database.session import get_db
 from app.ilms.access import DISTRICTS, Actor, audit, get_actor
 from app.ilms.gps_blocks import UNRESOLVED, close_animal_pairing
 from app.ilms.gps_models import (
-    SecurityIncident, TrackerAssociation, TrackerAudit, TrackerDevice, TrackerEvent,
+    FenceTransition, Geofence, LocalFenceEvent, SecurityIncident, TrackerAssociation, TrackerAudit, TrackerDevice, TrackerEvent,
     TrackerSignal, TrackerZone, TrackingGrant,
 )
+from app.ilms.hardware_registry_models import HardwareRegistry
 from app.ilms.gps_schemas import (
     CAPABILITY, AssociationInput, DeviceInput, DeviceStateInput, GrantInput, IncidentInput,
-    IncidentUpdateInput, TelemetryInput, ZoneInput, parse_telemetry,
+    IncidentUpdateInput, LibraryZoneInput, TelemetryInput, ZoneAssignmentInput, ZoneInput, parse_telemetry,
 )
+from app.ilms.gps_geofence import assign_zone, current_zone, evaluate_fix, fence_view, state_view
 from app.ilms.records_models import IlmsAnimal, IlmsAnimalIdentifier, IlmsFarm, IlmsFarmRecord
 from app.ilms.identity_models import Profile, ScopeGrant
 from app.models.user import User
@@ -148,6 +149,10 @@ def set_device_status(device_id: UUID, body: DeviceStateInput, actor: Actor = De
     authorize(db, actor, farm_for(db, d.farm_id), administration=True)
     if d.status == "revoked":
         raise HTTPException(409, "A revoked tracker cannot be reactivated")
+    if body.status == "active":
+        native = db.get(HardwareRegistry, d.id)
+        if native is not None and native.claimed_at is None:
+            raise HTTPException(409, "The intended farm owner must claim this native tracker before activation")
     at = now()
     d.status = body.status
     if body.status == "revoked":
@@ -327,51 +332,180 @@ def latest_event(db, device_id, association_id, *, kinds=None, battery=False):
     return db.scalar(q.order_by(TrackerEvent.observed_at.desc(), TrackerEvent.id.desc()).limit(1))
 
 
-def distance_m(lat1, lon1, lat2, lon2):
-    dlat, dlon = radians(lat2 - lat1), radians(lon2 - lon1)
-    a = sin(dlat/2)**2 + cos(radians(lat1))*cos(radians(lat2))*sin(dlon/2)**2
-    return 2*6_371_008.8*asin(min(1.0, sqrt(max(0, a))))
+def _queue_fence_config(db,device,actor):
+    from app.ilms.hardware_api import queue_geofence_config
+    queue_geofence_config(db,device,actor)
 
 
-def zone_relation(zone: TrackerZone, latitude: float, longitude: float, accuracy_m: float | None):
-    delta = distance_m(zone.latitude, zone.longitude, latitude, longitude)
-    if accuracy_m is None:  # Display unknown confidence without creating an alert.
-        return None
-    if delta + accuracy_m <= zone.radius_m:
-        return "inside"
-    if delta - accuracy_m > zone.radius_m:
-        return "outside"
-    return None
+def _fence_device(device,farm):
+    if not farm.active or "coordinates" not in device.capabilities or device.status=="revoked":
+        raise HTTPException(422,"This tracker does not support active coordinate monitoring")
 
 
-def zone_view(z: TrackerZone | None):
-    return None if z is None else {"name": z.name, "latitude": z.latitude, "longitude": z.longitude,
-                                   "radius_m": z.radius_m, "updated_at": z.updated_at}
+def _new_fence(db,farm_id,body,at):
+    fence=Geofence(farm_id=farm_id,updated_at=at,**body.model_dump(mode="json",exclude={"farm_id"}))
+    db.add(fence)
+    db.flush()
+    return fence
 
 
 @router.put("/devices/{device_id}/safe-zone")
 def save_zone(device_id: UUID, body: ZoneInput, response: Response, actor: Actor = Depends(get_actor),
               db: Session = Depends(get_db)):
-    d = device_for(db, device_id, lock=True)
-    authorize(db, actor, farm_for(db, d.farm_id), owner_only=True)
+    """Backwards-compatible, device-specific geometry; never edits a shared fence."""
+    d=device_for(db,device_id,lock=True)
+    farm=farm_for(db,d.farm_id)
+    authorize(db,actor,farm,owner_only=True)
+    _fence_device(d,farm)
     cache_private(response)
-    if "coordinates" not in d.capabilities or d.status == "revoked":
-        raise HTTPException(422, "This tracker does not support active coordinate monitoring")
-    z = db.merge(TrackerZone(device_id=d.id, updated_at=now(), **body.model_dump()))
-    local_audit(db, actor, "tracker_device", d.id, "safe_zone_changed", z.updated_at)
+    at=now()
+    fence=_new_fence(db,d.farm_id,body,at)
+    assign_zone(db,d,fence,at)
+    _queue_fence_config(db,d,actor)
+    local_audit(db,actor,"tracker_device",d.id,"safe_zone_changed",at)
+    result=fence_view(fence,db.get(TrackerZone,d.id))
     commit(db)
-    return zone_view(z)
+    return result
 
 
-@router.delete("/devices/{device_id}/safe-zone", status_code=204)
-def remove_zone(device_id: UUID, actor: Actor = Depends(get_actor), db: Session = Depends(get_db)):
-    d = device_for(db, device_id, lock=True)
-    authorize(db, actor, farm_for(db, d.farm_id), owner_only=True)
-    if z := db.get(TrackerZone, d.id):
-        db.delete(z)
-        local_audit(db, actor, "tracker_device", d.id, "safe_zone_removed", now())
+@router.delete("/devices/{device_id}/safe-zone",status_code=204)
+def remove_zone(device_id: UUID, actor: Actor=Depends(get_actor), db: Session=Depends(get_db)):
+    d=device_for(db,device_id,lock=True)
+    authorize(db,actor,farm_for(db,d.farm_id),owner_only=True)
+    at=now()
+    if assign_zone(db,d,None,at):
+        _queue_fence_config(db,d,actor)
+        local_audit(db,actor,"tracker_device",d.id,"safe_zone_removed",at)
         commit(db)
-    return Response(status_code=204)
+    return Response(status_code=204,headers={"Cache-Control":"private, no-store"})
+
+
+@router.get("/geofences")
+def geofences(response: Response, farm_id: UUID|None=None, limit: LIMIT=50, offset: int=Query(0,ge=0,le=10_000),
+              actor: Actor=Depends(get_actor), db: Session=Depends(get_db)):
+    cache_private(response)
+    if actor.role!="farmer":
+        raise HTTPException(403,"Geofence library is restricted to farm owners")
+    if farm_id:
+        authorize(db,actor,farm_for(db,farm_id),owner_only=True)
+    q=select(Geofence).join(IlmsFarm).where(IlmsFarm.owner_id==actor.user_id,IlmsFarm.active.is_(True))
+    if farm_id:
+        q=q.where(Geofence.farm_id==farm_id)
+    rows=db.scalars(q.order_by(Geofence.updated_at.desc(),Geofence.id).offset(offset).limit(limit+1)).all()
+    return {"items":[fence_view(fence) for fence in rows[:limit]],"next_offset":offset+limit if len(rows)>limit else None}
+
+
+@router.post("/geofences",status_code=201)
+def create_geofence(body: LibraryZoneInput,response:Response,actor:Actor=Depends(get_actor),db:Session=Depends(get_db)):
+    farm=farm_for(db,body.farm_id)
+    authorize(db,actor,farm,owner_only=True)
+    if not farm.active:
+        raise HTTPException(422,"Choose an active farm")
+    cache_private(response)
+    at=now()
+    fence=_new_fence(db,farm.id,body,at)
+    local_audit(db,actor,"geofence",fence.id,"geofence_created",at)
+    result=fence_view(fence)
+    commit(db)
+    return result
+
+
+@router.patch("/geofences/{fence_id}")
+def edit_geofence(fence_id:UUID,body:ZoneInput,response:Response,actor:Actor=Depends(get_actor),db:Session=Depends(get_db)):
+    fence=db.scalar(select(Geofence).where(Geofence.id==fence_id).with_for_update())
+    if fence is None:
+        raise HTTPException(404,"Tracking resource unavailable")
+    farm=farm_for(db,fence.farm_id)
+    authorize(db,actor,farm,owner_only=True)
+    if not farm.active:
+        raise HTTPException(422,"Choose an active farm")
+    cache_private(response)
+    devices=db.scalars(select(TrackerDevice).join(TrackerZone).where(TrackerZone.fence_id==fence.id)
+                       .order_by(TrackerDevice.id).with_for_update(of=TrackerDevice)).all()
+    values=body.model_dump(mode="json")
+    if all(getattr(fence,key)==value for key,value in values.items()):
+        return fence_view(fence)
+    at=now()
+    for key,value in values.items():
+        setattr(fence,key,value)
+    fence.version+=1
+    fence.updated_at=at
+    db.flush()
+    for d in devices:
+        # Legacy per-device writes and unassignments need not lock the shared
+        # fence. Confirm assignment after acquiring the device lock.
+        assigned=db.get(TrackerZone,d.id)
+        if assigned and assigned.fence_id==fence.id:
+            _queue_fence_config(db,d,actor)
+    local_audit(db,actor,"geofence",fence.id,"geofence_updated",at)
+    result=fence_view(fence)
+    commit(db)
+    return result
+
+
+@router.get("/devices/{device_id}/geofence")
+def device_geofence(device_id:UUID,response:Response,actor:Actor=Depends(get_actor),db:Session=Depends(get_db)):
+    d=device_for(db,device_id)
+    authorize(db,actor,farm_for(db,d.farm_id),precise=True)
+    cache_private(response)
+    assignment,fence=current_zone(db,d.id)
+    return {"geofence":fence_view(fence,assignment),"state":state_view(db,d,current_association(db,d.id),now())}
+
+
+@router.put("/devices/{device_id}/geofence")
+def change_device_geofence(device_id:UUID,body:ZoneAssignmentInput,response:Response,
+                           actor:Actor=Depends(get_actor),db:Session=Depends(get_db)):
+    # Consistent fence -> tracker lock order for shared edits/assignments.
+    preview=device_for(db,device_id)
+    farm=farm_for(db,preview.farm_id)
+    authorize(db,actor,farm,owner_only=True)
+    fence=db.scalar(select(Geofence).where(Geofence.id==body.fence_id,Geofence.farm_id==farm.id).with_for_update()) if body.fence_id else None
+    if body.fence_id and fence is None:
+        raise HTTPException(404,"Tracking resource unavailable")
+    d=device_for(db,device_id,lock=True)
+    if fence:
+        _fence_device(d,farm)
+    cache_private(response)
+    at=now()
+    changed=assign_zone(db,d,fence,at)
+    if changed:
+        _queue_fence_config(db,d,actor)
+        local_audit(db,actor,"tracker_device",d.id,"geofence_assigned" if fence else "geofence_unassigned",at)
+        result=fence_view(fence,db.get(TrackerZone,d.id))
+        commit(db)
+        return {"geofence":result}
+    return {"geofence":fence_view(fence,db.get(TrackerZone,d.id))}
+
+
+def _fence_history(q,model,db,limit,before):
+    if before is not None:
+        q=q.where(model.id<before)
+    rows=db.scalars(q.order_by(model.id.desc()).limit(limit+1)).all()
+    return rows[:limit],rows[limit-1].id if len(rows)>limit else None
+
+
+@router.get("/devices/{device_id}/geofence-events")
+def fence_history(device_id:UUID,response:Response,limit:LIMIT=50,before:int|None=Query(None,ge=1),
+                  actor:Actor=Depends(get_actor),db:Session=Depends(get_db)):
+    d=device_for(db,device_id)
+    authorize(db,actor,farm_for(db,d.farm_id),precise=True)
+    cache_private(response)
+    rows,cursor=_fence_history(select(FenceTransition).where(FenceTransition.device_id==d.id),FenceTransition,db,limit,before)
+    return {"items":[{key:getattr(row,key) for key in (
+        "id","association_id","fence_id","version","direction","occurred_at","latitude","longitude",
+        "accuracy_m","signed_distance_m","alert_id","cloud_event_id")} for row in rows],"next_before":cursor}
+
+
+@router.get("/devices/{device_id}/local-events")
+def local_fence_history(device_id:UUID,response:Response,limit:LIMIT=50,before:int|None=Query(None,ge=1),
+                        actor:Actor=Depends(get_actor),db:Session=Depends(get_db)):
+    d=device_for(db,device_id)
+    authorize(db,actor,farm_for(db,d.farm_id),owner_only=True)
+    cache_private(response)
+    rows,cursor=_fence_history(select(LocalFenceEvent).where(LocalFenceEvent.device_id==d.id),LocalFenceEvent,db,limit,before)
+    return {"items":[{key:getattr(row,key) for key in (
+        "id","association_id","local_event_id","reported_fence_id","version","direction","occurred_at","received_at",
+        "latitude","longitude","accuracy_m","reported_distance_m","buffered","status","transition_id")} for row in rows],"next_before":cursor}
 
 
 @router.get("/devices/{device_id}/latest")
@@ -383,9 +517,10 @@ def latest(device_id: UUID, response: Response, actor: Actor = Depends(get_actor
     a = current_association(db, d.id)
     cursor = db.scalar(select(TrackerEvent.id).where(TrackerEvent.device_id == d.id).order_by(TrackerEvent.id.desc()).limit(1))
     at = now()
+    assignment, fence = current_zone(db, d.id)
     view = {**device_view(d, a), "position": None, "battery": None, "status_as_of": at,
             "connection": "unknown", "freshness": "unavailable", "last_received_at": None,
-            "safe_zone": zone_view(db.get(TrackerZone, d.id)), "cursor": cursor or 0}
+            "safe_zone": fence_view(fence, assignment), "geofence_state": state_view(db, d, a, at), "cursor": cursor or 0}
     if a is None:
         return view
     rec = latest_event(db, d.id, a.id)
@@ -496,36 +631,32 @@ def ingest(device_id: UUID, response: Response, body: TelemetryInput = Depends(p
         if animal is None or animal.status != "active" or animal.farm_id != a.farm_id:
             reject(409, "Current tracker association is no longer authorized")
 
-    previous = latest_event(db, d.id, a.id, kinds=("position",)) if body.kind == "position" else None
     event = TrackerEvent(device_id=d.id, association_id=a.id, event_id=body.event_id,
                          payload_digest=fingerprint, kind=body.kind, observed_at=observed, received_at=at,
                          latitude=body.latitude, longitude=body.longitude, accuracy_m=body.accuracy_m,
                          battery=body.battery)
     db.add(event)
     db.flush()
-    candidate = None
     if body.kind == "position":
-        zone = db.get(TrackerZone, d.id)
-        if zone is not None and previous is not None and a.ended_at is None and previous.observed_at < observed and previous.observed_at >= zone.updated_at:
-            before = zone_relation(zone, previous.latitude, previous.longitude, previous.accuracy_m)
-            after = zone_relation(zone, body.latitude, body.longitude, body.accuracy_m)
-            if before == "inside" and after == "outside":
-                candidate = "safe-zone-exit"
+        transition = evaluate_fix(db,d,a,event)
+        if transition is not None:
+            persist_signal(db,d,a,event,"safe-zone-"+transition.direction,notify_owner=False)
     elif body.kind not in ("battery",):
-        candidate = body.kind
-    if candidate is not None:
-        persist_signal(db, d, a, event, candidate)
+        # A generic legacy boundary report lacks a fence/version identity.
+        # Preserve raw activity, but a configured fence uses canonical alerts.
+        _, fence = current_zone(db,d.id) if body.kind=="boundary-exit" else (None,None)
+        persist_signal(db,d,a,event,body.kind,notify_owner=not (fence and fence.enabled))
     result = {"accepted": True, "duplicate": False, "cursor": event.id}
     commit(db)
     return result
 
 
-def persist_signal(db: Session, d: TrackerDevice, a: TrackerAssociation, event: TrackerEvent, kind: str):
+def persist_signal(db: Session, d: TrackerDevice, a: TrackerAssociation, event: TrackerEvent, kind: str, *, notify_owner: bool=True):
     """Store supported events; coalesce repeated live notifications per assignment and kind."""
     from app.ilms.comms.notifications import notify
 
     db.add(TrackerSignal(device_id=d.id, source_event_id=event.id, kind=kind, occurred_at=event.observed_at))
-    if a.ended_at is not None or event.received_at - event.observed_at > timedelta(minutes=15):
+    if not notify_owner or a.ended_at is not None or event.received_at - event.observed_at > timedelta(minutes=15):
         return
     older = db.scalar(select(TrackerSignal.id).join(TrackerEvent, TrackerEvent.id == TrackerSignal.source_event_id)
                       .where(TrackerSignal.device_id == d.id, TrackerSignal.kind == kind, TrackerSignal.source_event_id != event.id,
@@ -534,10 +665,15 @@ def persist_signal(db: Session, d: TrackerDevice, a: TrackerAssociation, event: 
                       .limit(1))
     if older is not None:
         return
+    from app.ilms.hardware_api import allows_alert, native_record
+
+    is_native = bool(native_record(db, d))
+    if is_native and not allows_alert(db, d.id, kind):
+        return
     owner = farm_for(db, a.farm_id).owner_id
     notify(db, owner, "livestock_security", "Tracker activity recorded",
            "Review the reported activity in your tracking workspace.",
-           resource_type="tracking_device", resource_id=d.id, event_key=f"gps:{event.id}:{kind}")
+           resource_type="tracking_device", resource_id=d.id, event_key=f"gps:{event.id}:{kind}", external=not is_native)
 
 
 @router.put("/farms/{farm_id}/security-grants")

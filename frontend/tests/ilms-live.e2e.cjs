@@ -71,6 +71,26 @@ test("live workspace preserves records across browser contexts without reading s
     await newBrowser.goto(site+"/dashboard");await newBrowser.waitForURL("**/workspace");
     const farms=await api(farmer,"/farms");assert.equal(farms.status,200);assert.equal(farms.body.length,1);
     const foreignId=farms.body[0].id;
+
+    // Exercise the actual farmer tracking entry on a 390px viewport. With no
+    // registered devices, the page must not fabricate coordinates or claim success.
+    await farmer.goto(site+"/workspace/tracking");
+    await visible(farmer.getByRole("heading",{name:"Tracking and security",exact:true,level:1}));
+    await visible(farmer.getByText("No trackers have been provisioned for this farm.",{exact:true}));
+    assert.equal(await farmer.getByRole("img",{name:/Private coordinate chart/}).count(),0);
+    await click(farmer,"Claim a tracker");
+    await fill(farmer,"Registration code","CI-NOT-A-TRACKER");
+    await fill(farmer,"Claim secret","ci-invalid-claim-secret-0000");
+    const claimPath="/tracking/farms/"+foreignId+"/claim";
+    const claimResponse=farmer.waitForResponse(r=>r.url()===site+"/api/ilms-live"&&r.request().postDataJSON()?.path===claimPath);
+    await click(farmer,"Verify and claim");
+    const claim=await claimResponse;
+    assert.equal(claim.status(),400,"an unissued registration must be rejected by the actual backend");
+    await visible(farmer.getByRole("alert"));
+    assert(!(await claim.text()).includes("ci-invalid-claim-secret-0000"));
+    assert.equal(await farmer.getByText(/Tracker claimed/).count(),0);
+    assert(await farmer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"mobile tracking should not overflow");
+    await click(farmer,"Cancel");
     const crop=await (await browser.newContext()).newPage();
     await register(crop,"08002347182",true);
     await crop.goto(site+"/workspace/exchange");

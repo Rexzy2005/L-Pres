@@ -5,6 +5,7 @@ import { ClipboardList,Radio,Shield } from "lucide-react";
 import { live,type LiveActor } from "@/lib/ilms-live-client";
 import { Select } from "@/components/ilms/select";
 import { DeviceLive } from "./tracking-device";
+import { ClaimTracker } from "./tracking-claim";
 import { IncidentsLive } from "./tracking-incidents";
 import { TrackerAdmin } from "./tracking-admin";
 import { action,card,Empty,Failure,Header,secondary } from "./tracking-layout";
@@ -86,6 +87,7 @@ function FarmTracking({farm,farmer,admin,security,deep,section}:{farm:Farm;farme
  const [devices,setDevices]=useState<Device[]>([]);
  const [animals,setAnimals]=useState<Animal[]>([]);
  const [deviceId,setDeviceId]=useState(deep.device??"");
+ const [claimed,setClaimed]=useState("");
  const [after,setAfter]=useState<string|null>(null);
  const [error,setError]=useState("");
  const [animalError,setAnimalError]=useState("");
@@ -99,14 +101,15 @@ function FarmTracking({farm,farmer,admin,security,deep,section}:{farm:Farm;farme
   async function load(){
    const path=farmPath(farm.id,"/devices?limit=100"+(admin?"&metadata_only=true":""));
    let page=await live<Page<Device>>(path),rows=page.items;
-   while(active&&deep.device&&!rows.some(d=>d.id===deep.device)&&page.next_after){
+   const requested=claimed||deep.device;
+   while(active&&requested&&!rows.some(d=>d.id===requested)&&page.next_after){
     page=await live<Page<Device>>(path+"&after="+page.next_after);rows=unique([...rows,...page.items]);
    }
-   if(active){setDevices(rows);setAfter(page.next_after);setDeviceId(cur=>rows.some(d=>d.id===cur)?cur:rows.find(d=>d.id===deep.device)?.id??rows[0]?.id??"");}
+   if(active){setDevices(rows);setAfter(page.next_after);setDeviceId(cur=>(claimed&&rows.some(d=>d.id===claimed)?claimed:rows.some(d=>d.id===cur)?cur:rows.find(d=>d.id===requested)?.id??rows[0]?.id??""));}
   }
   void load().catch(e=>{if(active){setDevices([]);setDeviceId("");setError(errorText(e));}}).finally(()=>{if(active)setLoading(false);});
   return()=>{active=false};
- },[canTrack,admin,farm.id,deviceVersion,deep.device]);
+ },[canTrack,admin,farm.id,deviceVersion,deep.device,claimed]);
  useEffect(()=>{
   if(!farmer)return;
   let current=true;
@@ -143,9 +146,11 @@ function FarmTracking({farm,farmer,admin,security,deep,section}:{farm:Farm;farme
     {error&&<button type="button" className={secondary} onClick={reload}>Retry tracker list</button>}
     {loading&&!devices.length&&<p role="status">Loading tracker inventory…</p>}
     {!loading&&!error&&!devices.length&&<Empty>No trackers have been provisioned for this farm.</Empty>}
-    {devices.length>0&&<div className="max-w-md"><Select label="Tracker" value={deviceId} onValueChange={setDeviceId} options={devices.map(d=>({value:d.id,label:d.serial+" · "+d.status}))}/></div>}
+    {devices.length>0&&<div className="max-w-md"><Select label="Tracker" value={deviceId} onValueChange={id=>{setClaimed("");setDeviceId(id);}} options={devices.map(d=>({value:d.id,label:d.serial+" · "+d.status}))}/></div>}
     {after&&<button type="button" className={secondary+" mt-3"} disabled={paging} onClick={()=>void more()}>Load more devices</button>}
    </section>
+   {farmer&&<ClaimTracker farmId={farm.id} onClaim={id=>{setClaimed(id);setDeviceId(id);reload();}}/>}
+   {claimed&&!loading&&devices.some(d=>d.id===claimed)&&<p role="status" className="text-sm text-[#246142]">Tracker claimed. Choose the animal you want to pair it with.</p>}
    {device&&<DeviceLive key={device.id} device={device} animals={animals} canEdit={farmer} reload={reload}/>}
   </>}
  </div>;

@@ -3,7 +3,10 @@ export type Animal = {id:string;name:string;kind:"individual"|"group";status:str
 export type Association = {id:string;animal_id:string|null;site_name:string|null;started_at:string;ended_at:string|null};
 export type Device = {id:string;farm_id:string;serial:string;status:"pending"|"active"|"suspended"|"revoked";capabilities:string[];stale_after_seconds:number|null;association:Association|null};
 export type Point = {cursor:number;id:string;association_id:string;kind:string;at:string;received_at:string;latitude:number|null;longitude:number|null;accuracy_m:number|null;battery:number|null};
-export type Zone = {name:string;latitude:number;longitude:number;radius_m:number;updated_at?:string};
+export type Zone = {name:string;updated_at?:string;id?:string;version?:number;enabled?:boolean} & (
+ {shape?:"circle";latitude:number;longitude:number;radius_m:number}
+ | {shape:"polygon";boundary:{type:"Polygon";coordinates:[number,number][][]}}
+);
 export type Latest = Device & {position:Point|null;battery:number|null;battery_observed_at?:string|null;status_as_of:string;connection:string;freshness:string;last_received_at:string|null;safe_zone:Zone|null;cursor:number};
 export type Incident = {id:string;farm_id:string;animal_id:string;kind:string;quantity:number;status:string;observed_at:string;reported_at:string;updated_at:string};
 export type Note = {id:number;actor_id:string;action:string;note:string|null;at:string};

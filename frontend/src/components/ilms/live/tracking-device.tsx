@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect,useRef,useState,type FormEvent } from "react";
-import { BatteryMedium,Clock3,MapPin,Radio,Shield } from "lucide-react";
+import { BatteryMedium,Clock3,MapPin,Radio } from "lucide-react";
 import { live } from "@/lib/ilms-live-client";
 import { Select } from "@/components/ilms/select";
 import { TrackingMap } from "./tracking-map";
-import { action,card,dismiss,Empty,Failure,field,Field,grid,Header,secondary } from "./tracking-layout";
+import { TrackingHardware } from "./tracking-hardware";
+import { TrackingZone } from "./tracking-zone";
+import { action,card,Empty,Failure,field,Field,Header,secondary } from "./tracking-layout";
 import { type Animal,type Association,type BeforePage,type Device,type Latest,type Point,type Signal,type Update,capabilities,errorText,eventLabels,pathFor,stamp } from "./tracking-types";
 
 const emptyPosition = "No valid position recorded";
-const freshness:Record<string,string>={recent:"Recent fix",stale:"Stale fix",unknown:"Freshness not configured",unavailable:"No position"};
-const connection:Record<string,string>={reporting:"Reporting",offline:"Reported offline",unknown:"Connection unknown"};
+const freshness:Record<string,string>={recent:"Recent fix",stale:"Last known (out of date)",unknown:"Freshness not configured",unavailable:"No position"};
+const connection:Record<string,string>={reporting:"Recent report",offline:"Reported offline",unknown:"Connection unknown"};
 
 export function DeviceLive({device,animals,canEdit,reload}:{device:Device;animals:Animal[];canEdit:boolean;reload:()=>void}){
  const [latest,setLatest]=useState<Latest>();
@@ -101,11 +103,6 @@ export function DeviceLive({device,animals,canEdit,reload}:{device:Device;animal
   if(target==="animal"&&!data.get("animal_id"))return setSaveError("Choose an identified animal.");
   void change("/association","PUT",target==="animal"?{animal_id:data.get("animal_id")}:{site_name:data.get("site_name")});
  }
- function zone(e:FormEvent<HTMLFormElement>){
-  e.preventDefault();const data=new FormData(e.currentTarget);
-  if(data.get("latitude")===""||data.get("longitude")==="")return setSaveError("Enter both coordinates.");
-  void change("/safe-zone","PUT",{name:data.get("name"),latitude:Number(data.get("latitude")),longitude:Number(data.get("longitude")),radius_m:Number(data.get("radius_m"))});
- }
  const current=latest?.association;
  const names=new Map(animals.map(a=>[a.id,a.name]));
  const associationLabel=(a:Association)=>a.site_name||(a.animal_id?names.get(a.animal_id)||"Registered animal":"Pairing");
@@ -126,7 +123,7 @@ export function DeviceLive({device,animals,canEdit,reload}:{device:Device;animal
     <div className="rounded-xl bg-[#eef5ef] p-3 text-sm"><dt className="flex items-center gap-1.5 text-[#4d675a]"><Radio size={15}/> Connection</dt><dd className="mt-1 font-semibold">{connection[latest.connection]??latest.connection}</dd></div>
     <div className="rounded-xl bg-[#eef5ef] p-3 text-sm"><dt className="flex items-center gap-1.5 text-[#4d675a]"><BatteryMedium size={15}/> Battery</dt><dd className="mt-1 font-semibold">{latest.capabilities.includes("battery")?(latest.battery===null?"Not reported":latest.battery+"%"):"Not supported"}</dd></div>
    </dl>
-   <p className="mb-4 flex items-start gap-2 text-sm text-[#4d675a]"><Clock3 size={16} className="mt-0.5 shrink-0"/> Last fix: {stamp(latest.position?.at)}. Last message received: {stamp(latest.last_received_at)}.</p>
+   <p className="mb-4 flex items-start gap-2 text-sm text-[#4d675a]"><Clock3 size={16} className="mt-0.5 shrink-0"/> Last GPS fix: {stamp(latest.position?.at)}. Last message received: {stamp(latest.last_received_at)}.</p>
    {(pairings.length>0||current)&&<div className="mb-4 max-w-md"><Select label="Pairing history" value={activePair} options={Array.from(new Map([...(current?[current]:[]),...pairings].map(a=>[a.id,a])).values()).map(a=>({value:a.id,label:associationLabel(a)+(a.ended_at?" · ended "+stamp(a.ended_at):" · active")}))} onValueChange={setHistoryAssociation}/></div>}
    {associationBefore&&<button type="button" className={secondary+" mb-4"} onClick={()=>void moreAssociations()}>Load earlier pairings</button>}
    {latest.capabilities.includes("coordinates")&&<TrackingMap key={activePair} records={shown} latest={picture} zone={realZone}/>}
@@ -145,16 +142,10 @@ export function DeviceLive({device,animals,canEdit,reload}:{device:Device;animal
       {current&&<button type="button" className={secondary} disabled={busy} onClick={()=>void change("/association","DELETE")}>End assignment</button>}</div>
    </form>
   </section>}
-  {mayManage&&latest?.capabilities.includes("coordinates")&&<section className={card}>
-   <Header title="Safe zone" detail="Set a circular zone around a known position. ILMS needs suitable tracker accuracy to detect a boundary crossing."/>
-   <form onSubmit={zone} className={grid} key={latest.safe_zone?.updated_at??"new"}>
-    <Field label="Zone name"><input name="name" className={field} maxLength={120} required defaultValue={latest.safe_zone?.name??""}/></Field>
-    <Field label="Radius in metres"><input name="radius_m" className={field} type="number" min="1" max="100000" step="any" required defaultValue={latest.safe_zone?.radius_m}/></Field>
-    <Field label="Latitude"><input name="latitude" className={field} type="number" min="-90" max="90" step="any" required defaultValue={latest.safe_zone?.latitude}/></Field>
-    <Field label="Longitude"><input name="longitude" className={field} type="number" min="-180" max="180" step="any" required defaultValue={latest.safe_zone?.longitude}/></Field>
-    <div className="flex flex-wrap gap-2 sm:col-span-2"><button type="submit" className={action} disabled={busy}><Shield size={16}/> Save safe zone</button>{latest.safe_zone&&<button type="button" className={dismiss} disabled={busy} onClick={()=>void change("/safe-zone","DELETE")}>Remove zone</button>}</div>
-   </form>
-  </section>}
+  {mayManage&&latest?.capabilities.includes("coordinates")&&<TrackingZone key={latest.safe_zone?.version??latest.safe_zone?.updated_at??"new"}
+   zone={latest.safe_zone} position={latest.position} polygonEnabled={true} busy={busy}
+   save={data=>void change("/safe-zone","PUT",data)} remove={()=>void change("/safe-zone","DELETE")}/>}
+  {mayManage&&latest&&<TrackingHardware deviceId={deviceId} coordinates={latest.capabilities.includes("coordinates")}/>}
   {latest&&<p className="text-xs text-[#527063]">Configured capabilities: {latest.capabilities.map(c=>capabilities[c]??c).join(", ")}.</p>}
   <Failure text={saveError}/>{updated&&<p role="status" className="text-sm text-[#246142]">{updated}</p>}
  </div>

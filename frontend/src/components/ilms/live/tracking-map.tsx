@@ -18,10 +18,13 @@ export function TrackingMap({records,latest,zone}:{records:Point[];latest:Point|
  if(!points.length)return <Empty>No coordinates have been received for this pairing. A location is shown only after a valid tracker fix.</Empty>;
  const last=points[0],focus=points.find(p=>p.cursor===selected)??last;
  const lngScale=Math.max(0.01,Math.abs(Math.cos(last.latitude*Math.PI/180)));
- const metresLat=zone?zone.radius_m/111320:0;
+ const circle=zone?.shape!=="polygon"&&zone?.enabled!==false?zone:null;
+ const polygon=zone?.shape==="polygon"&&zone.enabled!==false?(zone.boundary?.coordinates[0]??[]).map(([longitude,latitude])=>({longitude,latitude})):[];
+ const metresLat=circle?circle.radius_m/111320:0;
  const extents=points.map(p=>({x:wrap(p.longitude-last.longitude)*lngScale,y:p.latitude-last.latitude}));
- if(zone)extents.push({x:wrap(zone.longitude-last.longitude)*lngScale-metresLat,y:zone.latitude-last.latitude-metresLat},
-  {x:wrap(zone.longitude-last.longitude)*lngScale+metresLat,y:zone.latitude-last.latitude+metresLat});
+ if(circle)extents.push({x:wrap(circle.longitude-last.longitude)*lngScale-metresLat,y:circle.latitude-last.latitude-metresLat},
+  {x:wrap(circle.longitude-last.longitude)*lngScale+metresLat,y:circle.latitude-last.latitude+metresLat});
+ extents.push(...polygon.map(p=>({x:wrap(p.longitude-last.longitude)*lngScale,y:p.latitude-last.latitude})));
  const xs=extents.map(p=>p.x),ys=extents.map(p=>p.y);
  const x0=(Math.min(...xs)+Math.max(...xs))/2,y0=(Math.min(...ys)+Math.max(...ys))/2;
  const scale=Math.min(330/Math.max(.0005,Math.max(...xs)-Math.min(...xs)),180/Math.max(.0005,Math.max(...ys)-Math.min(...ys)));
@@ -33,7 +36,8 @@ export function TrackingMap({records,latest,zone}:{records:Point[];latest:Point|
    <svg role="img" aria-label="Private coordinate chart of tracker reports, with north at the top" className="block aspect-[24/13] w-full" viewBox={[(cx-W/2),(cy-H/2),W,H].join(" ")}>
     <defs><pattern id={mark} width="22" height="22" patternUnits="userSpaceOnUse"><path d="M22 0H0V22" fill="none" stroke="#c9ded0" strokeWidth="1"/></pattern></defs>
     <rect width="1440" height="780" x="-480" y="-260" fill={"url(#"+mark+")"}/>
-    {zone&&<circle cx={x(zone)} cy={y(zone)} r={metresLat*scale} fill="#d7eede" fillOpacity=".75" stroke="#287950" strokeDasharray="6 4" strokeWidth="2" vectorEffect="non-scaling-stroke"/>}
+    {circle&&<circle cx={x(circle)} cy={y(circle)} r={metresLat*scale} fill="#d7eede" fillOpacity=".75" stroke="#287950" strokeDasharray="6 4" strokeWidth="2" vectorEffect="non-scaling-stroke"/>}
+    {polygon.length>=4&&<polygon points={polygon.map(p=>x(p)+","+y(p)).join(" ")} fill="#d7eede" fillOpacity=".75" stroke="#287950" strokeDasharray="6 4" strokeWidth="2" vectorEffect="non-scaling-stroke"/>}
     <polyline points={points.slice().reverse().map(p=>x(p)+","+y(p)).join(" ")} fill="none" stroke="#247258" strokeWidth="2.3" strokeDasharray="6 4" vectorEffect="non-scaling-stroke"/>
     {points.map(p=><circle key={p.cursor} cx={x(p)} cy={y(p)} r={(p===focus?8:4)/zoom} fill={p===focus?"#144f37":"#fff"} stroke="#216342" strokeWidth="2" vectorEffect="non-scaling-stroke"/>)}
    </svg>

@@ -17,7 +17,7 @@ def isolate_postgres():
         pytest.fail("ILMS integration tests require the isolated PostgreSQL CI service")
     yield
     with engine.begin() as conn:
-        tables = [name for name in inspect(conn).get_table_names(schema="public") if name not in {"alembic_version", "ilms_species"}]
+        tables = [name for name in inspect(conn).get_table_names(schema="public") if name not in {"alembic_version", "ilms_species", "spatial_ref_sys"}]
         if tables:
             quote = conn.dialect.identifier_preparer.quote
             conn.exec_driver_sql("TRUNCATE " + ", ".join("public." + quote(name) for name in tables) + " RESTART IDENTITY CASCADE")

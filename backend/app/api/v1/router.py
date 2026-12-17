@@ -19,6 +19,8 @@ from app.api.v1.endpoints import (
 
 from app.ilms.comms.router import router as comms_router
 from app.ilms.gps import router as tracking_router
+from app.ilms.hardware_api import router as hardware_router
+from app.ilms.hardware_registry import router as hardware_registry_router
 from app.ilms.health import router as health_operations_router
 from app.ilms.identity import router as identity_router
 from app.ilms.institutional import router as institutional_router
@@ -64,6 +66,6 @@ if settings.ENABLE_LEGACY_API is True or (
 # Legacy endpoints retain their existing paths and authentication contracts.
 api_router.include_router(identity_router)
 ilms_router = APIRouter(prefix="/ilms")
-for domain in (records_router, health_operations_router, trade_router, public_market_router, tracking_router, comms_router, institutional_router):
+for domain in (records_router, health_operations_router, trade_router, public_market_router, tracking_router, hardware_router, hardware_registry_router, comms_router, institutional_router):
     ilms_router.include_router(domain)
 api_router.include_router(ilms_router)

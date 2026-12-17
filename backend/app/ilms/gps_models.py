@@ -75,18 +75,92 @@ class TrackerEvent(Base):
     battery: Mapped[int | None] = mapped_column(Integer)
 
 
+class Geofence(Base):
+    __tablename__ = "ilms_geofences"
+    id: Mapped[UUIDType] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    farm_id: Mapped[UUIDType] = mapped_column(ForeignKey("ilms_farms.id", ondelete="RESTRICT"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str | None] = mapped_column(String(500))
+    shape: Mapped[str] = mapped_column(String(12))
+    latitude: Mapped[float | None] = mapped_column(Float)
+    longitude: Mapped[float | None] = mapped_column(Float)
+    radius_m: Mapped[float | None] = mapped_column(Float)
+    boundary: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    tolerance_m: Mapped[float] = mapped_column(Float, default=15)
+    confirm_fixes: Mapped[int] = mapped_column(Integer, default=3)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class TrackerZone(Base):
     __tablename__ = "ilms_tracker_zones"
-    __table_args__ = (
-        CheckConstraint("latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180 AND radius_m > 0", name="ck_ilms_tracker_zone"),
-    )
-
     device_id: Mapped[UUIDType] = mapped_column(ForeignKey("ilms_tracker_devices.id", ondelete="RESTRICT"), primary_key=True)
-    name: Mapped[str] = mapped_column(String(120))
+    fence_id: Mapped[UUIDType] = mapped_column(ForeignKey("ilms_geofences.id", ondelete="RESTRICT"), index=True)
+    assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class FenceAssignmentLog(Base):
+    __tablename__ = "ilms_geofence_assignments"
+    id: Mapped[UUIDType] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    device_id: Mapped[UUIDType] = mapped_column(ForeignKey("ilms_tracker_devices.id", ondelete="RESTRICT"), index=True)
+    fence_id: Mapped[UUIDType] = mapped_column(ForeignKey("ilms_geofences.id", ondelete="RESTRICT"))
+    assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class FenceState(Base):
+    __tablename__ = "ilms_geofence_states"
+    device_id: Mapped[UUIDType] = mapped_column(ForeignKey("ilms_tracker_devices.id", ondelete="RESTRICT"), primary_key=True)
+    association_id: Mapped[UUIDType] = mapped_column(ForeignKey("ilms_tracker_associations.id", ondelete="RESTRICT"))
+    fence_id: Mapped[UUIDType] = mapped_column(ForeignKey("ilms_geofences.id", ondelete="RESTRICT"))
+    version: Mapped[int] = mapped_column(Integer)
+    confirmed: Mapped[str] = mapped_column(String(12))
+    candidate: Mapped[str | None] = mapped_column(String(12))
+    consecutive: Mapped[int] = mapped_column(Integer)
+    relation: Mapped[str | None] = mapped_column(String(12))
+    evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    transition_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    signed_distance_m: Mapped[float] = mapped_column(Float)
+    effective_tolerance_m: Mapped[float | None] = mapped_column(Float)
+
+
+class FenceTransition(Base):
+    __tablename__ = "ilms_geofence_events"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    device_id: Mapped[UUIDType] = mapped_column(ForeignKey("ilms_tracker_devices.id", ondelete="RESTRICT"))
+    association_id: Mapped[UUIDType] = mapped_column(ForeignKey("ilms_tracker_associations.id", ondelete="RESTRICT"))
+    fence_id: Mapped[UUIDType] = mapped_column(ForeignKey("ilms_geofences.id", ondelete="RESTRICT"))
+    version: Mapped[int] = mapped_column(Integer)
+    direction: Mapped[str] = mapped_column(String(8))
+    cloud_event_id: Mapped[int | None] = mapped_column(ForeignKey("ilms_tracker_events.id", ondelete="RESTRICT"), unique=True)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     latitude: Mapped[float] = mapped_column(Float)
     longitude: Mapped[float] = mapped_column(Float)
-    radius_m: Mapped[float] = mapped_column(Float)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    accuracy_m: Mapped[float | None] = mapped_column(Float)
+    signed_distance_m: Mapped[float] = mapped_column(Float)
+    alert_id: Mapped[UUIDType | None] = mapped_column(Uuid)
+
+
+class LocalFenceEvent(Base):
+    __tablename__ = "ilms_local_geofence_events"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    device_id: Mapped[UUIDType] = mapped_column(ForeignKey("ilms_tracker_devices.id", ondelete="RESTRICT"))
+    association_id: Mapped[UUIDType] = mapped_column(ForeignKey("ilms_tracker_associations.id", ondelete="RESTRICT"))
+    local_event_id: Mapped[str] = mapped_column(String(100))
+    reported_fence_id: Mapped[UUIDType] = mapped_column(Uuid)
+    version: Mapped[int] = mapped_column(Integer)
+    direction: Mapped[str] = mapped_column(String(8))
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    latitude: Mapped[float] = mapped_column(Float)
+    longitude: Mapped[float] = mapped_column(Float)
+    accuracy_m: Mapped[float | None] = mapped_column(Float)
+    reported_distance_m: Mapped[float | None] = mapped_column(Float)
+    buffered: Mapped[bool] = mapped_column(Boolean)
+    status: Mapped[str] = mapped_column(String(28))
+    transition_id: Mapped[int | None] = mapped_column(ForeignKey("ilms_geofence_events.id", ondelete="RESTRICT"), unique=True)
 
 
 class TrackingGrant(Base):

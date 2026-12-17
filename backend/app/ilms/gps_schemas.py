@@ -92,11 +92,59 @@ async def parse_telemetry(request: Request) -> TelemetryInput:
         raise HTTPException(422, "Invalid normalized telemetry") from None
 
 
+class PolygonInput(StrictInput):
+    type: Literal["Polygon"]
+    coordinates: list[list[tuple[float,float]]] = Field(min_length=1,max_length=1)
+
+    @model_validator(mode="after")
+    def validate_vertices(self):
+        from app.ilms.gps_geometry import validate_ring
+        validate_ring(self.coordinates[0])
+        return self
+
+
 class ZoneInput(StrictInput):
     name: str = Field(min_length=1, max_length=120)
-    latitude: float = Field(ge=-90, le=90, strict=True)
-    longitude: float = Field(ge=-180, le=180, strict=True)
-    radius_m: float = Field(gt=0, le=100_000, strict=True)
+    description: str | None = Field(default=None,max_length=500)
+    shape: Literal["circle","polygon"] = "circle"
+    latitude: float | None = Field(default=None,ge=-85,le=85,strict=True)
+    longitude: float | None = Field(default=None,ge=-180,le=180,strict=True)
+    radius_m: float | None = Field(default=None,ge=10,le=100_000,strict=True)
+    boundary: PolygonInput | None = None
+    enabled: bool = True
+    tolerance_m: float = Field(default=15,ge=0,le=1000,strict=True)
+    confirm_fixes: int = Field(default=3,ge=1,le=20,strict=True)
+
+    @model_validator(mode="after")
+    def validate_geometry(self):
+        dimensions=(self.latitude,self.longitude,self.radius_m)
+        if self.shape=="circle" and (any(v is None for v in dimensions) or self.boundary is not None):
+            raise ValueError("A circle requires centre latitude, longitude and radius.")
+        if self.shape=="polygon" and (self.boundary is None or any(v is not None for v in dimensions)):
+            raise ValueError("A polygon requires a GeoJSON boundary, not circle values.")
+        return self
+
+
+class LibraryZoneInput(ZoneInput):
+    farm_id: UUID
+
+
+class ZoneAssignmentInput(StrictInput):
+    fence_id: UUID | None
+
+
+class LocalZoneEventInput(StrictInput):
+    local_event_id: str = Field(min_length=1,max_length=100,pattern=r"^[A-Za-z0-9._:-]+$")
+    fence_id: UUID
+    fence_version: int = Field(ge=1,le=2_147_483_647,strict=True)
+    transition: Literal["entry","exit"]
+    latitude: float = Field(ge=-90,le=90,strict=True)
+    longitude: float = Field(ge=-180,le=180,strict=True)
+    accuracy_m: float | None = Field(default=None,ge=0,le=1_000_000,strict=True)
+    observed_at: AwareDatetime
+    received_at: AwareDatetime
+    buffered: bool = False
+    reported_distance_m: float | None = Field(default=None,ge=0,le=20_100_000,strict=True)
 
 
 class GrantInput(StrictInput):

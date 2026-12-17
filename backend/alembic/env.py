@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.database.base import Base
 import app.models  # Register legacy tables on the shared metadata.
 from app.ilms import gps_models, identity_models, records_models, trade_models
+from app.ilms import hardware_models, hardware_registry_models
 from app.ilms.health import models as health_models
 from app.ilms.comms import messaging as message_models, notifications as notification_models, storage as file_models
 

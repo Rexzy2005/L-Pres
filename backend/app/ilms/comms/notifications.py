@@ -50,13 +50,14 @@ def preference(db: Session, user_id: UUID, kind: str, channel: str) -> bool:
 
 def notify(db: Session, recipient_id: UUID, kind: str, title: str, body: str = "", *,
            resource_type: str | None = None, resource_id: UUID | None = None,
-           event_key: str | None = None, available_at: datetime | None = None) -> UUID | None:
+           event_key: str | None = None, available_at: datetime | None = None,
+           external: bool = True) -> UUID | None:
     """Record a domain event in the caller's transaction; no provider or commit."""
     recipient = UUID(str(recipient_id))
     active = db.execute(text("SELECT 1 FROM users WHERE id=:id AND status='active'"), {"id":recipient}).scalar()
     if not active:
         return None
-    channels = [name for name in CHANNELS[1:] if preference(db, recipient, kind, name)]
+    channels = [name for name in CHANNELS[1:] if external and preference(db, recipient, kind, name)]
     if not channels and not preference(db, recipient, kind, "in_app"):
         return None
     available_at = available_at or datetime.now(timezone.utc)
