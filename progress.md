@@ -50,3 +50,10 @@ The frontend and browser adapters stay unchanged. [PR #11](https://github.com/Re
 - **Private attachments and operational review:** Connect access-controlled storage and prepare real accounts and site-specific checks before onboarding farmers.
 
 Update this log when a PR ships or a blocker changes. Record the PR, the check or deployment evidence, and the next dependency. Keep feature requirements and detailed contracts in `docs/`.
+
+## Farmer frontend cutover preview
+
+- Production Render API and Neon migration are live; `/ready` returned HTTP 200. Vercel production remains on the existing frontend experience.
+- `feat/lpres-farmer-api-preview` connects sign-in, farmer profile and farm setup, animal registration, and farm records to the existing ILMS endpoints. The browser receives no bearer token in JavaScript or localStorage. HTTP-only cookies carry the preview session.
+- The browser test uses two independent contexts plus a separate farmer against temporary PostgreSQL and the real FastAPI app in GitHub Actions. Run results go in the preview PR. No synthetic accounts or records are written to production as part of CI.
+- Staff, exchange, alerts, tracking and other screens remain outside this preview slice.
