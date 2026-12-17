@@ -27,7 +27,7 @@ function Livestock({farm,farms,species,animals,section,revision,refresh,owner}:{
  <Box title={section==="registry"?"Livestock in your assigned scope":"Livestock registry"}>
   <div className="grid gap-3 sm:grid-cols-3">
    <Field label="Search by name or identifier"><input className={input} type="search" value={search} onChange={e=>{setSearch(e.target.value);setSelected("");setOffset(0)}} maxLength={100}/></Field>
-   <Select label="Species" value={category} onValueChange={v=>{setCategory(v);setSelected("");setOffset(0)}} options={[opt("All species",""),...species.map(s=>opt(s.label,s.code))]}/>
+   <Select label="Filter by species" value={category} onValueChange={v=>{setCategory(v);setSelected("");setOffset(0)}} options={[opt("All species",""),...species.map(s=>opt(s.label,s.code))]}/>
    <Select label="Status" value={status} onValueChange={v=>{setStatus(v);setSelected("");setOffset(0)}} options={[opt("Any status",""),...statuses.map(x=>opt(human(x),x))]}/>
   </div>
   <div className="mt-4"><Loading {...list}>
