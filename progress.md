@@ -1,6 +1,23 @@
 # L-PRES progress
 
-Last updated: 17 December 2026 (WAT)
+Last updated: 18 December 2026 (WAT)
+
+## Production transformation
+
+Local `main` was fast-forwarded to `e969c4b` (public marketplace, PR #15) before this work. The competition prototype is being consolidated into one operational product. This branch does not remove the review workspace yet: default frontend CI still signs in through browser-local review accounts. Live mode remains the operational path when `NEXT_PUBLIC_ILMS_LIVE` is enabled.
+
+Done on this branch:
+
+- Live workspace home now loads authorized server figures for farmers, crop farmers, market partners, extension staff and institutional officers. Empty and failed loads stay explicit. Totals are not invented.
+- Livestock headcount uses the server population report, which counts an active individual as one and a group as its unidentified headcount.
+- Workspace surfaces, form fields and selects use tone and spacing. Outlines are not used to draw cards, inputs or navigation. Icons remain Lucide.
+
+Open pull requests were not merged or closed:
+
+| PR | Disposition |
+| --- | --- |
+| [#16](https://github.com/Rexzy2005/L-Pres/pull/16) Native collar tracking | Keep for a later hardware review. Not merged in this change. |
+| [#17](https://github.com/Rexzy2005/L-Pres/pull/17) Seeded accounts on the existing sign-in | Do not carry presentation routing into the production product. Left open. |
 
 [Live frontend](https://lpres-ilms.vercel.app/) · [Requirements](docs/03-PRODUCT-REQUIREMENTS.md) · [Backend handoff](docs/17-FRONTEND-BACKEND-HANDOFF.md)
 

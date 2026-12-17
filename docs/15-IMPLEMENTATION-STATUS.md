@@ -19,6 +19,8 @@ The follow-up frontend pass adds account recovery and preferences, veterinary ap
 
 Verification runs only in GitHub Actions. CI covers TypeScript, domain and legacy regression suites, production build and browser entry-point checks; look at the PR's checks for the result on the current commit.
 
+The live workspace home, when `NEXT_PUBLIC_ILMS_LIVE` is enabled, now shows role-specific figures from authorized ILMS endpoints. It is implemented and waiting on that workflow's GitHub Actions result. The browser-local review workspace is still the default CI path and is not yet removed.
+
 
 ## Server implementation branch
 

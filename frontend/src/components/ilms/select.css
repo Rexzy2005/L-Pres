@@ -3,17 +3,17 @@
 .ilms-select-label{color:#253a2d;font-size:.86rem;font-weight:675}
 .ilms-select-required,.ilms-select-error{color:#92351e}
 .ilms-select-error{font-size:.8rem}
-.ilms-select-trigger{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:.6rem;text-align:left;width:100%;min-width:0;min-height:45px;padding:.52rem .72rem;border:1px solid #c6d6c8;border-radius:9px;color:#213c2c;background:#fff;font:inherit}
+.ilms-select-trigger{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:.6rem;text-align:left;width:100%;min-width:0;min-height:45px;padding:.52rem .72rem;border:0;color:#213c2c;background:#f3f6f1;font:inherit}
 .ilms-select-trigger>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ilms-select-trigger>svg{flex:none;color:#416653}
-.ilms-select-trigger:hover:not(:disabled){border-color:#6c9077;background:#fafffa}
-.ilms-select-trigger:focus-visible,.ilms-select-trigger[aria-expanded=true]{border-color:#437452;outline:2px solid #5f956b55;outline-offset:1px}
+.ilms-select-trigger:hover:not(:disabled){background:#e7eee5}
+.ilms-select-trigger:focus-visible,.ilms-select-trigger[aria-expanded=true]{background:#fff;outline:2px solid #91aa82;outline-offset:2px}
 .ilms-select-trigger[aria-expanded=true]>svg{transform:rotate(180deg)}
 .ilms-select-trigger:disabled{opacity:.58;cursor:not-allowed}
-.ilms-select-trigger[aria-invalid=true]{border-color:#a74c34}
+.ilms-select-trigger[aria-invalid=true]{background:#f8ebe6;outline:2px solid #a74c34}
 .ilms-select-placeholder{color:#52655a}
 .ilms-select-native{position:absolute!important;display:block!important;overflow:hidden!important;clip-path:inset(50%)!important;width:1px!important;height:1px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;pointer-events:none!important;opacity:0}
-.ilms-select-options{position:fixed;z-index:100;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;list-style:none;margin:0;padding:.3rem;background:#fff;border:1px solid #cddbcf;border-radius:10px;box-shadow:0 12px 30px #193f2b25;color:#20382a;scrollbar-width:thin}
+.ilms-select-options{position:fixed;z-index:100;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;list-style:none;margin:0;padding:.3rem;background:#fff;border:0;box-shadow:0 12px 30px #193f2b25;color:#20382a;scrollbar-width:thin}
 .ilms-select-options>[role=option]{display:flex;align-items:center;justify-content:space-between;min-height:39px;padding:.45rem .58rem;gap:.5rem;border-radius:7px;cursor:pointer;font:.875rem/1.32 system-ui,sans-serif}
 .ilms-select-options>[role=option]>span{overflow-wrap:anywhere}
 .ilms-select-options>[role=option]>svg{flex:none;color:#1f5938}

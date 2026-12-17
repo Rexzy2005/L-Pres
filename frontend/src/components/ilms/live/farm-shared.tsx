@@ -13,10 +13,10 @@ export type Transfer = {id:string; source_farm_id:string; target_farm_id:string;
 export type Option = {value:string; label:string};
 export type Submit = (data:FormData,key:string)=>Promise<void>;
 
-export const card="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-emerald-950/10 sm:p-6";
-export const input="min-h-11 min-w-0 w-full rounded-xl border border-emerald-950/15 bg-[#f8faf7] px-3 py-2.5 text-sm outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20";
-export const button="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-900 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50";
-export const secondary="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-emerald-900/15 px-3 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50";
+export const card="min-w-0 bg-white p-4 sm:p-6";
+export const input="min-h-11 min-w-0 w-full bg-[#f3f6f1] px-3 py-2.5 text-sm outline-none focus:bg-white focus:ring-2 focus:ring-[#244a35]/15";
+export const button="inline-flex min-h-11 items-center justify-center gap-2 bg-[#244a35] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1b3b2a] disabled:cursor-not-allowed disabled:opacity-50";
+export const secondary="inline-flex min-h-10 items-center justify-center gap-2 bg-[#e7eee5] px-3 py-2 text-sm font-semibold text-[#244a35] hover:bg-[#dce8d8] disabled:cursor-not-allowed disabled:opacity-50";
 export const text=(data:FormData,key:string)=>String(data.get(key)??"").trim();
 export const optional=(data:FormData,key:string)=>text(data,key)||undefined;
 export const opt=(label:string,value=label)=>({label,value});
