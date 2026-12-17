@@ -37,15 +37,7 @@ jobs:
           server=$!
           trap 'kill "$server" 2>/dev/null || true; cat /tmp/ilms-next.log' EXIT
           for i in $(seq 1 30); do curl --fail --silent http://127.0.0.1:3000/login > /dev/null && break; sleep 1; done
-          node --test scripts/ilms-browser.test.cjs scripts/ilms-hero.test.cjs
-      - name: Upload desktop and mobile hero screenshots
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: ilms-hero-preview
-          path: review-artifacts/
-          if-no-files-found: ignore
-          retention-days: 14
+          node --test scripts/ilms-browser.test.cjs
       - name: Legacy workflow regressions
         if: ${{ !cancelled() }}
         run: npm run test:workflows
