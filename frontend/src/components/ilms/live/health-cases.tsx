@@ -108,10 +108,10 @@ function CaseDetail({caseItem:row,actor,onComplete}:{caseItem:Case;actor:LiveAct
     <HForm label="Upload evidence" clear onComplete={onComplete} onSend={async f=>{
      const file=f.get("evidence");
      if(!(file instanceof File)||!file.size)throw Error("Select a file.");
-     if(file.size>5*1024*1024)throw Error("Choose a file under 5 MB.");
+     if(file.size>4*1024*1024)throw Error("Choose a file under 4 MB.");
      if((row.attachment_ids??[]).length>=5)throw Error("This report already has five attachments.");
      const saved=await liveUpload<Attachment>(file,"health_case",row.id);
-     try{await action(route+"/attachments",{attachment_ids:[...new Set([...(row.attachment_ids??[]),saved.id])]},"PUT");}
+     try{await action(route+"/attachments",{attachment_ids:Array.from(new Set([...(row.attachment_ids??[]),saved.id]))},"PUT");}
      catch{files.retry();throw Error("The file was uploaded, but could not be linked to the report. Check the evidence list or contact support before uploading again.");}
      files.retry();
     }}><label>Photo or PDF<input type="file" name="evidence" accept="image/jpeg,image/png,image/webp,application/pdf" required/></label></HForm>
