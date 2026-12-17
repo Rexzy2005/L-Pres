@@ -15,6 +15,7 @@
 .field-hero-copy h1{font-size:clamp(3.05rem,7.5vw,7.45rem);line-height:.91;letter-spacing:-.059em;margin:.32em 0 .24em;color:#fffdf3;text-wrap:balance}
 .field-hero-copy h1 em{font-weight:inherit;color:#dfecb8}
 .field-hero-description{max-width:28rem;margin-top:1.35rem;font-size:clamp(.98rem,1.55vw,1.18rem);line-height:1.55;color:#f0f4e9}
+.field-hero-channel{display:flex;align-items:center;gap:.42rem;margin-top:.58rem;color:#e4efc8;font-size:.81rem;font-weight:650;line-height:1.35}
 .field-hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem 1.1rem;margin-top:1.7rem}
 .field-hero-cta,.field-hero-explore{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:48px;border-radius:9px;padding:.7rem 1rem;font-size:.91rem;font-weight:750;transition:background-color .18s,color .18s}
 .field-hero-cta{background:#e3efb9;color:#173a27}.field-hero-cta:hover{background:#f1f7d8;color:#102d1c}

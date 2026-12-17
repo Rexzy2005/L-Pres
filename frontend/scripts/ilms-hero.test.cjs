@@ -8,9 +8,10 @@ const stories=[
  ["records","records.webp","Farm records","Keep better farm records.","Log births, sales and daily farm activity."],
  ["communication","communication.webp","Farmer support","Ask for help. Stay in touch.","Message your extension officer and follow up in one place."],
  ["tracking","collar.webp","Animal tracking","Track your livestock.","See the last location reported by a supported tracker."],
- ["alerts","health.webp","Early health alerts","Spot signs of illness early.","Report signs of illness and see advisories for your area."],
+ ["reporting","health.webp","Illness reporting","Spot signs of illness early.","Report symptoms you notice in your animals."],
+ ["outbreak","outbreak.webp","Nearby outbreak alerts","Outbreak nearby? Know what to do.","Get verified local warnings and practical tips to protect your livestock."],
 ];
-const photo=page=>page.waitForFunction(()=>[...document.querySelectorAll(".field-hero-frame img")].length===5&&[...document.querySelectorAll(".field-hero-frame img")].every(img=>img.complete&&img.naturalWidth>0));
+const photo=page=>page.waitForFunction(()=>[...document.querySelectorAll(".field-hero-frame img")].length===6&&[...document.querySelectorAll(".field-hero-frame img")].every(img=>img.complete&&img.naturalWidth>0));
 const heroRegion=page=>page.getByRole("region",{name:"L-PRES product highlights"});
 async function checkStory(page,n){
  const [id,image,label,title,message]=stories[n],hero=heroRegion(page);
@@ -19,11 +20,12 @@ async function checkStory(page,n){
  await hero.getByText(label,{exact:true}).waitFor();
  await hero.getByText(message,{exact:true}).waitFor();
  assert.equal(await hero.getByRole("heading",{level:1}).count(),1);
+ assert.equal(await hero.getByText("SMS and push delivery planned",{exact:true}).count(),id==="outbreak"?1:0);
  assert.ok((await hero.locator('.field-hero-frame[data-active="true"] img').getAttribute("src")).endsWith("/"+image));
- assert.ok((await hero.locator(".field-hero-index").innerText()).replace(/\s/g,"").startsWith("0"+(n+1)+"/05"));
+ assert.ok((await hero.locator(".field-hero-index").innerText()).replace(/\s/g,"").startsWith("0"+(n+1)+"/0"+stories.length));
 }
 const capture=async(page,file)=>{if(!process.env.CI)return;fs.mkdirSync("../review-artifacts",{recursive:true});await page.screenshot({path:"../review-artifacts/"+file,animations:"disabled"});};
-test("all five images, headlines and one-line stories match on desktop and mobile", {timeout:52000}, async()=>{
+test("all six images, headlines and one-line stories match on desktop and mobile", {timeout:52000}, async()=>{
  const b=await chromium.launch();
  try{
   for(const [w,h,name] of [[1440,900,"desktop"],[390,844,"mobile"]]){
@@ -50,7 +52,7 @@ test("all five images, headlines and one-line stories match on desktop and mobil
    await hero.getByRole("button",{name:"Next slide"}).click();
    await checkStory(page,0);
    await hero.getByRole("button",{name:"Previous slide"}).click();
-   await checkStory(page,4);
+   await checkStory(page,stories.length-1);
    await hero.getByRole("link",{name:"Explore ILMS"}).click();
    await page.waitForURL("**/#features");
    await page.close();

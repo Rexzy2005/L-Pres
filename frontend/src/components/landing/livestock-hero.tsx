@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDown, ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, Bell, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import "./livestock-hero.css";
 
@@ -11,7 +11,8 @@ const slides = [
  { id:"records", src:"/images/hero/records.webp", label:"Farm records", title:"Keep better", accent:"farm records.", detail:"Log births, sales and daily farm activity.", mobile:"86%" },
  { id:"communication", src:"/images/hero/communication.webp", label:"Farmer support", title:"Ask for help.", accent:"Stay in touch.", detail:"Message your extension officer and follow up in one place.", mobile:"82%" },
  { id:"tracking", src:"/images/hero/collar.webp", label:"Animal tracking", title:"Track your", accent:"livestock.", detail:"See the last location reported by a supported tracker.", mobile:"86%" },
- { id:"alerts", src:"/images/hero/health.webp", label:"Early health alerts", title:"Spot signs of", accent:"illness early.", detail:"Report signs of illness and see advisories for your area.", mobile:"85%" },
+ { id:"reporting", src:"/images/hero/health.webp", label:"Illness reporting", title:"Spot signs of", accent:"illness early.", detail:"Report symptoms you notice in your animals.", mobile:"85%" },
+ { id:"outbreak", src:"/images/hero/outbreak.webp", label:"Nearby outbreak alerts", title:"Outbreak nearby?", accent:"Know what to do.", detail:"Get verified local warnings and practical tips to protect your livestock.", channelNote:"SMS and push delivery planned", mobile:"83%" },
 ] as const;
 
 const duration = 6400;
@@ -95,6 +96,7 @@ export function LivestockHero(){
      <p className="field-hero-eyebrow">{story.label}</p>
      <h1 id="landing-title">{story.title}<br/><em>{story.accent}</em></h1>
      <p className="field-hero-description">{story.detail}</p>
+     {"channelNote" in story&&<p className="field-hero-channel"><Bell size={14} aria-hidden/>{story.channelNote}</p>}
     </div>
     <div className="field-hero-actions">
      <Link href="/register" className="field-hero-cta">Create a farmer account <ArrowRight size={17} aria-hidden/></Link>
