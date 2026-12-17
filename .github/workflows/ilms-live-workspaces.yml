@@ -15,7 +15,7 @@ concurrency:
 jobs:
   browser-postgres:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 40
     services:
       postgres:
         image: postgres:16
@@ -76,4 +76,11 @@ jobs:
             curl -fsS "$endpoint" >/dev/null
           done
           cd frontend
-          node --test tests/ilms-live.e2e.cjs
+          node --test tests/ilms-dashboard.e2e.cjs tests/ilms-live.e2e.cjs
+      - name: Upload dashboard screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-screenshots
+          path: frontend/test-results/dashboard
+          if-no-files-found: ignore

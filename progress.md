@@ -8,9 +8,11 @@ Local `main` was fast-forwarded to `e969c4b` (public marketplace, PR #15) before
 
 Done on this branch:
 
-- Live workspace home now loads authorized server figures for farmers, crop farmers, market partners, extension staff and institutional officers. Empty and failed loads stay explicit. Totals are not invented.
-- Livestock headcount uses the server population report, which counts an active individual as one and a group as its unidentified headcount.
-- Workspace surfaces, form fields and selects use tone and spacing. Outlines are not used to draw cards, inputs or navigation. Icons remain Lucide.
+- The live workspace home reads one `GET /workspace/summary`. The backend aggregates the full authorized scope: every owned livestock farm, both granted security farms, and every assigned local government area. The client does not turn a failed request into zeroes, and it does not reload that summary when the notification bell polls.
+- Messages on the home screen are unread conversation messages. Unread notifications stay on the bell.
+- The period label is "Current records and every recorded amount. Not limited to today."
+- Workspace surfaces stay square and borderless, with a visible focus outline. Icons remain Lucide.
+- Authenticated checks compare those figures with PostgreSQL for livestock farmers, crop farmers, market partners, extension workers, health officers, supervisors, value-chain officers, coordinators, security officers and administrators. Browser screenshots for each role are uploaded by the live workspace workflow. Record the run URL here only after that workflow passes.
 
 Open pull requests were not merged or closed:
 

@@ -159,7 +159,7 @@ export function LiveWorkspace(){
         <header className="ilms-title"><p>{actor.farmName||actor.organization||roles[role]}{actor.lga&&" · "+actor.lga}</p><h1>{section==="overview"?"Welcome, "+first:label}</h1><span>{section?modules[section].summary:"This screen isn’t available to your role."}</span></header>
         {error&&<p role="alert" className="ilms-feedback error">{error}</p>}
         {!section&&<Link className="ilms-primary" href="/workspace">Return to your workspace</Link>}
-        {section==="overview"&&<OperationalOverview actor={actor} role={role} unread={unread} actions={(role==="farmer"?["livestock","records","health","tracking","exchange"] as Section[]:authorized.filter(x=>x!=="overview").slice(0,5)).map(item=>({href:sectionPath(item),label:modules[item].label,icon:modules[item].icon}))}/>}
+        {section==="overview"&&<OperationalOverview actorId={actor.id} actions={(role==="farmer"?["livestock","records","health","tracking","exchange"] as Section[]:authorized.filter(x=>x!=="overview").slice(0,5)).map(item=>({href:sectionPath(item),label:modules[item].label,icon:modules[item].icon}))}/>}
         {section&&farmPages.has(section)&&<FarmLive key={section} actor={actor} section={section}/>}
         {section&&healthPages.has(section)&&<HealthLive key={section} actor={actor} section={section}/>}
         {section&&tradePages.has(section)&&<TradeLive key={section+":"+(sub||"")} actor={actor} section={section}/>}

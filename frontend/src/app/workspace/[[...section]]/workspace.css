@@ -125,3 +125,12 @@
 @media(prefers-reduced-motion:reduce){
  .ilms-workspace .ilms-side,.ilms-workspace .ilms-nav-backdrop{transition:none!important}
 }
+.ilms-workspace :is(
+ .ilms-card,.ilms-metrics>a,.ilms-entry,.ilms-tag,.ilms-primary,.ilms-secondary,.ilms-actions>a,
+ .ilms-feedback,.ilms-warn,.ilms-empty,.ilms-account,.ilms-icon,.ilms-side nav a,.ilms-signout,
+ .ilms-bottom>a,.ilms-bottom>button,.ilms-form :is(input,select,textarea),.ilms-search input,
+ .ilms-chat select,.ilms-messages p,.ilms-drawer-profile,.ilms-drawer-avatar,.ilms-opening
+){border-radius:0}
+.ilms-workspace :is(a,button,input,select,textarea,summary,[role=combobox]):focus-visible{
+ outline:3px solid #244a35;outline-offset:2px
+}
