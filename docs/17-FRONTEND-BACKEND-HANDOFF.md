@@ -24,3 +24,11 @@ The deployed product routes still run against the browser-backed adapters. The t
 - Recovery can be exercised with the injected test delivery adapter on localhost during GitHub Actions. A deployed frontend does not send recovery SMS. There is no live GPS connection or provider delivery. Browser persistence is only for synthetic review.
 - In-app reminders evaluate while an eligible user opens or uses the app. Closed-browser scheduling requires a backend job and delivery transport.
 - Verify with the PR's GitHub Actions run. No local dependency installation, build, or test is required. Browser coverage exercises onboarding, scoped health review, fixed-shell scrolling, attachments/deep links and account recovery. Domain tests cover privileged decisions and invalid state transitions.
+
+## Preview cutover: farmer profile, registry, records
+
+The preview-only `/farmer-preview` surface is also the destination for `/login`, `/register`, `/onboarding`, and the farmer workspace entry points on the pilot branch. `LPRES_FARMER_PILOT=enabled` is scoped to that Vercel preview branch and the route refuses production. The live Vercel frontend is not changed or promoted. The preview intentionally omits unconnected operational screens.
+
+The same-origin Next route validates each supported operation and forwards it to known FastAPI paths. Access and rotating refresh credentials are HTTP-only cookies scoped to the route; the browser doesn't receive or store bearer tokens. Cross-origin writes are denied and the backend remains authoritative for farm ownership. Registration, onboarding and database writes made directly in the Vercel preview are real, not seeded data.
+
+GitHub Actions independently checks preview-disabled 404, mobile width, synthetic registration, saving and reading from a second browser context, unrelated farmer isolation, and sign-out. CI uses PostgreSQL on its own runner, not the deployed database. Do not use production fixtures for the CI browser test.

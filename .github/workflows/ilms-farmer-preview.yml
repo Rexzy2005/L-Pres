@@ -1,0 +1,88 @@
+name: ILMS farmer browser workflow
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/ilms-farmer-preview.yml'
+      - 'frontend/src/app/farmer-preview/**'
+      - 'frontend/src/app/api/farmer-preview/**'
+      - 'frontend/tests/farmer-preview.e2e.cjs'
+      - 'frontend/src/middleware.ts'
+      - 'frontend/src/lib/farmer-preview-config.ts'
+      - 'backend/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: ilms-farmer-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ilms_ci
+          POSTGRES_PASSWORD: disposable_ci_fixture_only
+          POSTGRES_DB: ilms_ci
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U ilms_ci -d ilms_ci"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      ENVIRONMENT: test
+      LPRES_CI_PILOT: '1'
+      LPRES_FARMER_PILOT: enabled
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: backend/.python-version
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Initialize disposable PostgreSQL
+        working-directory: backend
+        env:
+          POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          export DATABASE_URL="postgresql+psycopg://ilms_ci:disposable_ci_fixture_only@127.0.0.1:$POSTGRES_PORT/ilms_ci"
+          echo "DATABASE_URL=$DATABASE_URL" >> "$GITHUB_ENV"
+          python -m pip install -r requirements.txt
+          python -m alembic upgrade head
+      - name: Build the frontend and prepare Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npm install --no-save --package-lock=false playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Verify persistence and isolation through the actual browser entry point
+        run: |
+          (cd backend && exec python -m uvicorn app.main:app --host 127.0.0.1 --port 8011) > /tmp/ilms-api.log 2>&1 &
+          api=$!
+          (cd frontend && exec ./node_modules/.bin/next start --hostname 127.0.0.1 -p 3011) > /tmp/ilms-web.log 2>&1 &
+          web=$!
+          (cd frontend && LPRES_FARMER_PILOT=disabled exec ./node_modules/.bin/next start --hostname 127.0.0.1 -p 3012) > /tmp/ilms-disabled.log 2>&1 &
+          disabled=$!
+          trap 'kill "$api" "$web" "$disabled" 2>/dev/null || true; tail -n 40 /tmp/ilms-api.log /tmp/ilms-web.log /tmp/ilms-disabled.log' EXIT
+          for endpoint in http://127.0.0.1:8011/ready http://127.0.0.1:3011/farmer-preview http://127.0.0.1:3012/login; do
+            for n in $(seq 1 45); do curl -fsS "$endpoint" >/dev/null && break; sleep 1; done
+            curl -fsS "$endpoint" >/dev/null
+          done
+          cd frontend
+          node --test tests/farmer-preview.e2e.cjs
