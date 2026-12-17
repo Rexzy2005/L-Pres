@@ -75,6 +75,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: matrix.scenario == 'fresh'
         with:
-          name: ilms-openapi
-          path: backend/ilms-openapi.json
+          name: ilms-api-and-schema
+          path: |
+            backend/ilms-openapi.json
+            backend/ilms-schema.md
           if-no-files-found: error

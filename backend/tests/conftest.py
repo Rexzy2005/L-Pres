@@ -21,17 +21,21 @@ engine = create_engine(
 )
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
+# Legacy suite retains its original SQLite fixture. PostgreSQL-backed ILMS is
+# exercised separately by tests_ilms against the migrated Actions service.
+LEGACY_TABLES = [table for table in Base.metadata.sorted_tables if not table.name.startswith("ilms_")]
+
 
 @pytest.fixture(scope="function")
 def db_session():
     """Create all tables in the test database for each test, yield session, and drop tables after."""
-    Base.metadata.create_all(bind=engine)
+    Base.metadata.create_all(bind=engine, tables=LEGACY_TABLES)
     session = TestingSessionLocal()
     try:
         yield session
     finally:
         session.close()
-        Base.metadata.drop_all(bind=engine)
+        Base.metadata.drop_all(bind=engine, tables=LEGACY_TABLES)
 
 
 @pytest.fixture(scope="function")

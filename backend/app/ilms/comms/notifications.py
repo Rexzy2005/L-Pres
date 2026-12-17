@@ -1,0 +1,121 @@
+"""Transactional in-app notifications and durable, opt-in delivery work."""
+from datetime import datetime, timedelta, timezone
+from typing import Protocol
+from uuid import UUID, uuid4
+
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+CHANNELS = ("in_app", "sms", "email", "push")
+MAX_ATTEMPTS = 5
+
+
+def preference(db: Session, user_id: UUID, kind: str, channel: str) -> bool:
+    value = db.execute(text("""
+        SELECT enabled FROM ilms_notification_preferences
+        WHERE user_id=:user AND kind IN (:kind, '*') AND channel=:channel
+        ORDER BY (kind=:kind) DESC LIMIT 1
+    """), {"user":user_id, "kind":kind, "channel":channel}).scalar()
+    return value if value is not None else channel == "in_app"
+
+
+def notify(db: Session, recipient_id: UUID, kind: str, title: str, body: str = "", *,
+           resource_type: str | None = None, resource_id: UUID | None = None,
+           event_key: str | None = None, available_at: datetime | None = None) -> UUID | None:
+    """Record a domain event in the caller's transaction; no provider or commit."""
+    recipient = UUID(str(recipient_id))
+    active = db.execute(text("SELECT 1 FROM users WHERE id=:id AND status='active'"), {"id":recipient}).scalar()
+    if not active:
+        return None
+    channels = [name for name in CHANNELS[1:] if preference(db, recipient, kind, name)]
+    if not channels and not preference(db, recipient, kind, "in_app"):
+        return None
+    available_at = available_at or datetime.now(timezone.utc)
+    identifier = db.execute(text("""
+        INSERT INTO ilms_notifications(id,recipient_id,kind,title,body,resource_type,resource_id,event_key,available_at)
+        VALUES(:id,:recipient,:kind,:title,:body,:resource_type,:resource_id,:event_key,:available_at)
+        ON CONFLICT(recipient_id,event_key) DO NOTHING RETURNING id
+    """), {"id":uuid4(), "recipient":recipient, "kind":kind[:48], "title":title[:160], "body":body[:1000],
+           "resource_type":resource_type, "resource_id":resource_id, "event_key":event_key, "available_at":available_at}).scalar()
+    if identifier is None:
+        return None
+    for channel in channels:
+        db.execute(text("""
+            INSERT INTO ilms_delivery_outbox(id,notification_id,channel,next_attempt_at)
+            VALUES(:id,:notification,:channel,:available_at)
+        """), {"id":uuid4(), "notification":identifier, "channel":channel, "available_at":available_at})
+    return identifier
+
+
+class DeliveryProvider(Protocol):
+    def submit(self, recipient: UUID, template: str, *, idempotency_key: str) -> str:
+        """Return the real provider's acceptance reference; raise on failure.
+
+        The adapter must resolve an independently verified destination and must
+        deduplicate retries by key (or decline use with this worker). Never send
+        private message, health, or incident content in an external alert.
+        """
+
+
+def process_one(db: Session, providers: dict[str, DeliveryProvider]) -> bool:
+    """Claim and process one due job. Run from an explicitly configured worker."""
+    if not providers:
+        return False
+    configured = [channel for channel in CHANNELS[1:] if channel in providers]
+    if not configured:
+        return False
+    token = uuid4()
+    db.execute(text("""
+        UPDATE ilms_delivery_outbox SET status='failed',last_error='attempt_limit',
+            lease_until=NULL,claim_token=NULL,updated_at=now()
+        WHERE status='processing' AND lease_until<=now() AND attempts>=:maximum
+    """), {"maximum":MAX_ATTEMPTS})
+    row = db.execute(text("""
+        WITH next AS (
+            SELECT id FROM ilms_delivery_outbox
+            WHERE channel = ANY(:channels) AND attempts < :maximum AND (
+                (status IN ('queued','retry') AND next_attempt_at<=now()) OR
+                (status='processing' AND lease_until<=now())
+            )
+            ORDER BY next_attempt_at,id LIMIT 1 FOR UPDATE SKIP LOCKED
+        )
+        UPDATE ilms_delivery_outbox o SET status='processing',attempts=o.attempts+1,
+            lease_until=now()+interval '5 minutes',claim_token=:token,updated_at=now()
+        FROM next,ilms_notifications n WHERE o.id=next.id AND n.id=o.notification_id
+        RETURNING o.id,o.channel,o.attempts,n.recipient_id,n.kind
+    """), {"channels":configured,"maximum":MAX_ATTEMPTS,"token":token}).mappings().one_or_none()
+    db.commit()
+    if row is None:
+        return False
+    active = db.execute(text("SELECT 1 FROM users WHERE id=:id AND status='active'"), {"id":row["recipient_id"]}).scalar()
+    allowed = active and preference(db,row["recipient_id"],row["kind"],row["channel"])
+    db.commit()
+    reference, error, status = None, None, "suppressed"
+    if allowed:
+        try:
+            reference = providers[row["channel"]].submit(row["recipient_id"], "workspace_update", idempotency_key=str(row["id"]))
+            if not reference or len(reference)>255:
+                raise ValueError("Provider did not acknowledge the request")
+            status = "accepted"
+        except Exception:
+            reference = None
+            error = "submission_failed"
+            status = "failed" if row["attempts"] >= MAX_ATTEMPTS else "retry"
+    db.execute(text("""
+        UPDATE ilms_delivery_outbox SET status=:status,provider_reference=:reference,last_error=:error,
+            next_attempt_at=:retry_at,lease_until=NULL,claim_token=NULL,updated_at=now()
+        WHERE id=:id AND claim_token=:token
+    """), {"status":status,"reference":reference,"error":error,
+           "retry_at":datetime.now(timezone.utc)+timedelta(minutes=min(2**row["attempts"],60)),
+           "id":row["id"],"token":token})
+    db.commit()
+    return True
+
+
+def acknowledge_delivery(db: Session, channel: str, provider_reference: str) -> bool:
+    """Only a separately authenticated provider webhook may call this function."""
+    result=db.execute(text("""
+        UPDATE ilms_delivery_outbox SET status='delivered',updated_at=now()
+        WHERE channel=:channel AND provider_reference=:reference AND status='accepted'
+    """), {"channel":channel,"reference":provider_reference})
+    return bool(result.rowcount)

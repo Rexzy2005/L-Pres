@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -63,3 +63,13 @@ def readiness():
     except SQLAlchemyError:
         raise HTTPException(status_code=503, detail="Database unavailable") from None
     return {"status": "ready"}
+
+
+@app.middleware("http")
+async def prevent_workspace_response_caching(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path == f"{settings.API_V1_STR}/ilms" or path.startswith(f"{settings.API_V1_STR}/ilms/"):
+        response.headers["Cache-Control"] = "private, no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+    return response

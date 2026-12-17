@@ -12,6 +12,7 @@ from app.core.config import settings
 from app.database.session import engine
 from app.ilms.schema import schema_ready
 from app.main import app
+from scripts.schema_reference import describe_schema
 
 LEGACY_ID = "c9ad8ddd-2928-4acd-b014-a7537a38f972"
 
@@ -32,6 +33,8 @@ def main(scenario: str) -> None:
         return
     with engine.connect() as conn:
         assert schema_ready(conn), "Unexpected Alembic heads"
+        if scenario == "fresh":
+            Path("ilms-schema.md").write_text(describe_schema(conn) + "\n")
         if scenario == "legacy-upgrade":
             assert conn.scalar(text("SELECT full_name FROM users WHERE id = :id"), {"id": LEGACY_ID}) == "Legacy fixture"
     with TestClient(app) as client:

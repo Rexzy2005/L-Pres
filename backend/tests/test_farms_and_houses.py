@@ -276,8 +276,8 @@ def test_farm_data_isolation_between_farmers(client):
         "state": "Plateau",
         "lga": "Jos South",
         "community": "Kuru"
-    }, headers_a)
-    house_a = client.post("/api/v1/houses", json={"name": "Alpha House 1", "capacity": 1000}, headers_a).json()
+    }, headers=headers_a)
+    house_a = client.post("/api/v1/houses", json={"name": "Alpha House 1", "capacity": 1000}, headers=headers_a).json()
 
     # Farmer B
     token_b = register_and_login(client, "08090000002", "Farmer Beta")
@@ -289,14 +289,14 @@ def test_farm_data_isolation_between_farmers(client):
         "state": "Plateau",
         "lga": "Jos South",
         "community": "Bukuru"
-    }, headers_b)
+    }, headers=headers_b)
 
     # Farmer B lists houses -> only sees their own (0 houses initially)
-    resp_b_houses = client.get("/api/v1/houses", headers_b)
+    resp_b_houses = client.get("/api/v1/houses", headers=headers_b)
     assert len(resp_b_houses.json()) == 0
 
     # Farmer B attempts to update Farmer A's house -> rejected
-    resp_b_hack = client.put(f"/api/v1/houses/{house_a['id']}", json={"name": "Hacked Name"}, headers_b)
+    resp_b_hack = client.put(f"/api/v1/houses/{house_a['id']}", json={"name": "Hacked Name"}, headers=headers_b)
     assert resp_b_hack.status_code == 400
     assert "not found or does not belong to your farm" in resp_b_hack.json()["detail"]
 
