@@ -23,7 +23,7 @@ test("guest lands on sign-in and can register without institutional privileges",
  try{
   const page=await browser.newPage({viewport:{width:360,height:780}});
   await page.goto(base,{waitUntil:"domcontentloaded"});
-  await page.getByText("L-PRES Integrated Livestock Management System (ILMS)",{exact:true}).first().waitFor();
+  await page.locator("[data-ilms-brand]").first().getByText("Integrated Livestock Management System",{exact:true}).waitFor();
   assert.equal(await noOverflow(page),true);
   assert.equal(await page.locator('a[href="/ilms"]').count(),0);
   await page.goto(base+"/workspace/health",{waitUntil:"domcontentloaded"});

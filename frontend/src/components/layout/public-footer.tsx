@@ -26,10 +26,6 @@ export function PublicFooter() {
           <a href="https://lpresnigeria.gov.ng/" className="inline-flex min-h-11 items-center hover:underline">L-PRES Nigeria website</a>
         </nav>
       </div>
-      <p className="mx-auto mt-6 max-w-7xl text-xs leading-relaxed text-[#465747]">
-        <a className="min-h-11 underline" href="https://commons.wikimedia.org/wiki/File:Coat_of_arms_of_Nigeria.svg">Coat of Arms artwork: Lumia1234 and contributors</a>,{" "}
-        <a className="underline" href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> (resized).
-      </p>
     </footer>
   );
 }

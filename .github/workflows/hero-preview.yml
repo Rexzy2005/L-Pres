@@ -1,0 +1,53 @@
+name: Landing hero review
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/hero-preview.yml'
+      - 'frontend/src/components/landing/**'
+      - 'frontend/src/components/brand/**'
+      - 'frontend/public/images/hero/**'
+      - 'frontend/src/app/page.tsx'
+      - 'frontend/src/app/loading.tsx'
+      - 'frontend/src/components/layout/public-footer.tsx'
+      - 'frontend/scripts/ilms-hero.test.cjs'
+permissions:
+  contents: read
+concurrency:
+  group: ilms-hero-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Install browser test tooling
+        run: |
+          npm install --no-save --package-lock=false playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Verify slideshow and capture the hero
+        run: |
+          npm run start -- --hostname 127.0.0.1 > /tmp/ilms-hero.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; cat /tmp/ilms-hero.log' EXIT
+          for i in $(seq 1 30); do curl --fail --silent http://127.0.0.1:3000/ > /dev/null && break; sleep 1; done
+          node --test scripts/ilms-hero.test.cjs
+      - name: Upload desktop and mobile hero screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ilms-hero-preview
+          path: review-artifacts/
+          if-no-files-found: ignore
+          retention-days: 14

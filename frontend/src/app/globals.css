@@ -516,12 +516,12 @@ body:has(.auth-page) { overflow: hidden; }
 
 .jari-loader__word {
   position: relative;
-  width: 2.2em;
+  width: 3.14em;
   height: 1.12em;
   font-family: var(--font-jari-serif), Georgia, serif;
   font-size: clamp(4.25rem, 14vw, 6rem);
-  font-weight: 550;
-  letter-spacing: -.075em;
+  font-weight: 660;
+  letter-spacing: -.055em;
   line-height: 1;
 }
 
@@ -538,7 +538,7 @@ body:has(.auth-page) { overflow: hidden; }
 }
 
 .jari-loader__rest {
-  left: .64em;
+  left: .57em;
   opacity: 0;
   clip-path: inset(0 100% 0 0);
   animation: jari-loader-rest 780ms cubic-bezier(.22, .61, .36, 1) 220ms both;
@@ -549,10 +549,11 @@ body:has(.auth-page) { overflow: hidden; }
   color: #718071;
   font-family: var(--font-jari-sans), "Segoe UI", sans-serif;
   font-size: .67rem;
-  font-weight: 600;
-  letter-spacing: .15em;
+  padding-inline: .9rem;
+  font-weight: 400;
+  letter-spacing: .065em;
+  text-align: center;
   opacity: 0;
-  text-transform: uppercase;
   animation: jari-loader-caption 450ms ease-out 650ms both;
 }
 
