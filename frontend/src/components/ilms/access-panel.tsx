@@ -16,7 +16,7 @@ export function AccessPanel({data,session,staff,run}:{data:View;session:IlmsSess
  const [busy,setBusy]=useState(false);
  const [term,setTerm]=useState("");
  const can=session.domainRole==="admin"&&session.permissions?.includes("manage-accounts");
- const canDelegate=session.domainRole==="admin"&&(staff?.permissions.includes("manage-accounts")||staff?.permissions.includes("manage-staff-permissions"));
+ const canDelegate=staff?.mayDelegate;
  const areas=plateauLgas.filter(x=>!session.jurisdiction?.length||session.jurisdiction.includes(x)).map(x=>({value:x,label:x}));
  useEffect(()=>{if(can)void ilmsAuth.listAccounts().then(setAccounts).catch(e=>setError(String(e.message??e)))},[can]);
  async function invite(e:FormEvent<HTMLFormElement>){
