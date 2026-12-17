@@ -14,8 +14,16 @@ function Choice({label,name,options,blank=true}:{label:string;name:string;option
 const simple=(options:readonly string[])=>options.map(x=>({value:x,label:x}));
 function Form({run,action,base={},children,submit,reset=false}:{run:Run;action:string;base?:Input;children:ReactNode;submit:string;reset?:boolean}){
  const [busy,setBusy]=useState(false);
- async function handle(e:FormEvent<HTMLFormElement>){e.preventDefault();if(busy)return;const element=e.currentTarget;const value=Object.fromEntries(Array.from(new FormData(element),([k,v])=>[k,String(v)]));setBusy(true);try{if(await run(action,{...base,...value})&&reset)element.reset()}finally{setBusy(false)}}
- return <form className="ilms-form" onSubmit={handle}>{children}<div><button className="ilms-primary" disabled={busy} type="submit">{busy?"Saving…":submit}</button></div></form>
+ const [error,setError]=useState("");
+ async function handle(e:FormEvent<HTMLFormElement>){e.preventDefault();if(busy)return;const element=e.currentTarget;const fields=new FormData(element);const value=Object.fromEntries(Array.from(fields,([k,v])=>[k,typeof v==="string"?v:""]));setBusy(true);setError("");try{
+  const file=fields.get("caseFile");if(file instanceof File&&file.size){
+   if(file.size>200000||!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type))throw Error("Choose a JPEG, PNG, WebP or PDF under 200 KB.");
+   value.attachment=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error("Could not read this attachment."));reader.onload=()=>resolve(String(reader.result));reader.readAsDataURL(file);});
+   value.attachmentName=file.name;value.attachmentMime=file.type;
+  }
+  if(await run(action,{...base,...value})&&reset)element.reset();
+ }catch(err){setError(err instanceof Error?err.message:"Could not save this form.")}finally{setBusy(false)}}
+ return <form className="ilms-form" onSubmit={handle}>{children}{error&&<p role="alert" className="ilms-warn">{error}</p>}<div><button className="ilms-primary" disabled={busy} type="submit">{busy?"Saving…":submit}</button></div></form>
 }
 const note=(label="Notes")=><label>{label}<textarea name="note" maxLength={1000} required rows={3}/></label>;
 export function HealthPanel({data,ops,run}:{data:View;ops:OperationsView;run:Run}){
@@ -29,6 +37,7 @@ export function HealthPanel({data,ops,run}:{data:View;ops:OperationsView;run:Run
  <Form run={run} action="ops.report" submit="Submit health report" reset>
  <Choice name="animal" label="Animal or group" options={data.animals.filter(a=>a.owner===data.user.id&&a.state==="active").map(a=>({value:a.id,label:a.name}))}/>
  <label>Observed symptoms<textarea required name="detail" maxLength={500} rows={3}/></label>
+ <label>Supporting photo or PDF <span className="font-normal">(optional, up to 200 KB)</span><input type="file" name="caseFile" accept="image/jpeg,image/png,image/webp,application/pdf"/></label>
  <div className="ilms-fields"><label>Number affected<input name="affected" type="number" min={1} required/></label><label>Deaths<input name="deaths" type="number" min={0} defaultValue={0}/></label><label>Onset date<input name="onset" type="date" max={today()} defaultValue={today()} required/></label><Choice name="severity" label="Observed severity" options={simple(["Routine","Urgent"])} blank={false}/></div>
  </Form></Panel>}
  <Panel title={isFarmer?"Your health reports":"Health case queue"}>
@@ -37,10 +46,12 @@ export function HealthPanel({data,ops,run}:{data:View;ops:OperationsView;run:Run
  <div className="ilms-list">{list.map(c=><article key={c.id} id={"case-"+c.id} className="ilms-entry"><header><div><h3>{data.animals.find(a=>a.id===c.animal)?.name??"Livestock health report"}</h3><small>Reference {c.id.slice(0,8).toUpperCase()}</small></div><span className="ilms-tag">{c.stage}</span></header>
  <p>{c.detail}</p>{c.info&&<small>{c.info.affected} affected · {c.info.deaths} deaths · Onset {display(c.info.onset)}</small>}
  {c.priority&&<p className="ilms-warn">Priority review requested. This is not a confirmed diagnosis.</p>}
+ {c.info?.attachment&&<div className="ilms-actions"><a href={c.info.attachment.data} download={c.info.attachment.name}>Download supporting file</a></div>}
  {c.verification&&<p><strong>Assessment:</strong> {c.verification}</p>}
  {c.info?.history.length? <details><summary>Case history ({c.info.history.length})</summary><ol>{c.info.history.map((h,i)=><li key={i}>{display(h.at)} · {h.event}{h.note&&": "+h.note}</li>)}</ol></details>:null}
  {role==="health"&&c.stage==="Submitted"&&<button className="ilms-primary" type="button" onClick={()=>void run("ops.health",{id:c.id,event:"Start review"})}>Start review</button>}
  {role==="health"&&["In review","Referred"].includes(c.stage)&&<details><summary>Review or refer this case</summary><Form run={run} action="ops.health" base={{id:c.id}} submit="Save case update" reset><Choice name="event" label="Case action" options={simple(["Information requested","Professional assessment","Refer to extension","Close report"])}/><label>Extension worker (for referral)<select name="worker"><option value="">Select worker</option>{workers.map(w=><option key={w.value} value={w.value}>{w.label}</option>)}</select></label>{note("Case note")}</Form></details>}
+ {role==="extension"&&c.stage!=="Closed"&&ops.healthOfficers.length>0&&<details><summary>Refer to animal health officer</summary><Form run={run} action="ops.health" base={{id:c.id,event:"Refer to animal health"}} submit="Send referral" reset><Choice name="reviewer" label="Animal health officer" options={ops.healthOfficers.map(x=>({value:x.id,label:x.name}))}/>{note("Reason for referral")}</Form></details>}
  {role==="extension"&&c.stage!=="Closed"&&<details><summary>Record field observation</summary><Form run={run} action="ops.health" base={{id:c.id,event:"Field observation"}} submit="Save observation" reset>{note("Field observation")}</Form></details>}
  {isFarmer&&c.stage!=="Closed"&&c.info?.history.some(h=>h.event==="Information requested")&&<details><summary>Respond to information request</summary><Form run={run} action="ops.health" base={{id:c.id,event:"Farmer response"}} submit="Send response" reset>{note("Additional information")}</Form></details>}
  </article>)}</div></Panel>
@@ -69,7 +80,7 @@ export function ExtensionPanel({data,ops,run}:{data:View;ops:OperationsView;run:
  const workers=data.users.filter(x=>x.role==="extension"&&x.area===data.user.area).map(x=>({value:x.id,label:x.name}));
  const farms=data.users.filter(x=>x.role==="farmer"&&x.area===data.user.area&&(role!=="extension"||ops.assignments[x.id]===data.user.id));
  const [q,setQ]=useState("");
- return <div className="ilms-stack">{farmer&&<Panel title="Request assistance" description={ops.assigned?"Assigned officer: "+ops.assigned:"The extension team will route your request."}><Form run={run} action="ops.support" submit="Send request" reset><Choice label="Category" name="category" options={simple(assistanceCategories)}/><label>How can we help?<textarea name="detail" rows={3} required maxLength={1000}/></label></Form><div className="ilms-actions"><Link href="/workspace/messages">Messages</Link>{role==="farmer"&&<Link href="/workspace/health">Report illness</Link>}</div></Panel>}
+ return <div className="ilms-stack">{farmer&&<Panel title="Request assistance" description={ops.assigned?"Assigned officer: "+ops.assigned:"The extension team will route your request."}><Form run={run} action="ops.support" submit="Send request" reset><Choice label="Category" name="category" options={simple(assistanceCategories)}/><label>How can we help?<textarea name="detail" rows={3} required maxLength={1000}/></label></Form><div className="ilms-actions"><Link href="/workspace/messages">Messages</Link>{role==="farmer"&&<><Link href="/workspace/health">Report illness</Link><Link href="/workspace/vet-directory">Find a vet</Link></>}</div></Panel>}
  {["coordinator","extension","supervisor"].includes(role)&&<Panel title={role==="extension"?"Assigned farmers":"Farmers and assignments"}><label className="ilms-search">Find a farmer<input value={q} onChange={e=>setQ(e.target.value)} type="search" placeholder="Search name or farm"/></label>
  {!farms.length&&<Empty>No farmers in your current assignment.</Empty>}
  <div className="ilms-list">{farms.filter(f=>(f.name+" "+f.farm).toLowerCase().includes(q.toLowerCase())).map(f=><article key={f.id} className="ilms-entry"><header><div><h3>{f.name}</h3><small>{f.farm} · {f.area}</small></div>{ops.verified[f.id]&&<span className="ilms-tag">Verified</span>}</header>
@@ -77,6 +88,9 @@ export function ExtensionPanel({data,ops,run}:{data:View;ops:OperationsView;run:
  {role==="coordinator"&&<details><summary>Assign extension worker</summary><Form run={run} action="assign" base={{farmer:f.id}} submit="Save assignment"><Choice label="Worker" name="worker" options={workers}/></Form></details>}
  {role==="extension"&&<details><summary>Assist with recording livestock</summary><Form run={run} action="ops.assist" base={{farmer:f.id,kind:"animal",mode:"Group"}} submit="Register group" reset><label>Group name<input name="name" required/></label><Choice label="Species" name="species" options={simple(speciesList)}/><label>Animal count<input name="quantity" type="number" min={1} required/></label></Form><Form run={run} action="ops.assist" base={{farmer:f.id,kind:"record"}} submit="Save assisted observation" reset><Choice name="animal" label="Animal or group" options={data.animals.filter(a=>a.owner===f.id&&a.state==="active").map(a=>({value:a.id,label:a.name}))}/><Choice label="Record kind" name="activityKind" options={simple(["Production","Vaccination","Medication"])}/><label>Quantity<input name="quantity" type="number" min={1} required/></label>{note("Observation")}</Form></details>}
  </article>)}</div></Panel>}
+ {role==="extension"&&<Panel title="Assisted onboarding" description="Prepare an intake during a visit. The farmer registers in their own account; link that registration after assignment.">
+ <Form run={run} action="ops.intake" submit="Save intake" reset><div className="ilms-fields"><label>Farmer name<input name="name" maxLength={100} required/></label><label>Farm name<input name="farm" maxLength={100} required/></label><label>Livestock species<input name="species" maxLength={120} required/></label></div></Form>
+ <div className="ilms-list">{ops.intakes.map(x=><article key={x.id} className="ilms-entry"><header><h3>{x.name} · {x.farm}</h3><span className="ilms-tag">{x.stage}</span></header><small>{x.species} · {display(x.date)}</small>{x.stage==="Awaiting farmer"&&farms.length>0&&<Form run={run} action="ops.intakeComplete" base={{id:x.id}} submit="Link completed registration"><Choice name="farmer" label="Assigned farmer account" options={farms.map(f=>({value:f.id,label:f.name+" · "+f.farm}))}/></Form>}</article>)}</div></Panel>}
  <Panel title={farmer?"Your support requests":"Support and field visits"}>{!ops.requests.length&&<Empty>No support requests to show.</Empty>}<div className="ilms-list">{ops.requests.map(r=><article key={r.id} id={"request-"+r.id} className="ilms-entry"><header><h3>{r.info?.category??"Assistance request"}</h3><span className="ilms-tag">{r.info?.stage??r.state}</span></header><p>{r.detail}</p>{r.info?.due&&<small>Scheduled visit: {display(r.info.due)}</small>}{r.note&&<p>{r.note}</p>}
  {r.info?.history.length?<details><summary>Request history</summary><ol>{r.info.history.map((h,i)=><li key={i}>{display(h.at)} · {h.event}{h.note&&": "+h.note}</li>)}</ol></details>:null}
  {farmer&&r.info?.stage==="Awaiting farmer response"&&<Form run={run} action="ops.request" base={{id:r.id,event:"Reply"}} submit="Send reply" reset>{note("Reply")}</Form>}
@@ -102,4 +116,26 @@ export function overviewRows(data:View,ops:OperationsView){
  if(data.user.role==="security")return [{title:"Open incidents",count:data.incidents.filter(i=>i.state==="Open").length,icon:ShieldCheck,href:"tracking"},{title:"Authorized devices",count:data.devices.length,icon:ClipboardList,href:"tracking"}];
  if(data.user.role==="value")return [{title:"Available livestock",count:data.listings.filter(i=>i.resource==="Livestock"&&i.available).length,icon:ClipboardList,href:"market"},{title:"Exchange requests",count:data.exchanges.length,icon:Mail,href:"exchange"}];
  return [{title:"Active accounts",count:data.users.filter(u=>u.enabled).length,icon:Users,href:"access"},{title:"Audit entries",count:data.audit.length,icon:ClipboardList,href:"access"}];
+}
+
+export function FieldActivityPanel({data,ops,run}:{data:View;ops:OperationsView;run:Run}){
+ const [status,setStatus]=useState("Open");
+ const farmers=data.users.filter(x=>x.role==="farmer"&&ops.assignments[x.id]===data.user.id);
+ const due=ops.requests.filter(x=>x.info?.due).sort((a,b)=>(a.info?.due??"").localeCompare(b.info?.due??""));
+ const tasks=ops.tasks.filter(x=>status==="All"||!x.done).sort((a,b)=>a.due.localeCompare(b.due));
+ return <div className="ilms-stack"><Panel title="Scheduled field visits">
+ {!due.length&&<Empty>No visits are scheduled.</Empty>}<div className="ilms-list">{due.map(x=><article key={x.id} className="ilms-entry"><header><h3>{data.users.find(f=>f.id===x.owner)?.farm||"Farm visit"}</h3><span className="ilms-tag">{x.info?.stage}</span></header><small>{display(x.info?.due??"")}</small><p>{x.detail}</p><Link href={"/workspace/support#request-"+x.id}>Open visit record</Link></article>)}</div></Panel>
+ <Panel title="Follow-up tasks">{data.user.role==="extension"&&farmers.length>0&&<Form run={run} action="ops.fieldTask" submit="Add follow-up" reset><div className="ilms-fields"><Choice name="farmer" label="Assigned farmer" options={farmers.map(f=>({value:f.id,label:f.name}))}/><label>Task<input name="title" maxLength={120} required/></label><label>Due date<input name="due" type="date" min={today()} required/></label></div></Form>}
+ <div className="ilms-actions">{["Open","All"].map(x=><button key={x} type="button" className={status===x?"ilms-primary":"ilms-secondary"} aria-pressed={status===x} onClick={()=>setStatus(x)}>{x} tasks</button>)}</div>
+ {!tasks.length&&<Empty>No matching follow-ups.</Empty>}<div className="ilms-list">{tasks.map(x=><article key={x.id} className="ilms-entry"><header><h3>{x.title}</h3><span className="ilms-tag">{x.done?"Completed":x.due<today()?"Overdue":"Open"}</span></header><small>{data.users.find(f=>f.id===x.farmer)?.name??"Assigned farmer"} · Due {display(x.due)}</small>{x.outcome&&<p>{x.outcome}</p>}{!x.done&&x.worker===data.user.id&&<Form run={run} action="ops.fieldComplete" base={{id:x.id}} submit="Complete follow-up">{note("Outcome")}</Form>}</article>)}</div></Panel></div>
+}
+export function VeterinaryDirectoryPanel({data,ops,run}:{data:View;ops:OperationsView;run:Run}){
+ const [search,setSearch]=useState("");
+ const role=data.user.role;
+ const entries=ops.vets.filter(x=>(x.name+" "+x.practice+" "+x.area).toLowerCase().includes(search.trim().toLowerCase()));
+ return <div className="ilms-stack">{role==="health"&&<Panel title="Submit practitioner for verification" description="A supervisor must review the credential before the practitioner appears in the public directory.">
+ <Form run={run} action="ops.vetSubmit" submit="Submit for verification" reset><div className="ilms-fields"><label>Professional name<input name="name" maxLength={100} required/></label><label>Practice name<input name="practice" maxLength={120} required/></label><label>Credential reference<input name="credential" maxLength={80} required/></label><label>Approved contact number<input type="tel" name="contact" maxLength={28} required/></label></div></Form></Panel>}
+ <Panel title={role==="supervisor"?"Veterinary credential review":"Veterinary directory"} description={role==="supervisor"?"Confirm the reference against an approved register before marking it verified.":"Find verified practices in your area. The directory does not diagnose or dispatch emergencies."}>
+ <label className="ilms-search">Find a practice<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search by name, practice or area"/></label>
+ {!entries.length&&<Empty>No matching practitioners.</Empty>}<div className="ilms-list">{entries.map(x=><article key={x.id} className="ilms-entry"><header><h3>{x.name}</h3><span className="ilms-tag">{x.status}</span></header><p>{x.practice} · {x.area}</p>{x.credential&&<small>Credential: {x.credential}</small>}{x.review&&<small>{x.review}</small>}{x.status==="Verified"&&<div className="ilms-actions"><a href={"tel:"+x.contact.replace(/[^+0-9]/g,"")}>Call {x.contact}</a></div>}{role==="supervisor"&&x.status==="Pending"&&<Form run={run} action="ops.vetReview" base={{id:x.id}} submit="Record decision"><Choice name="status" label="Credential decision" options={simple(["Verified","Declined"])}/>{note("Review note")}</Form>}</article>)}</div></Panel></div>
 }
