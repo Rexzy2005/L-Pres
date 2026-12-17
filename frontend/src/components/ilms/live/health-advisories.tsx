@@ -65,7 +65,7 @@ export function AdvisoryWorkspace({actor}:{actor:LiveActor}){
  return <div className="ilms-stack">
   {actor.role==="health"&&<HPanel heading="Draft an official advisory" description="Use an attributable official source. A supervisor must review and approve the draft before anyone receives it.">
    <Result query={species}>{choices=><HForm label="Save draft" clear onComplete={refresh} onSend={f=>action("/advisories",advisoryForm(f))}>
-    <AdvisoryFields species={choices} district={actor.district}/>
+    <AdvisoryFields species={choices} district={actor.lga}/>
    </HForm>}</Result>
   </HPanel>}
   {selected&&<HPanel heading="Advisory details">

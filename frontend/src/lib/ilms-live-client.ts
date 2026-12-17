@@ -19,7 +19,9 @@ function json(path:string,method:Method,data?:unknown){
 function renew(){
   if(!pendingRefresh){
     const action=async()=>{const r=await json("/auth/refresh","POST");return r.ok;};
-    pendingRefresh=(typeof navigator!=="undefined"&&navigator.locks?navigator.locks.request("ilms-session-refresh",action):action()).finally(()=>{
+    const withLock=async():Promise<boolean> => typeof navigator!=="undefined"&&navigator.locks
+      ? await navigator.locks.request("ilms-session-refresh",action) : await action();
+    pendingRefresh=withLock().finally(()=>{
       pendingRefresh=undefined;
     });
   }

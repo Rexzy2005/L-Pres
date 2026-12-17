@@ -52,7 +52,7 @@ export function CaseWorkspace({actor}:{actor:LiveActor}){
   {role==="health"&&<details className="ilms-card"><summary>Configure case review flags</summary>
     <HForm label="Save thresholds" onSend={form=>action("/health/risk-rules/"+encodeURIComponent(txt(form,"district")),{
       affected_threshold:Number(txt(form,"affected")),mortality_threshold:Number(txt(form,"mortality"))},"PUT")}>
-      <District district={actor.district}/><div className="ilms-fields">
+      <District district={actor.lga}/><div className="ilms-fields">
       <label>Affected count threshold<input name="affected" type="number" min={1} max={1000000} required/></label>
       <label>Reported mortality threshold<input name="mortality" type="number" min={1} max={1000000} required/></label></div>
       <p className="ilms-muted">These flags prioritize review and do not establish a diagnosis.</p>
@@ -140,7 +140,7 @@ export function VeterinaryDirectory({actor}:{actor:LiveActor}){
     district:txt(f,"district"),name:txt(f,"name"),practice:txt(f,"practice"),credential_reference:txt(f,"credential"),
     public_contact:txt(f,"contact"),user_id:optional(f,"user_id"),
    })}>
-    <District district={actor.district}/><div className="ilms-fields"><label>Professional name<input name="name" minLength={3} maxLength={160} required/></label>
+    <District district={actor.lga}/><div className="ilms-fields"><label>Professional name<input name="name" minLength={3} maxLength={160} required/></label>
     <label>Practice name<input name="practice" minLength={3} maxLength={160} required/></label>
     <label>Credential reference<input name="credential" minLength={3} maxLength={200} required/></label>
     <label>Approved public contact<input name="contact" minLength={3} maxLength={180} required/></label>

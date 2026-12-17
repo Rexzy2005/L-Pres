@@ -26,7 +26,7 @@ function Assignments({actor}:{actor:LiveActor}){
   {actor.role==="coordinator"&&<HForm label="Save district assignment" onComplete={()=>setVersion(x=>x+1)} onSend={f=>action("/extension/assignments",{
     district:txt(f,"district"),farmer_id:txt(f,"farmer_id"),worker_id:txt(f,"worker_id"),
   })}>
-   <District district={actor.district}/><div className="ilms-fields"><AccountId name="farmer_id" label="Farmer account ID"/><AccountId name="worker_id" label="Extension worker account ID"/></div>
+   <District district={actor.lga}/><div className="ilms-fields"><AccountId name="farmer_id" label="Farmer account ID"/><AccountId name="worker_id" label="Extension worker account ID"/></div>
   </HForm>}
   <Result query={query}>{data=><>{data.items.length===0&&<NoRows>No active assignments are recorded.</NoRows>}
    <div className="ilms-list">{data.items.map(item=><article className="ilms-entry" key={item.id}>
@@ -51,7 +51,7 @@ function SupportPanel({actor}:{actor:LiveActor}){
   <HForm clear label="Submit support request" onComplete={refresh} onSend={f=>action("/extension/requests",{
     district:txt(f,"district"),category:txt(f,"category"),description:txt(f,"description"),
   })}>
-   <div className="ilms-fields"><District district={actor.district}/><Choice name="category" label="Assistance category" values={["records","livestock","health","market","other"]}/></div>
+   <div className="ilms-fields"><District district={actor.lga}/><Choice name="category" label="Assistance category" values={["records","livestock","health","market","other"]}/></div>
    <label>How can the extension team help?<textarea name="description" rows={3} minLength={5} maxLength={2000} required/></label>
   </HForm>
  </HPanel>}
@@ -162,7 +162,7 @@ function ExtensionResources({actor}:{actor:LiveActor}){
     district:txt(f,"district"),kind:txt(f,"kind"),title:txt(f,"title"),description:txt(f,"description"),source_reference:txt(f,"source"),
     scheduled_at:txt(f,"scheduled_at")?isoDate(f,"scheduled_at"):undefined,
    })}>
-    <div className="ilms-fields"><District district={actor.district}/>
+    <div className="ilms-fields"><District district={actor.lga}/>
      <Select name="kind" label="Resource type" value={kind} onValueChange={setKind} required options={[{value:"guide",label:"Guide"},{value:"workshop",label:"Workshop"}]}/>
      <label>Resource title<input name="title" minLength={3} maxLength={180} required/></label>
      <label>Official source reference<input name="source" minLength={3} maxLength={500} required/></label>
