@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -6,6 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.config import settings
 from app.api.v1.router import api_router
 from app.database.session import engine
+from app.ilms.schema import schema_ready
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -29,7 +30,7 @@ app.include_router(api_router, prefix=settings.API_V1_STR)
 @app.get(f"{settings.API_V1_STR}/")
 def root_info():
     return {
-        "message": "JARI Backend API is running",
+        "message": f"{settings.PROJECT_NAME} API is running",
         "status": "online",
         "version": "0.1.0",
         "docs_url": "/docs",
@@ -46,3 +47,29 @@ def health_check():
     except SQLAlchemyError:
         raise HTTPException(status_code=503, detail="Database unavailable") from None
     return {"status": "ok", "database": "ok"}
+
+
+@app.get("/live", include_in_schema=False)
+def liveness():
+    return {"status": "ok"}
+
+
+@app.get("/ready")
+def readiness():
+    try:
+        with engine.connect() as connection:
+            if not schema_ready(connection):
+                raise HTTPException(status_code=503, detail="Database schema not ready")
+    except SQLAlchemyError:
+        raise HTTPException(status_code=503, detail="Database unavailable") from None
+    return {"status": "ready"}
+
+
+@app.middleware("http")
+async def prevent_workspace_response_caching(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path == f"{settings.API_V1_STR}/ilms" or path.startswith(f"{settings.API_V1_STR}/ilms/"):
+        response.headers["Cache-Control"] = "private, no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+    return response

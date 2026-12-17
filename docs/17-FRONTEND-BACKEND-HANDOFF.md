@@ -1,6 +1,6 @@
 # ILMS screen-to-service handoff
 
-The product routes below run against the browser-backed adapters in this branch. Operation names are frontend contracts, not endpoints that already exist. Keep the screens and replace adapters when the backend is ready. Use synthetic data until server enforcement, persistence and delivery have been verified.
+The deployed product routes still run against the browser-backed adapters. The table names operations in those adapters. Use the [server endpoint matrix](10-API-DOCUMENTATION.md) for equivalence and handoff changes. Keep the screens and replace adapters when the backend is ready. Use synthetic data until server enforcement, persistence and delivery have been verified.
 
 | Screen group | Product routes | Adapter or operation surface | Server boundary |
 | --- | --- | --- | --- |

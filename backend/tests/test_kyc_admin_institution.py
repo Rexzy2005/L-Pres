@@ -1,7 +1,7 @@
 import uuid
 import pytest
 from app.models.user import User
-from app.services.auth import AuthService
+from app.core.security import get_password_hash
 from app.shared.enums import UserRole, AccountStatus
 
 
@@ -36,7 +36,7 @@ def setup_admin(client, db_session, phone="08099999999", full_name="Platform Adm
     admin = User(
         full_name=full_name,
         phone=phone,
-        hashed_password=AuthService.hash_password("adminpassword123"),
+        hashed_password=get_password_hash("adminpassword123"),
         role=UserRole.ADMIN,
         status=AccountStatus.ACTIVE
     )
@@ -56,7 +56,7 @@ def setup_institutional_user(client, db_session, phone="08088888888", full_name=
     inst_user = User(
         full_name=full_name,
         phone=phone,
-        hashed_password=AuthService.hash_password("instpass123"),
+        hashed_password=get_password_hash("instpass123"),
         role=UserRole.INSTITUTIONAL_USER,
         status=AccountStatus.ACTIVE
     )
@@ -77,9 +77,10 @@ def setup_institutional_user(client, db_session, phone="08088888888", full_name=
 def test_farmer_kyc_submission_and_duplicate_guard(client):
     headers, farm = setup_farmer(client, "08011111111", "Musa Plateau")
 
-    # Initial get -> 404
+    # Before submission the current application is null.
     get_res = client.get("/api/v1/kyc/me", headers=headers)
-    assert get_res.status_code == 404
+    assert get_res.status_code == 200
+    assert get_res.json() is None
 
     # Submit KYC
     submit_res = client.post("/api/v1/kyc/submit", json={
@@ -256,7 +257,7 @@ def test_risk_scoring_and_assessment(client, db_session):
     admin_headers, admin = setup_admin(client, db_session, "08099990003")
 
     # Register institution profile
-    client.post("/api/v1/institution/profile", json={
+    institution = client.post("/api/v1/institution/profile", json={
         "organisation_name": "Leadway Poultry Insurance",
         "organisation_type": "Insurance Provider",
         "cac_registration_number": "RC-112233",
@@ -264,6 +265,11 @@ def test_risk_scoring_and_assessment(client, db_session):
         "official_phone": "08066666666",
         "categories": ["Insurance Provider"]
     }, headers=inst_headers)
+    assert institution.status_code == 201
+    approval = client.post(f"/api/v1/admin/verifications/{institution.json()['id']}/review", json={
+        "status": "approved", "review_note": "Institution verified for the test portfolio."
+    }, headers=admin_headers)
+    assert approval.status_code == 200
 
     # Setup poultry house & flock
     house = client.post("/api/v1/houses", json={"name": "House Alpha", "capacity": 2000}, headers=farmer_headers).json()
@@ -275,27 +281,22 @@ def test_risk_scoring_and_assessment(client, db_session):
     }, headers=farmer_headers).json()
 
     # Add operations: feed purchase, vaccination record, and minor mortality
-    client.post("/api/v1/feed/purchases", json={
-        "date": "2026-10-10",
-        "feed_type": "Broiler Starter",
-        "quantity_bags": 20,
-        "cost": 150000.0
+    purchase = client.post("/api/v1/feed/purchases", json={
+        "date": "2026-10-10", "feed_type": "Broiler Starter", "brand": "CI Test Feed",
+        "quantity": 20, "unit": "bags", "amount": 150000.0
     }, headers=farmer_headers)
+    assert purchase.status_code == 201
 
-    client.post("/api/v1/health/vaccinations", json={
-        "flock_id": flock["id"],
-        "vaccine_name": "Gumboro",
-        "date_administered": "2026-10-12",
-        "dosage": "1 dose per bird"
+    vaccination = client.post("/api/v1/health/vaccinations", json={
+        "flock_id": flock["id"], "vaccine": "Gumboro", "date": "2026-10-12", "birds": 1000
     }, headers=farmer_headers)
+    assert vaccination.status_code == 201
 
-    client.post("/api/v1/health/incidents", json={
-        "flock_id": flock["id"],
-        "incident_date": "2026-10-14",
-        "title": "Minor heat stress",
-        "severity": "Mild",
-        "mortality_count": 10
+    incident = client.post("/api/v1/health/incidents", json={
+        "flock_id": flock["id"], "date": "2026-10-14", "symptoms": "Minor heat stress",
+        "affected_birds": 20, "birds_lost": 10
     }, headers=farmer_headers)
+    assert incident.status_code == 201
 
     # Approve KYC
     kyc_res = client.post("/api/v1/kyc/submit", json={
@@ -311,12 +312,17 @@ def test_risk_scoring_and_assessment(client, db_session):
 
     # Compute risk profile
     farm_id = farm["id"]
+    link = client.post(f"/api/v1/institution/farms/{farm_id}/grant-access", headers=inst_headers)
+    assert link.status_code == 200
     risk_res = client.get(f"/api/v1/institution/farms/{farm_id}/risk-profile", headers=inst_headers)
     assert risk_res.status_code == 200
     risk = risk_res.json()
     assert risk["total_birds"] == 990  # 1000 - 10 mortality
     assert risk["mortality_rate_percent"] == 1.0  # 10 / 1000 = 1.0%
-    assert risk["risk_score"] >= 75.0
+    assert risk["feed_records_count"] == 1
+    assert risk["vaccination_records_count"] == 1
+    assert risk["health_records_count"] == 1
+    assert risk["risk_score"] == 95.0  # Deduct five points for the only missing records category: financials.
     assert risk["risk_band"] == "Low Risk"
     assert len(risk["signals"]) == 5
 

@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 from typing import List, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import select, and_
@@ -97,7 +98,7 @@ class FlockService:
             type=FlockMovementType.INITIAL_STOCKING,
             direction=MovementDirection.INFLOW,
             quantity=data.initial_birds,
-            date=data.acquisition_date or datetime.utcnow().strftime("%Y-%m-%d"),
+            date=data.acquisition_date or datetime.now(timezone.utc).date().isoformat(),
             reason="Opening bird count for newly registered flock",
             destination_house=house.name,
             created_by=user.id,
@@ -112,7 +113,9 @@ class FlockService:
         db: Session,
         farm: Farm,
         user: User,
-        data: FlockMovementCreate
+        data: FlockMovementCreate,
+        *,
+        commit: bool = True,
     ) -> FlockMovement:
         flock = FlockService.get_flock_by_id(db, data.flock_id)
         if not flock or flock.farm_id != farm.id:
@@ -173,8 +176,11 @@ class FlockService:
             created_by=user.id,
         )
         db.add(movement)
-        db.commit()
-        db.refresh(movement)
+        if commit:
+            db.commit()
+            db.refresh(movement)
+        else:
+            db.flush()
         return movement
 
     @staticmethod

@@ -43,7 +43,8 @@ class Settings(BaseSettings):
 
     ENVIRONMENT: Literal["development", "test", "production"] = "development"
     API_V1_STR: str = "/api/v1"
-    PROJECT_NAME: str = "JARI Backend API"
+    PROJECT_NAME: str = "L-PRES Integrated Livestock Management System"
+    ENABLE_LEGACY_API: bool | None = None
     SECRET_KEY: SecretStr = SecretStr("local-development-only-change-before-deploying")
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
     ALGORITHM: str = "HS256"

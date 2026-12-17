@@ -8,7 +8,10 @@ from alembic import context
 
 from app.core.config import settings
 from app.database.base import Base
-import app.models  # Ensures all models (User, etc.) are imported and registered on Base.metadata
+import app.models  # Register legacy tables on the shared metadata.
+from app.ilms import gps_models, identity_models, records_models, trade_models
+from app.ilms.health import models as health_models
+from app.ilms.comms import messaging as message_models, notifications as notification_models, storage as file_models
 
 config = context.config
 
@@ -41,6 +44,13 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
+    supplied_connection = config.attributes.get("connection")
+    if supplied_connection is not None:
+        context.configure(connection=supplied_connection, target_metadata=target_metadata, version_table_col_type=sa.String(128))
+        with context.begin_transaction():
+            context.run_migrations()
+        return
+
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",

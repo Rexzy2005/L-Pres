@@ -121,10 +121,7 @@ def delete_health_incident(
 ):
     farm = _get_farmer_farm(db, current_user)
     try:
-        removed = HealthService.delete_incident(db, farm=farm, user=current_user, incident_id=id)
-        resp = HealthIncidentResponse.model_validate(removed)
-        resp.flock_name = removed.flock.name if removed.flock else None
-        return resp
+        return HealthService.delete_incident(db, farm=farm, user=current_user, incident_id=id)
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

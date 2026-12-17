@@ -35,7 +35,9 @@ docs/                  Architecture notes, runbooks, and development plans
 scripts/               Deployment, SSL certificate, diagnostics, and test scripts
 ```
 
-> **Note on current data flow:** Many frontend farmer and institution workflows currently run on browser-local simulated data (`localStorage`). The FastAPI backend and PostgreSQL schema provide API routes for authentication, farms, housing, flocks, feed, production, health, finances, KYC, documents, admin, and institutions.
+> **Current data flow:** The Vercel frontend still uses browser-local review data. The parallel FastAPI ILMS API uses PostgreSQL and Alembic and is not yet wired into the frontend. Existing poultry routes and records are retained. Do not enter operational farmer data in the review frontend.
+
+**Backend handoff:** [progress](progress.md), [API and frontend service matrix](docs/10-API-DOCUMENTATION.md), [PostgreSQL schema](docs/09-DATABASE-SCHEMA.md), and [Render/Neon rollout](docs/17-DEPLOYMENT-AND-HANDOVER.md). For ILMS review, run verification through GitHub Actions only; the local instructions below describe legacy development and are not required for CI or deployment. Do not run migrations against Neon or deploy Render without separate approval.
 
 ---
 
