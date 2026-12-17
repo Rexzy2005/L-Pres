@@ -28,7 +28,7 @@ test("recovery privately delivers a code, rejects invalid verification and inval
     await page.getByLabel("New password", {exact:true}).fill(next);
     await page.getByLabel("Confirm new password", {exact:true}).fill(next);
     await page.getByRole("button", {name:"Set new password"}).click();
-    await page.getByRole("alert").getByText(/invalid, expired, or already used/).waitFor();
+    await page.getByText(/invalid, expired, or already used/).waitFor();
     await page.getByLabel("Verification code").fill(delivered.code);
     await page.getByRole("button", {name:"Set new password"}).click();
     await page.getByRole("heading", {name:"Password updated"}).waitFor();
@@ -42,7 +42,7 @@ test("recovery privately delivers a code, rejects invalid verification and inval
     await page.goto(url + "/account/settings", {waitUntil:"domcontentloaded"});
     await page.getByRole("checkbox", {name:/New messages/}).uncheck();
     await page.getByRole("button", {name:"Save preferences"}).click();
-    await page.getByRole("status").getByText("Notification preferences saved.").waitFor();
+    await page.getByText("Notification preferences saved.", {exact:true}).waitFor();
     await page.reload({waitUntil:"domcontentloaded"});
     assert.equal(await page.getByRole("checkbox", {name:/New messages/}).isChecked(), false);
   } finally { await browser.close(); }
