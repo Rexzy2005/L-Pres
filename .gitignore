@@ -1,4 +1,8 @@
-# Environment variables
+# Environment variables and private CLI linkage
+.neon
+.env.*
+!.env.example
+!.env.production.example
 .env
 .env.local
 .env.*.local

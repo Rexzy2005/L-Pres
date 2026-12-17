@@ -1192,6 +1192,8 @@ The detailed testing strategy and test matrix must be maintained separately.
 
 ## 25. Deployment Environments
 
+Approved deployment direction: Vercel frontend, Render FastAPI backend, Neon PostgreSQL, Neon Object Storage, and GitHub Actions. Neon Realtime remains conditional on security and technical suitability. Render holds database credentials as backend-only environment variables; Vercel uses the authorized HTTPS API origin, never a database credential. See [Neon infrastructure and deployment](18-NEON-INFRASTRUCTURE.md).
+
 Maintain clear separation between:
 
 - Local development.

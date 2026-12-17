@@ -19,6 +19,12 @@ Last updated: 17 December 2026 (WAT)
 
 Vercel production builds from `main`. The deployment at `6a65980` was verified **Ready** and included the workspace profile fix and the first outbreak-warning slide. PR #9 updates both places where Early Disease Alerts are explained.
 
+## Backend infrastructure preparation
+
+- Approved: Vercel frontend, Render FastAPI, Neon PostgreSQL and Object Storage, GitHub Actions. Neon Realtime requires a fit and authorization review.
+- Configured in this change: environment-based Neon runtime URI and a separate direct Alembic URI, TLS safeguards, and a GitHub Actions configuration workflow. No change to the frontend, auth stack or Render Blueprint.
+- The existing Neon project must be authenticated for the Codex workspace link. Live CI verification needs a protected non-production secret. No backend deployment or production migration is in scope. See [Neon infrastructure](docs/18-NEON-INFRASTRUCTURE.md).
+
 ## Pending integration
 
 - **Live tracking:** Confirm the device model, transport, and sample telemetry with the hardware team. Verify the latest fix, timestamps, and no-signal behavior with one physical device before expanding the rollout.

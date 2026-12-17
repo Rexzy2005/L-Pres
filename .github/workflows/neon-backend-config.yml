@@ -1,0 +1,62 @@
+name: Neon backend configuration
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/neon-backend-config.yml"
+      - "backend/.env*.example"
+      - "backend/app/core/config.py"
+      - "backend/alembic/env.py"
+      - "backend/scripts/check_neon_connection.py"
+      - "backend/tests_config/**"
+      - "backend/requirements.txt"
+  workflow_dispatch:
+    inputs:
+      verify_live_connection:
+        type: boolean
+        default: false
+        description: Run only a read-only SELECT 1 against the isolated Neon CI database
+
+permissions:
+  contents: read
+
+jobs:
+  configuration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - name: Validate database settings with synthetic URLs
+        run: python -m unittest discover -s tests_config -v
+
+  neon-connectivity:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.verify_live_connection
+    needs: configuration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: neon-ci
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - name: Verify an isolated Neon connection without schema changes
+        env:
+          NEON_CI_DATABASE_URL: ${{ secrets.NEON_CI_DATABASE_URL }}
+        run: python -m scripts.check_neon_connection
