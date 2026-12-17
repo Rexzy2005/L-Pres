@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type InputHTMLAttributes } from "react";
-import { getIlmsSession, ilmsEntry } from "@/lib/ilms-auth";
+import { ilmsEntry } from "@/lib/ilms-auth";
+import { getRouteSession } from "@/lib/ilms-live-auth";
 
 export const fieldClass = "min-h-12 min-w-0 w-full rounded-xl border border-[#c3cdbf] bg-white px-3.5 py-2.5 text-base text-[#20291f] placeholder:text-[#657664] focus:border-[#2d6447] focus:outline-2 focus:outline-[#2d6447] disabled:cursor-not-allowed disabled:bg-[#f4f5ef] disabled:opacity-70 read-only:bg-[#f4f5ef]";
 export const actionClass = "inline-flex min-h-11 items-center justify-center rounded-lg bg-[#244b35] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#193d2b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244b35] disabled:opacity-60";
@@ -34,8 +35,13 @@ export function PrivacyAgreement() {
 export function useRedirectSignedIn() {
   const router = useRouter();
   useEffect(() => {
-    const session = getIlmsSession();
-    if (session) router.replace(ilmsEntry(session));
+    let cancelled = false;
+    // Public forms still let the user try signing in when the initial check
+    // is unavailable; the submit handler surfaces any real service error.
+    void getRouteSession().then(session => {
+      if (!cancelled && session) router.replace(ilmsEntry(session));
+    }).catch(() => {});
+    return () => { cancelled = true; };
   }, [router]);
   return router;
 }

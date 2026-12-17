@@ -145,3 +145,25 @@ def test_partner_sees_only_published_market_stock_and_partial_sale_posts_once(db
     assert get_listing(listing["id"],partner,db)["available"]==D(2)
     financial=db.execute(select(IlmsFinancialEntry).where(IlmsFinancialEntry.record_id==result["record_id"])).scalar_one()
     assert (financial.amount,financial.settled)==(D(100),D(30))
+
+
+def test_engagement_link_lookup_does_not_widen_relationship_scope(db_session):
+    from app.ilms.trade import list_engagements
+
+    db = db_session
+    owner = account(db, "crop")
+    requester = account(db, "farmer")
+    unrelated = account(db, "farmer")
+    outside_officer = account(db, "supervisor", "Jos South")
+    listing_id = feed(db, owner)
+    other_listing_id = feed(db, owner)
+    target = request_engagement(listing_id, EngagementBody(quantity=D(2)), requester, db)
+    request_engagement(other_listing_id, EngagementBody(quantity=D(1)), requester, db)
+
+    def lookup(actor):
+        return list_engagements(engagement_id=target["id"], limit=30, offset=0, actor=actor, db=db)["items"]
+
+    assert [item["id"] for item in lookup(owner)] == [target["id"]]
+    assert [item["id"] for item in lookup(requester)] == [target["id"]]
+    assert lookup(unrelated) == []
+    assert lookup(outside_officer) == []

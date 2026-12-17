@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { ilmsAuth, ilmsNotificationPreferences, type IlmsNotificationPreferences,type IlmsSession } from "@/lib/ilms-auth";
+import { ilmsNotificationPreferences, type IlmsNotificationPreferences,type IlmsSession } from "@/lib/ilms-auth";
+import { ilmsRouteAuth } from "@/lib/ilms-live-auth";
 import { actionClass, AuthError, errorMessage, linkClass } from "@/app/(auth)/auth-fields";
 
 const categories: { key: keyof IlmsNotificationPreferences; title: string; details: string }[] = [
@@ -24,7 +25,7 @@ export function PreferencePanel({account,onChange}:{account:IlmsSession;onChange
     event.preventDefault();
     setBusy(true); setError(""); setNotice("");
     try {
-      setPreferences(ilmsNotificationPreferences(await ilmsAuth.updateNotificationPreferences(preferences)));
+      setPreferences(ilmsNotificationPreferences(await ilmsRouteAuth.updateNotificationPreferences(preferences)));
       await onChange();
       setNotice("Notification preferences saved.");
     } catch (cause) { setError(errorMessage(cause)); }

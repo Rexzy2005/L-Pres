@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { farmerPreviewEnabled } from "@/lib/farmer-preview-config";
 
 export function middleware(request:NextRequest) {
-  if(!farmerPreviewEnabled()) return NextResponse.next();
+  if(process.env.NEXT_PUBLIC_ILMS_LIVE==="true"||!farmerPreviewEnabled()) return NextResponse.next();
   const host=request.headers.get("host")?.toLowerCase();
   const target=request.nextUrl.clone();
   // Only accept the known preview domain suffix or the disposable CI origin.

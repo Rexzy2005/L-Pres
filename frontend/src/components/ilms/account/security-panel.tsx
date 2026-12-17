@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { ilmsAuth } from "@/lib/ilms-auth";
+import { ilmsLiveEnabled, ilmsRouteAuth } from "@/lib/ilms-live-auth";
 import { actionClass, AuthError, AuthField, errorMessage, linkClass } from "@/app/(auth)/auth-fields";
 
 export function SecurityPanel() {
@@ -21,16 +21,16 @@ export function SecurityPanel() {
     if (password !== form.get("confirm")) { setError("Enter the same new password in both fields."); return; }
     setBusy(true);
     try {
-      await ilmsAuth.changePassword({ currentPassword: String(form.get("current") ?? ""), password });
+      await ilmsRouteAuth.changePassword({ currentPassword: String(form.get("current") ?? ""), password });
       element.reset();
-      setNotice("Password updated. Other sessions for this browser account have been signed out.");
+      setNotice(ilmsLiveEnabled ? "Password updated. Your other sessions have been signed out." : "Password updated. Other sessions for this browser account have been signed out.");
     } catch (cause) { setError(errorMessage(cause)); }
     finally { setBusy(false); }
   }
 
   async function signOutAll() {
     setBusy(true); setError("");
-    try { await ilmsAuth.signOutAllSessions(); router.replace("/login"); }
+    try { await ilmsRouteAuth.signOutAllSessions(); router.replace("/login"); }
     catch (cause) { setError(errorMessage(cause)); }
     finally { setBusy(false); }
   }
@@ -47,11 +47,11 @@ export function SecurityPanel() {
     {error && <div className="mt-4"><AuthError error={error} /></div>}
     <section className="mt-8 rounded-xl bg-[#f3f6ef] p-4" aria-labelledby="sessions-heading">
       <h2 className="text-sm font-bold" id="sessions-heading">Sign-in sessions</h2>
-      <p className="mt-1 text-sm text-[#526451]">Sign out of sessions for this account in this browser, including this tab.</p>
+      <p className="mt-1 text-sm text-[#526451]">{ilmsLiveEnabled ? "Sign out of every session for this account, including this one." : "Sign out of sessions for this account in this browser, including this tab."}</p>
       {confirmSignOut ? <div className="mt-3 flex flex-wrap items-center gap-3">
         <button type="button" className={actionClass} disabled={busy} onClick={signOutAll}>Confirm sign out</button>
         <button type="button" className={`min-h-11 text-sm ${linkClass}`} disabled={busy} onClick={() => setConfirmSignOut(false)}>Cancel</button>
-      </div> : <button type="button" className={`mt-2 min-h-11 text-sm ${linkClass}`} onClick={() => setConfirmSignOut(true)}>Sign out all browser sessions</button>}
+      </div> : <button type="button" className={`mt-2 min-h-11 text-sm ${linkClass}`} onClick={() => setConfirmSignOut(true)}>{ilmsLiveEnabled ? "Sign out all sessions" : "Sign out all browser sessions"}</button>}
     </section>
     <Link href="/forgot-password" className={`mt-5 inline-block text-sm ${linkClass}`}>Forgot your password?</Link>
   </section>;

@@ -20,6 +20,8 @@ import { InstitutionReport } from "@/components/ilms/institution-report";
 import { CustodyPanel } from "@/components/ilms/custody-panel";
 import { ExchangePanel } from "@/components/ilms/exchange";
 import { TrackingWorkspace } from "@/components/ilms/tracking/tracking-workspace";
+import { LiveWorkspace } from "@/components/ilms/live/workspace";
+import { ilmsLiveEnabled } from "@/lib/ilms-live-client";
 import "./workspace.css";
 
 type Section="overview"|"livestock"|"records"|"finance"|"reports"|"institutional-reports"|"health"|"advisories"|"exchange"|"market"|"tracking"|"support"|"messages"|"notifications"|"access"|"field-activity"|"vet-directory"|"registry"|"organizations"|"complaints"|"account";
@@ -74,6 +76,10 @@ const mobileShortcuts:Record<Role,Section[]>={
 const shortLabel:Partial<Record<Section,string>>={overview:"Home",records:"Records",exchange:"Exchange",market:"Market",support:"Support","field-activity":"Field work","institutional-reports":"Reports",tracking:"Tracking",registry:"Registry",organizations:"Partners",complaints:"Complaints",access:"Access",health:"Health"};
 
 export default function WorkspacePage(){
+ return ilmsLiveEnabled?<LiveWorkspace/>:<ReviewWorkspace/>;
+}
+
+function ReviewWorkspace(){
  const router=useRouter(),{section:parts}=useParams<{section?:string[]}>();
  const [session,setSession]=useState<IlmsSession|null>(null);
  const [snapshot,setSnapshot]=useState<WorkspaceSnapshot|null>(null);

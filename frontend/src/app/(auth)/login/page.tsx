@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { ilmsAuth, ilmsEntry } from "@/lib/ilms-auth";
+import { ilmsEntry } from "@/lib/ilms-auth";
+import { ilmsRouteAuth } from "@/lib/ilms-live-auth";
 import { actionClass, AuthError, AuthField, AuthHeading, errorMessage, linkClass, useRedirectSignedIn } from "../auth-fields";
 
 export default function LoginPage() {
@@ -14,7 +15,7 @@ export default function LoginPage() {
     const form = new FormData(event.currentTarget);
     setError(""); setBusy(true);
     try {
-      const session = await ilmsAuth.login({ phone: String(form.get("phone")), password: String(form.get("password")) });
+      const session = await ilmsRouteAuth.login({ phone: String(form.get("phone")), password: String(form.get("password")) });
       router.replace(ilmsEntry(session));
     } catch (error) { setError(errorMessage(error)); }
     finally { setBusy(false); }

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { ilmsAuth, ilmsEntry, type PublicRole } from "@/lib/ilms-auth";
+import { ilmsEntry, type PublicRole } from "@/lib/ilms-auth";
+import { ilmsRouteAuth } from "@/lib/ilms-live-auth";
 import { actionClass, AuthError, AuthField, AuthHeading, errorMessage, linkClass, PrivacyAgreement, useRedirectSignedIn } from "../auth-fields";
 
 export default function RegisterPage() {
@@ -14,7 +15,7 @@ export default function RegisterPage() {
     const form = new FormData(event.currentTarget);
     setError(""); setBusy(true);
     try {
-      const session = await ilmsAuth.register({ fullName: String(form.get("name")), phone: String(form.get("phone")), password: String(form.get("password")), role: String(form.get("role")) as PublicRole, acceptedPrivacy: form.has("privacy") });
+      const session = await ilmsRouteAuth.register({ fullName: String(form.get("name")), phone: String(form.get("phone")), password: String(form.get("password")), role: String(form.get("role")) as PublicRole, acceptedPrivacy: form.has("privacy") });
       router.replace(ilmsEntry(session));
     } catch (error) { setError(errorMessage(error)); }
     finally { setBusy(false); }
