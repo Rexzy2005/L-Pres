@@ -17,12 +17,12 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
-# ConfigParser treats percent signs in URL-encoded Supabase credentials as
+# ConfigParser treats percent signs in URL-encoded database credentials as
 # interpolation markers. Doubling them here preserves the connection URI when
 # Alembic reads the option back.
 config.set_main_option(
     "sqlalchemy.url",
-    settings.DATABASE_URL.get_secret_value().replace("%", "%%"),
+    settings.migration_connection_url().get_secret_value().replace("%", "%%"),
 )
 
 
