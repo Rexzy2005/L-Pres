@@ -1,4 +1,5 @@
 from fastapi import APIRouter
+from app.core.config import settings
 from app.api.v1.endpoints import (
     auth,
     farm,
@@ -30,7 +31,7 @@ api_router = APIRouter()
 @api_router.get("/")
 def api_root():
     return {
-        "name": "JARI Backend API",
+        "name": settings.PROJECT_NAME,
         "version": "0.1.0",
         "status": "online",
         "docs": "/docs",
@@ -39,20 +40,24 @@ def api_root():
     }
 
 
-api_router.include_router(auth.router)
-api_router.include_router(farm.router)
-api_router.include_router(poultry_house.router)
-api_router.include_router(flock.router)
-api_router.include_router(feed.router)
-api_router.include_router(production.router)
-api_router.include_router(health.router)
-api_router.include_router(sales.router)
-api_router.include_router(expenses.router)
-api_router.include_router(financial.router)
-api_router.include_router(kyc.router)
-api_router.include_router(documents.router)
-api_router.include_router(admin.router)
-api_router.include_router(institution.router)
+# The ILMS Render service does not expose legacy poultry routes by default.
+if settings.ENABLE_LEGACY_API is True or (
+    settings.ENABLE_LEGACY_API is None and settings.ENVIRONMENT != "production"
+):
+    api_router.include_router(auth.router)
+    api_router.include_router(farm.router)
+    api_router.include_router(poultry_house.router)
+    api_router.include_router(flock.router)
+    api_router.include_router(feed.router)
+    api_router.include_router(production.router)
+    api_router.include_router(health.router)
+    api_router.include_router(sales.router)
+    api_router.include_router(expenses.router)
+    api_router.include_router(financial.router)
+    api_router.include_router(kyc.router)
+    api_router.include_router(documents.router)
+    api_router.include_router(admin.router)
+    api_router.include_router(institution.router)
 
 
 # Legacy endpoints retain their existing paths and authentication contracts.

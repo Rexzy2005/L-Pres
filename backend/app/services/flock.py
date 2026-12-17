@@ -113,7 +113,9 @@ class FlockService:
         db: Session,
         farm: Farm,
         user: User,
-        data: FlockMovementCreate
+        data: FlockMovementCreate,
+        *,
+        commit: bool = True,
     ) -> FlockMovement:
         flock = FlockService.get_flock_by_id(db, data.flock_id)
         if not flock or flock.farm_id != farm.id:
@@ -174,8 +176,11 @@ class FlockService:
             created_by=user.id,
         )
         db.add(movement)
-        db.commit()
-        db.refresh(movement)
+        if commit:
+            db.commit()
+            db.refresh(movement)
+        else:
+            db.flush()
         return movement
 
     @staticmethod

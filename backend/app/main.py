@@ -30,7 +30,7 @@ app.include_router(api_router, prefix=settings.API_V1_STR)
 @app.get(f"{settings.API_V1_STR}/")
 def root_info():
     return {
-        "message": "JARI Backend API is running",
+        "message": f"{settings.PROJECT_NAME} API is running",
         "status": "online",
         "version": "0.1.0",
         "docs_url": "/docs",

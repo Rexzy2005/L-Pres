@@ -12,6 +12,8 @@ services:
     envVars:
       - key: ENVIRONMENT
         value: production
+      - key: ENABLE_LEGACY_API
+        value: "false"
       - key: SECRET_KEY
         generateValue: true
       - key: DATABASE_URL

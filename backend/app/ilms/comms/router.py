@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.database.session import get_db
 from app.ilms.access import Actor, get_actor
 from .messaging import CONVERSATION_SCOPE, get_conversation, send_message
-from .notifications import CHANNELS, CURRENT_RESOURCE
+from .notifications import CHANNELS, CURRENT_RESOURCE, category_allowed_sql
 from .storage import ObjectStorage, authorize_file, ensure_resource_access, get_storage, upload_file
 
 router = APIRouter(tags=["ILMS communications"])
@@ -113,7 +113,7 @@ def acknowledge(thread: UUID, actor: User, db: Db):
 
 VISIBLE = """n.recipient_id=:user AND n.available_at<=now() AND COALESCE(
     (SELECT p.enabled FROM ilms_notification_preferences p WHERE p.user_id=:user AND p.channel='in_app'
-       AND p.kind IN (n.kind,'*') ORDER BY (p.kind=n.kind) DESC LIMIT 1),true) AND """ + CURRENT_RESOURCE
+       AND p.kind IN (n.kind,'*') ORDER BY (p.kind=n.kind) DESC LIMIT 1),true) AND """ + CURRENT_RESOURCE + " AND " + category_allowed_sql("n.kind", "n.recipient_id")
 
 
 @router.get("/notifications")

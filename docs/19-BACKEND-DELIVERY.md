@@ -19,6 +19,7 @@ The public Vercel frontend still uses the existing browser-backed adapters. Work
 | Start | `uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers` |
 | Liveness | `GET /live`; no DB call |
 | Render readiness | `GET /ready`; returns 503 if PostgreSQL is inaccessible or the schema has not reached the shipped revision |
+| Legacy API exposure | `ENABLE_LEGACY_API=false` on the ILMS Render service. Existing legacy code and regression coverage remain; this service mounts only the ILMS operational routes. |
 | Auto deployment | Off in the Blueprint; confirm it is also disabled on any pre-existing service |
 | Browser origin | `https://lpres-ilms.vercel.app` (update to the separately authorized origin if it changes) |
 

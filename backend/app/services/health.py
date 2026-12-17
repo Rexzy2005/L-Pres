@@ -12,6 +12,7 @@ from app.models.user import User
 from app.schemas.flock import FlockMovementCreate
 from app.schemas.operations import (
     HealthIncidentCreate,
+    HealthIncidentResponse,
     HealthIncidentUpdate,
     VaccinationRecordCreate,
     TreatmentRecordCreate,
@@ -81,6 +82,7 @@ class HealthService:
             notes=data.notes,
         )
         db.add(incident)
+        db.flush()
 
         # 2. If birds_lost > 0, deduct mortality via Phase 3 movement service in the same transaction
         if data.birds_lost > 0:
@@ -95,7 +97,8 @@ class HealthService:
                     date=data.date,
                     reason=f"Mortality from health incident: {data.symptoms[:100]}",
                     notes=f"Linked to health incident {incident.id}"
-                )
+                ),
+                commit=False,
             )
 
         db.commit()
@@ -127,11 +130,15 @@ class HealthService:
         farm: Farm,
         user: User,
         incident_id: uuid.UUID
-    ) -> HealthIncident:
-        incident = HealthService.get_incident_by_id(db, incident_id)
-        if not incident or incident.farm_id != farm.id:
+    ) -> HealthIncidentResponse:
+        incident = db.scalar(select(HealthIncident).where(
+            HealthIncident.id == incident_id, HealthIncident.farm_id == farm.id
+        ).with_for_update())
+        if not incident:
             raise ValueError("Health incident not found or does not belong to your farm.")
 
+        snapshot = HealthIncidentResponse.model_validate(incident)
+        snapshot.flock_name = incident.flock.name if incident.flock else None
         # If birds were lost in this incident, restore bird count via an Adjustment movement
         if incident.birds_lost > 0:
             FlockService.record_movement(
@@ -145,12 +152,13 @@ class HealthService:
                     date=incident.date,
                     reason=f"Compensating restoration: Health record {incident.id} removed",
                     notes=f"Restored {incident.birds_lost} birds originally lost in health incident."
-                )
+                ),
+                commit=False,
             )
 
         db.delete(incident)
         db.commit()
-        return incident
+        return snapshot
 
     # --- VACCINATIONS ---
 

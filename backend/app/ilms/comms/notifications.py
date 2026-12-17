@@ -17,16 +17,35 @@ CURRENT_RESOURCE = """(n.kind <> 'vaccination-reminder' OR EXISTS (
     JOIN ilms_animals a ON a.id=fr.animal_id AND a.farm_id=fr.farm_id
     JOIN ilms_farms f ON f.id=fr.farm_id
     WHERE fr.id=n.resource_id AND f.owner_id=n.recipient_id AND f.active AND a.status='active'
-      AND fr.follow_up_on >= (now() AT TIME ZONE 'Africa/Lagos')::date))"""
+      AND fr.follow_up_on >= (now() AT TIME ZONE 'Africa/Lagos')::date))
+    AND (n.kind <> 'disease_advisory' OR right(COALESCE(n.event_key,''), 10) <> (chr(58) || 'published') OR EXISTS (
+      SELECT 1 FROM ilms_disease_advisories a JOIN ilms_advisory_receipts r ON r.advisory_id=a.id
+      WHERE a.id=n.resource_id AND r.recipient_id=n.recipient_id AND a.status='published' AND a.expires_at > now()))"""
+
+
+def category_allowed_sql(kind: str, recipient: str) -> str:
+    # Only trusted SQL column/parameter expressions are passed to this builder.
+    return f"""COALESCE((
+        SELECT (p.notification_preferences ->> CASE
+            WHEN {kind} = 'disease_advisory' THEN 'healthAdvisories'
+            WHEN {kind} = 'vaccination-reminder' THEN 'farmReminders'
+            WHEN {kind} = 'message' THEN 'messages'
+            WHEN left({kind}, 6) = 'trade_' THEN 'exchangeUpdates'
+            WHEN left({kind}, 10) = 'extension_' OR {kind} = 'support_request' THEN 'extensionUpdates'
+            ELSE ''
+        END)::boolean FROM ilms_profiles p WHERE p.user_id={recipient}
+    ), true)"""
 
 
 def preference(db: Session, user_id: UUID, kind: str, channel: str) -> bool:
     value = db.execute(text("""
-        SELECT enabled FROM ilms_notification_preferences
-        WHERE user_id=:user AND kind IN (:kind, '*') AND channel=:channel
-        ORDER BY (kind=:kind) DESC LIMIT 1
-    """), {"user":user_id, "kind":kind, "channel":channel}).scalar()
-    return value if value is not None else channel == "in_app"
+        SELECT """ + category_allowed_sql(":kind", ":user") + """ AND COALESCE((
+            SELECT enabled FROM ilms_notification_preferences
+            WHERE user_id=:user AND kind IN (:kind, '*') AND channel=:channel
+            ORDER BY (kind=:kind) DESC LIMIT 1
+        ), :in_app)
+    """), {"user":user_id, "kind":kind, "channel":channel,"in_app":channel == "in_app"}).scalar_one()
+    return bool(value)
 
 
 def notify(db: Session, recipient_id: UUID, kind: str, title: str, body: str = "", *,

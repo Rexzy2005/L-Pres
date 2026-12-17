@@ -1,6 +1,6 @@
 # ILMS API and client integration
 
-Use the FastAPI schema at `/api/v1/openapi.json` or download the matching commit's `ilms-api-and-schema` artifact in GitHub Actions. The tables below map the temporary frontend services to actual endpoints. The ILMS API prefix is `/api/v1/ilms`; the existing poultry API remains at its original `/api/v1` routes.
+Use the FastAPI schema at `/api/v1/openapi.json` or download the matching commit's `ilms-api-and-schema` artifact in GitHub Actions. The tables below map the temporary frontend services to actual endpoints. The ILMS API prefix is `/api/v1/ilms`; the existing poultry API retains its original `/api/v1` paths when explicitly enabled. The ILMS Render Blueprint leaves the legacy API disabled.
 
 ## Contract rules
 

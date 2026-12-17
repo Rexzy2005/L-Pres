@@ -21,6 +21,7 @@ from app.ilms.access import (
 )
 from app.ilms.identity_delivery import RecoveryDelivery, get_recovery_delivery
 from app.ilms.identity_models import AuthSession, AuthThrottle, AuditEvent, Invitation, Profile, Recovery, ScopeGrant
+from app.ilms.records_models import IlmsSpecies
 from app.models.user import User
 from app.shared.enums import AccountStatus, UserRole
 
@@ -30,7 +31,6 @@ REFRESH_TTL = timedelta(days=7)
 RESET_TTL = timedelta(minutes=10)
 ACTIVATION_ROLES = frozenset({"partner", "extension"}) | STAFF_ROLES - {"admin"}
 BROWSER_ROLES = {"farmer": "livestock-farmer", "crop": "crop-farmer", "partner": "market-partner", "extension": "extension-worker"}
-SPECIES = frozenset({"Cattle", "Poultry", "Sheep", "Goats", "Other approved livestock"})
 LIMITED_DELEGATIONS = ILMS_PERMISSIONS - {"manage-permissions"}
 DEFAULT_PREFERENCES = dict.fromkeys(("healthAdvisories", "farmReminders", "messages", "exchangeUpdates", "extensionUpdates"), True)
 RESET_RESPONSE = {"accepted": True, "message": "If the account is eligible, check the registered phone for a code."}
@@ -428,11 +428,15 @@ def onboarding(body: Onboard, actor: Actor = Depends(get_actor), db: Session = D
     if profile.role not in PUBLIC_ROLES:
         raise HTTPException(403, "Only farmers can change farming details.")
     district = checked_district(body.lga)
-    species = list(dict.fromkeys(body.species))
+    active_species = db.scalars(select(IlmsSpecies).where(IlmsSpecies.active.is_(True)))
+    available = {alias: item.code for item in active_species for alias in (item.code.casefold(), item.label.casefold())}
+    if "other" in available:
+        available["other approved livestock"] = "other"
+    species = list(dict.fromkeys(available.get(entry.strip().casefold()) for entry in body.species))
     community = body.community.strip()
     farm_name = (body.farm_name or "").strip()
     livestock = profile.role == "farmer" or body.activate_livestock
-    if not community or any(item not in SPECIES for item in species):
+    if not community or None in species:
         raise HTTPException(422, "Enter a community and choose supported livestock species.")
     if livestock and (not farm_name or not species):
         raise HTTPException(422, "Livestock farmers must specify a farm name and at least one species.")
