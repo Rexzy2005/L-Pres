@@ -130,3 +130,45 @@ test("an attachment survives navigation and an extension officer can open its ex
   assert.equal((await download).suggestedFilename(),"farm-note.pdf");
  }finally{await browser.close()}
 });
+
+test("on mobile only the bell and menu sit in the pinned header; profile is in a sliding drawer and Exchange filters fit", {timeout:45000}, async ()=>{
+ const browser=await chromium.launch();
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:740}});
+  await page.goto(base,{waitUntil:"domcontentloaded"});await setAccount(page,"farmer");
+  await page.goto(base+"/workspace/health",{waitUntil:"domcontentloaded"});
+  await page.getByRole("heading",{name:"Animal health",exact:true}).waitFor();
+  const actions=page.locator(".ilms-top-actions");
+  assert.equal(await actions.getByRole("button").count(),1);
+  assert.equal(await actions.getByRole("link").count(),1);
+  await actions.getByRole("link",{name:/Notifications/}).waitFor();
+  assert.equal(await actions.getByRole("link",{name:"Your account"}).count(),0);
+  const scrolled=await page.evaluate(()=>{
+    const h=document.querySelector(".ilms-top"), main=document.querySelector("#workspace-content"),before=h.getBoundingClientRect().top;
+    main.scrollTop=200;
+    return {before,after:h.getBoundingClientRect().top,scroll:main.scrollTop,body:window.scrollY};
+  });
+  assert.equal(scrolled.before,0);assert.equal(scrolled.after,0);assert.ok(scrolled.scroll>0);assert.equal(scrolled.body,0);
+  const hamburger=actions.getByRole("button",{name:"Open navigation"});
+  await hamburger.click();
+  const drawer=page.getByRole("dialog",{name:"Workspace menu"});
+  await drawer.getByRole("link",{name:/View profile/}).waitFor();
+  await page.waitForFunction(()=>Math.abs(document.querySelector("#workspace-drawer").getBoundingClientRect().left)<2);
+  assert.equal(await page.locator("#workspace-drawer nav").evaluate(n=>getComputedStyle(n).scrollbarWidth),"none");
+  await page.keyboard.press("Escape");
+  await hamburger.waitFor();
+  assert.equal(await hamburger.getAttribute("aria-expanded"),"false");
+  await hamburger.click();
+  await drawer.getByRole("link",{name:"Resource exchange",exact:true}).click();
+  await page.getByRole("searchbox",{name:"Search"}).waitFor();
+  assert.equal(await noOverflow(page),true);
+  const filters=page.getByRole("button",{name:"Filters",exact:true});
+  await filters.click();
+  await page.getByRole("combobox",{name:"Resource type"}).waitFor();
+  await page.getByRole("searchbox",{name:"Search"}).fill("maize");
+  await page.getByRole("heading",{name:"Maize stalk residue",exact:true}).waitFor();
+  await page.getByRole("button",{name:"View listing"}).click();
+  await page.getByRole("button",{name:"Send request"}).waitFor();
+  assert.equal(await noOverflow(page),true);
+ }finally{await browser.close()}
+});
