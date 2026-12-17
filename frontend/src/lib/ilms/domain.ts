@@ -1,3 +1,4 @@
+import type { TrackingDevice,TrackingIncident } from "../../components/ilms/tracking/tracking-domain";
 export type Role = "farmer" | "crop" | "partner" | "extension" | "health" | "supervisor" | "value" | "coordinator" | "security" | "admin";
 export type Species = "Cattle" | "Goats" | "Sheep" | "Poultry" | "Pigs" | "Rabbits" | "Other";
 export type Kind = "Feeding" | "Feed purchase" | "Production" | "Vaccination" | "Medication" | "Breeding" | "Birth" | "Acquisition" | "Mortality" | "Sale" | "Income" | "Expense";
@@ -11,12 +12,13 @@ type Case = {id:string; owner:string; animal:string; detail:string; stage:"Submi
 type Notice = {id:string; area:string; species:Species|"All"; title:string; text:string; state:"Draft"|"Published"; source:string};
 type Listing = {id:string; owner:string; title:string; resource:"Feed"|"Manure"|"Livestock"; animal:string; quantity:number; unit:string; available:boolean};
 type Exchange = {id:string; listing:string; from:string; to:string; quantity:number; state:"Requested"|"Accepted"|"Declined"|"Completed"|"Cancelled"};
-type Point = {at:string; x?:number; y?:number; latitude?:number; longitude?:number; receivedAt?:string; id?:string};
-type Device = {id:string; owner:string; animal:string; serial:string; points:Point[]; capabilities?:{coordinates:boolean;battery:boolean;siteEvents:boolean}; connection?:"reporting"|"offline"|"unknown"; battery?:number; detachedAt?:string};
-type Incident = {id:string; owner:string; animal:string; reason:string; state:"Open"|"Recovered"; at:string; kind?:"missing"|"suspected-theft"|"boundary"|"device"; quantity?:number; details?:string; resolvedAt?:string};
+type Device=TrackingDevice;
+type Incident=TrackingIncident;
 type Support = {id:string; owner:string; detail:string; assigned:string; state:"Open"|"Scheduled"|"Closed"; note:string};
-type Message = {id:string; from:string; to:string; text:string; at:string; context?:string; contextTitle?:string; contextHref?:string; readAt?:string};
-type Notification = {id:string; to:string; text:string; read:boolean; at:string; link?:string};
+export type MessageAttachment={name:string; mime:string; size:number; data:string};
+export type NotificationCategory="healthAdvisories"|"farmReminders"|"messages"|"exchangeUpdates"|"extensionUpdates"|"safety"|"account";
+type Message = {id:string; from:string; to:string; text:string; at:string; context?:string; contextTitle?:string; contextHref?:string; readAt?:string; attachment?:MessageAttachment};
+export type Notification = {id:string; to:string; text:string; read:boolean; at:string; link?:string; category?:NotificationCategory};
 export type State = {users:Profile[]; animals:Animal[]; records:Entry[]; cases:Case[]; notices:Notice[]; listings:Listing[]; exchanges:Exchange[]; devices:Device[]; incidents:Incident[]; support:Support[]; messages:Message[]; notifications:Notification[]; audit:{id:string; actor:string; event:string; at:string}[]; feed:Record<string,number>; assignments:Record<string,string>};
 export type Input=Record<string,string>;
 const date=()=>new Date().toISOString();

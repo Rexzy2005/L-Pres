@@ -15,6 +15,6 @@ Review data and actions use a temporary browser adapter. Browser authorization i
 
 Still required before production: server authentication/account recovery, authorization and auditing, durable data and cross-device synchronization, operational onboarding, approved external channels and institutional data feeds. For GPS, obtain the agreed device protocol, authentication/provisioning and event schema before implementing ingestion or claiming verified hardware connectivity. No device communications, diagnosis, official data feed, external messages or payments are executed by this code.
 
-Known frontend gaps: independently approved professional verification and official directory, message attachments, external notification delivery and background scheduling, administrator delegation, organization lifecycle editing, and detailed export variants. Do not treat this PR as 100% workbook acceptance.
+The follow-up frontend pass adds account recovery and preferences, veterinary approval and directory screens, assisted onboarding and field tasks, the staff registry and organization/complaint workflows, incident timelines and conditional safe zones, contextual attachments, activity links, and expanded reports. External service activation and production enforcement remain separate. See [screen-to-service handoff](17-FRONTEND-BACKEND-HANDOFF.md).
 
 Verification runs only in GitHub Actions. CI covers TypeScript, domain and legacy regression suites, production build and browser entry-point checks; look at the PR's checks for the result on the current commit.

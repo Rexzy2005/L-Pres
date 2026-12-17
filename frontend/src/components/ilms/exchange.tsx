@@ -1,6 +1,9 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Select } from "@/components/ilms/select";
+import { ExchangeReport } from "./staff-panel";
+import { isReportedMissing } from "./tracking/tracking-domain";
 import type { Input, View } from "@/lib/ilms/domain";
 import { listingDetails, photoFor, reservedFor, type TradeListing, type TradeRequest } from "@/lib/ilms/exchange-domain";
 
@@ -48,6 +51,20 @@ export function ExchangePanel({view,mode,run}:Props) {
   const listings=(view.listings as TradeListing[]).filter(x=>market ? x.resource==="Livestock" : x.resource!=="Livestock");
   const requests=(view.exchanges as TradeRequest[]).filter(x=>listings.some(l=>l.id===x.listing));
   const requestView=requests.find(x=>x.id===requestSelected);
+  useEffect(()=>{
+    const openRequested=()=>{
+      const params=new URLSearchParams(window.location.search);
+      const id=params.get("request"), listing=params.get("listing");
+      if(id){setRequestSelected(id);setTab("requests");setSelected("");setEditing(null);}
+      else if(listing){setSelected(listing);setTab("listings");setEditing(null);setRequestSelected("");}
+    };
+    openRequested();window.addEventListener("popstate",openRequested);
+    return ()=>window.removeEventListener("popstate",openRequested);
+  },[]);
+  useEffect(()=>{
+    if(tab==="requests"&&requestView?.id)document.getElementById("request-"+requestView.id)?.scrollIntoView({block:"center"});
+  },[tab,requestView?.id]);
+  const reportRun=async(action:string,input:Input)=>(await run(action,input))!==false;
   const item=listings.find(x=>x.id===selected);
   const editItem=editing && editing!=="new" ? editing : undefined;
   const editDetails=editItem && listingDetails(editItem);
@@ -94,13 +111,10 @@ export function ExchangePanel({view,mode,run}:Props) {
       <h3 className="text-lg font-semibold">{editItem?"Edit listing":"Create listing"}</h3>
       <div className="grid gap-4 md:grid-cols-2">
         <Field title="Listing title"><input className={field} name="title" maxLength={120} defaultValue={editItem?.title} required /></Field>
-        {!market&&user.role==="farmer"&&!editItem&&<Field title="Category"><select className={field} value={listingCategory} onChange={e=>setListingCategory(e.target.value==="Feed"?"Feed":"Manure")}><option>Feed</option><option>Manure</option></select></Field>}
-        {market?<Field title="Livestock or group"><select className={field} name="animal" defaultValue={editItem?.animal??""} required>
-          <option value="">Select from inventory</option>
-          {view.animals.filter(a=>a.owner===user.id&&a.state==="active"&&!view.incidents.some(x=>x.animal===a.id&&x.reason==="Reported missing"&&x.state==="Open")).map(a=><option key={a.id} value={a.id}>{a.name} · {a.species} ({a.tag?1:a.untagged})</option>)}
-        </select></Field>:<Field title="Resource type"><input className={field} name="type" defaultValue={editDetails?.type} placeholder={listingCategory==="Feed"?"e.g. Maize stalk residue":"e.g. Composted cattle manure"} required /></Field>}
+        {!market&&user.role==="farmer"&&!editItem&&<Select label="Category" value={listingCategory} onValueChange={v=>setListingCategory(v==="Feed"?"Feed":"Manure")} options={[{value:"Feed",label:"Feed"},{value:"Manure",label:"Manure"}]}/>}
+        {market?<Select name="animal" label="Livestock or group" defaultValue={editItem?.animal??""} options={view.animals.filter(a=>a.owner===user.id&&a.state==="active"&&!isReportedMissing(view,a.id)).map(a=>({value:a.id,label:a.name+" · "+a.species+" ("+(a.tag?1:a.untagged)+")"}))} required/>:<Field title="Resource type"><input className={field} name="type" defaultValue={editDetails?.type} placeholder={listingCategory==="Feed"?"e.g. Maize stalk residue":"e.g. Composted cattle manure"} required /></Field>}
         <Field title="Remaining offered quantity"><input className={field} name="quantity" type="number" min={market?1:0.01} step={market?1:"any"} defaultValue={editItem?.quantity} required /></Field>
-        {!market&&<Field title="Unit"><select name="unit" className={field} defaultValue={editItem?.unit??"kg"}><option>kg</option><option>bags</option><option>bales</option><option>tonnes</option></select></Field>}
+        {!market&&<Select label="Unit" name="unit" defaultValue={editItem?.unit??"kg"} options={["kg","bags","bales","tonnes"].map(v=>({value:v,label:v}))} required/>}
         <Field title="General location (no precise address)"><input className={field} name="location" defaultValue={editDetails?.location??user.area} required /></Field>
         <Field title={"Price per "+(market?"head":"listed unit")+" (₦, leave blank if negotiable)"}><input className={field} name="price" type="number" min="0" step="0.01" defaultValue={editDetails?.price} /></Field>
         <Field title={market?"Grade or condition (optional)":listingCategory==="Feed"?"Condition and storage":"Manure source, processing and condition"}><input className={field} name="condition" defaultValue={editDetails?.condition} required={!market} /></Field>
@@ -110,7 +124,7 @@ export function ExchangePanel({view,mode,run}:Props) {
         <Field title="Listing photo (optional)"><input type="file" className={field} accept="image/jpeg,image/png,image/webp" onChange={e=>choosePhoto(e.target.files?.[0])} /></Field>
         {photoError&&<p role="alert" className="text-sm text-red-900">{photoError}</p>}
         {editDetails?.photo&&!photo&&<label className={label}><input name="removePhoto" type="checkbox" value="yes" /> Remove existing photo</label>}
-        <Field title="Visibility"><select className={field} name="status" defaultValue={editDetails?.status==="Paused"?"Paused":editDetails?.status==="Active"?"Active":"Draft"}><option value="Draft">Draft (private)</option><option value="Active">Publish</option><option value="Paused">Paused</option></select></Field>
+        <Select label="Visibility" name="status" defaultValue={editDetails?.status==="Paused"?"Paused":editDetails?.status==="Active"?"Active":"Draft"} options={[{value:"Draft",label:"Draft (private)"},{value:"Active",label:"Publish"},{value:"Paused",label:"Paused"}]} required/>
       </div>
       {!market&&<p className="text-sm text-slate-600">{listingCategory==="Feed"?"Describe storage and condition accurately. Listings do not certify feed suitability.":"List appropriately processed manure only. Describe how it was processed; listings are not safety certifications."}</p>}
       <div className="flex flex-wrap gap-2"><button className={cta} disabled={pending||!!photoError}>Save listing</button><button type="button" className={basic} onClick={()=>setEditing(null)}>Cancel</button></div>
@@ -118,7 +132,7 @@ export function ExchangePanel({view,mode,run}:Props) {
     {tab==="browse"&&!item&&<>
       <div className="grid gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-2 xl:grid-cols-4">
         <Field title="Search"><input type="search" className={field} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search listings" /></Field>
-        <Field title="Resource type"><select className={field} value={category} onChange={e=>setCategory(e.target.value)}><option value="">All types</option>{options.map(x=><option key={x}>{x}</option>)}</select></Field>
+        <Select label="Resource type" value={category} onValueChange={setCategory} options={[{value:"",label:"All types"},...options.map(x=>({value:x,label:x}))]}/>
         <Field title="General location"><input className={field} value={location} onChange={e=>setLocation(e.target.value)} placeholder="e.g. Jos South" /></Field>
         <Field title="Maximum unit price (₦)"><input type="number" min="0" className={field} value={limit} onChange={e=>setLimit(e.target.value)} /></Field>
         <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={availableOnly} onChange={e=>setAvailableOnly(e.target.checked)} /> Only unreserved listings</label>
@@ -147,6 +161,7 @@ export function ExchangePanel({view,mode,run}:Props) {
           <Field title="Message to supplier (optional)"><textarea name="note" className={field} maxLength={500} /></Field>
           <button disabled={pending} className={cta}>{market?"Express interest":"Send request"}</button>
         </form>}
+        {item.owner!==user.id&&item.available&&!oversight&&<ExchangeReport listing={item.id} run={reportRun}/>}
       </div></article>;
     })()}
     {tab==="listings"&&!editing&&!item&&<>{listings.filter(x=>oversight||x.owner===user.id).length===0?<Empty>No listings have been created yet.</Empty>:<ul className="divide-y rounded-xl border border-slate-200 bg-white">{listings.filter(x=>oversight||x.owner===user.id).map(x=>{
@@ -163,7 +178,7 @@ export function ExchangePanel({view,mode,run}:Props) {
     {tab==="requests"&&<>{requests.length===0?<Empty>No requests yet. Requests and responses appear here.</Empty>:<ul className="space-y-3">{requests.map(q=>{
       const l=listings.find(x=>x.id===q.listing)!;const inbound=q.to===user.id;const outbound=q.from===user.id;const steps=q.detail;
       const record=q.state==="Completed"&&steps&&!steps.recorded&&user.role==="farmer"&&((inbound&&l.resource==="Manure")||(outbound&&l.resource==="Feed"));
-      return <li key={q.id} className="space-y-2 rounded-xl border border-slate-200 bg-white p-4">
+      return <li key={q.id} id={"request-"+q.id} className="space-y-2 rounded-xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold">{l.title}</h3><p className="text-sm text-slate-600">{inbound?"Incoming":outbound?"Sent":"Under oversight"} · {q.quantity} {l.unit} · {q.state}</p></div>
         {(inbound||outbound)&&<button type="button" className={basic} onClick={()=>setRequestSelected(requestSelected===q.id?"":q.id)}>{requestSelected===q.id?"Hide conversation":"View conversation"}</button>}</div>
         {steps?.terms&&<p className="text-sm">Proposal: {steps.terms}</p>}{steps?.note&&<p className="text-sm">Initial message: {steps.note}</p>}{steps?.completed!==undefined&&<p className="text-sm">Completed: {steps.completed} {l.unit}</p>}
@@ -185,6 +200,7 @@ export function ExchangePanel({view,mode,run}:Props) {
           <Field title={l.resource==="Feed"?"Amount paid (₦)":"Amount received (₦)"}><input type="number" name="amount" className={field} min={l.resource==="Feed"?0:0.01} step="0.01" required /></Field>
           <button disabled={pending} className={basic}>Save linked farm record</button>
         </form>}
+        {(inbound||outbound)&&<ExchangeReport listing={q.listing} exchange={q.id} run={reportRun}/>}
         {requestView?.id===q.id&&(inbound||outbound)&&<div className="space-y-2 rounded-lg bg-slate-50 p-3">
           <h4 className="font-medium">Listing conversation</h4>
           <ul className="space-y-2">{view.messages.filter(x=>x.context==="exchange:"+q.id||x.text.startsWith("[Exchange "+q.id+"] ")).sort((a,b)=>a.at.localeCompare(b.at)).map(m=><li key={m.id} className="text-sm"><strong>{m.from===user.id?"You":view.users.find(x=>x.id===m.from)?.name??"Participant"}:</strong> {m.context?m.text:m.text.split("] ").slice(1).join("] ")}</li>)}</ul>

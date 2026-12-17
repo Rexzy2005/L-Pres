@@ -25,7 +25,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npx tsc --noEmit
-      - run: node --test scripts/ilms-workflows.test.cjs scripts/ilms-operations.test.cjs scripts/ilms-tracking.test.cjs scripts/ilms-livestock.test.cjs tests/ilms-exchange.test.cjs
+      - run: node --test scripts/ilms-workflows.test.cjs scripts/ilms-operations.test.cjs scripts/ilms-tracking.test.cjs scripts/ilms-livestock.test.cjs scripts/ilms-health-extension.test.cjs scripts/ilms-staff.test.cjs scripts/ilms-reports.test.cjs tests/ilms-exchange.test.cjs
       - run: npm run build
       - name: Install browser test tooling
         run: |
@@ -37,7 +37,7 @@ jobs:
           server=$!
           trap 'kill "$server" 2>/dev/null || true; cat /tmp/ilms-next.log' EXIT
           for i in $(seq 1 30); do curl --fail --silent http://127.0.0.1:3000/login > /dev/null && break; sleep 1; done
-          node --test scripts/ilms-browser.test.cjs
+          node --test scripts/ilms-browser.test.cjs scripts/ilms-identity.test.cjs
       - name: Legacy workflow regressions
         if: ${{ !cancelled() }}
         run: npm run test:workflows
