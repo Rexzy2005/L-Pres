@@ -12,7 +12,7 @@ const slides = [
  { id:"communication", src:"/images/hero/communication.webp", label:"Farmer support", title:"Ask for help.", accent:"Stay in touch.", detail:"Message your extension officer and follow up in one place.", mobile:"82%" },
  { id:"tracking", src:"/images/hero/collar.webp", label:"Animal tracking", title:"Track your", accent:"livestock.", detail:"See the last location reported by a supported tracker.", mobile:"86%" },
  { id:"reporting", src:"/images/hero/health.webp", label:"Illness reporting", title:"Spot signs of", accent:"illness early.", detail:"Report symptoms you notice in your animals.", mobile:"85%" },
- { id:"outbreak", src:"/images/hero/outbreak.webp", label:"Nearby outbreak alerts", title:"Outbreak nearby?", accent:"Know what to do.", detail:"Get verified local warnings and practical tips to protect your livestock.", channelNote:"SMS and push delivery planned", mobile:"83%" },
+ { id:"outbreak", src:"/images/hero/outbreak.webp", label:"Early Disease Alerts", title:"Outbreak nearby?", accent:"Know what to do.", detail:"See warnings about confirmed outbreaks nearby and precautions for your livestock.", channelNote:"SMS and push delivery planned", mobile:"83%" },
 ] as const;
 
 const duration = 6400;
