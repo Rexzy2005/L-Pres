@@ -1,0 +1,132 @@
+name: ILMS pitch data
+
+on:
+  pull_request:
+    branches: [main]
+    paths: [".github/workflows/ilms-pitch.yml", "backend/**"]
+  push:
+    branches: [main]
+    paths: [".github/workflows/ilms-pitch.yml", "backend/**"]
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Enter SEED L-PRES PITCH, SEED L-PRES PRODUCTION PITCH, or DISABLE L-PRES PRODUCTION PITCH."
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verification:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: pitch_ci
+          POSTGRES_PASSWORD: pitch_ci_ephemeral_only
+          POSTGRES_DB: lpres_pitch
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U pitch_ci -d lpres_pitch"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      ENVIRONMENT: test
+      ENABLE_LEGACY_API: "false"
+      ILMS_PITCH_DATABASE_HOST: 127.0.0.1
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: backend/.python-version
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - name: Seed disposable PostgreSQL, verify all role logins, then disable
+        env:
+          POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          export DATABASE_URL="postgresql+psycopg://pitch_ci:pitch_ci_ephemeral_only@127.0.0.1:$POSTGRES_PORT/lpres_pitch"
+          export ILMS_PITCH_PASSWORD_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          echo "::add-mask::$ILMS_PITCH_PASSWORD_KEY"
+          python -m app.scripts.seed_ilms_pitch --migrate
+          python -m app.scripts.seed_ilms_pitch --disable
+
+  isolated:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.confirmation == 'SEED L-PRES PITCH'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: ilms-pitch
+    concurrency:
+      group: ilms-pitch-isolated
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: backend/.python-version
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - name: Migrate and seed the dedicated pitch database
+        env:
+          DATABASE_URL: ${{ secrets.ILMS_PITCH_DATABASE_URL }}
+          DATABASE_MIGRATION_URL: ${{ secrets.ILMS_PITCH_DATABASE_URL }}
+          ILMS_PITCH_DATABASE_HOST: ${{ vars.ILMS_PITCH_DATABASE_HOST }}
+          ILMS_PITCH_PASSWORD_KEY: ${{ secrets.ILMS_PITCH_PASSWORD_KEY }}
+          ENVIRONMENT: test
+          ENABLE_LEGACY_API: "false"
+        run: python -m app.scripts.seed_ilms_pitch --migrate
+
+  production:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && (inputs.confirmation == 'SEED L-PRES PRODUCTION PITCH' || inputs.confirmation == 'DISABLE L-PRES PRODUCTION PITCH')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: ilms-neon-production
+    concurrency:
+      group: ilms-production-neon-migrations
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: backend/.python-version
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - name: Apply the authorized data-only operation
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+          DATABASE_URL: ${{ secrets.DATABASE_MIGRATION_URL }}
+          DATABASE_MIGRATION_URL: ${{ secrets.DATABASE_MIGRATION_URL }}
+          ILMS_PITCH_DATABASE_HOST: ${{ vars.ILMS_NEON_MIGRATION_HOST }}
+          ILMS_PITCH_PASSWORD_KEY: ${{ secrets.ILMS_PITCH_PASSWORD_KEY }}
+          ENVIRONMENT: test
+          ENABLE_LEGACY_API: "false"
+        run: |
+          case "$CONFIRMATION" in
+            "SEED L-PRES PRODUCTION PITCH") python -m app.scripts.seed_ilms_pitch --production ;;
+            "DISABLE L-PRES PRODUCTION PITCH") python -m app.scripts.seed_ilms_pitch --production --disable ;;
+            *) exit 2 ;;
+          esac

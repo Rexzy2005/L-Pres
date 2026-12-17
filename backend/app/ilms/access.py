@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.database.session import get_db
 from app.ilms.identity_models import AuditEvent, AuthSession, Profile, ScopeGrant
+from app.ilms.pitch_boundary import PITCH_ACCOUNTS, reservation_conflict
 from app.models.user import User
 from app.shared.enums import AccountStatus
 
@@ -94,6 +95,8 @@ def get_actor(request: Request, credentials: HTTPAuthorizationCredentials | None
     session, user, profile = row
     if user.status != AccountStatus.ACTIVE or profile.role not in ROLES:
         raise HTTPException(403, "Account inactive or unauthorized")
+    if user.id in PITCH_ACCOUNTS and reservation_conflict(db, user.id, profile.district):
+        raise HTTPException(403, "This workspace is temporarily unavailable.")
     path = request.url.path.removeprefix(settings.API_V1_STR).removeprefix("/ilms")
     if profile.role in PUBLIC_ROLES and not profile.onboarding_complete and not (path.startswith("/auth/") or path == "/profile" or path.startswith("/profile/")):
         raise HTTPException(403, "Complete onboarding before accessing your workspace.")
