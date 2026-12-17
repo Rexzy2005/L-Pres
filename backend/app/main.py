@@ -6,6 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.config import settings
 from app.api.v1.router import api_router
 from app.database.session import engine
+from app.ilms.schema import schema_ready
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -46,3 +47,19 @@ def health_check():
     except SQLAlchemyError:
         raise HTTPException(status_code=503, detail="Database unavailable") from None
     return {"status": "ok", "database": "ok"}
+
+
+@app.get("/live", include_in_schema=False)
+def liveness():
+    return {"status": "ok"}
+
+
+@app.get("/ready")
+def readiness():
+    try:
+        with engine.connect() as connection:
+            if not schema_ready(connection):
+                raise HTTPException(status_code=503, detail="Database schema not ready")
+    except SQLAlchemyError:
+        raise HTTPException(status_code=503, detail="Database unavailable") from None
+    return {"status": "ready"}

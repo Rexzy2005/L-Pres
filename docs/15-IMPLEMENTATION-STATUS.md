@@ -18,3 +18,8 @@ Still required before production: server authentication/account recovery, author
 The follow-up frontend pass adds account recovery and preferences, veterinary approval and directory screens, assisted onboarding and field tasks, the staff registry and organization/complaint workflows, incident timelines and conditional safe zones, contextual attachments, activity links, and expanded reports. External service activation and production enforcement remain separate. See [screen-to-service handoff](17-FRONTEND-BACKEND-HANDOFF.md).
 
 Verification runs only in GitHub Actions. CI covers TypeScript, domain and legacy regression suites, production build and browser entry-point checks; look at the PR's checks for the result on the current commit.
+
+
+## Server implementation branch
+
+The existing frontend remains unchanged while the backend is built against this contract. See [progress.md](../progress.md#backend-delivery-on-featilms-complete-backend) for milestone status. PostgreSQL CI includes fresh initialization and a simulated legacy upgrade. Production rendering, live Neon migrations, actual device telemetry and provider delivery are not verified by those checks.

@@ -23,7 +23,24 @@ Vercel production builds from `main`. The deployment at `6a65980` was verified *
 
 - Approved: Vercel frontend, Render FastAPI, Neon PostgreSQL and Object Storage, GitHub Actions. Neon Realtime requires a fit and authorization review.
 - Configured in this change: environment-based Neon runtime URI and a separate direct Alembic URI, TLS safeguards, and a GitHub Actions configuration workflow. No change to the frontend, auth stack or Render Blueprint.
-- The existing Neon project must be authenticated for the Codex workspace link. Live CI verification needs a protected non-production secret. No backend deployment or production migration is in scope. See [Neon infrastructure](docs/18-NEON-INFRASTRUCTURE.md).
+- The CLI callback is not a development prerequisite. The owner will stage the Neon database values in Render; optional live CI verification needs a protected non-production secret. No backend deployment or production migration is in scope. See [Neon infrastructure](docs/18-NEON-INFRASTRUCTURE.md).
+
+## Backend delivery on `feat/ilms-complete-backend`
+
+The frontend and browser adapters stay unchanged. Only backend implementation, isolated GitHub Actions verification and Render preparation are in scope now.
+
+| Phase | Status | Evidence and next checkpoint |
+| --- | --- | --- |
+| 0: Baseline and contract audit | IN PROGRESS | Compare frontend workspaces, approved requirements and existing PostgreSQL migrations; use the screen-to-service handoff as the inventory. |
+| 1: PostgreSQL, verification and deployment controls | IMPLEMENTED | Neon configuration in [#10](https://github.com/Rexzy2005/L-Pres/pull/10); branch adds clean and legacy-upgrade PostgreSQL CI, schema-aware readiness and a gated migration workflow. New checks pending. |
+| 2: Identity, sessions and permissions | IN PROGRESS | Persist accounts, scoped grants and auditable actions; preserve the legacy API. |
+| 3–4: Farms, livestock, custody, records and finance | IN PROGRESS | Model ownership, inventory, monetary records and reports. |
+| 5: Health, advisories and extension | IN PROGRESS | Separate privately reported symptoms from authorized area-wide advice. |
+| 6: Exchange and market linkage | IN PROGRESS | Manage approvals, listings, reservations, outcomes and complaints. |
+| 7: Tracking and livestock security | IN PROGRESS | Secure device identity, normalized telemetry, scoped location history and incidents. |
+| 8–9: Communications, notifications, storage, reporting | IN PROGRESS | Private scoped conversations, persistent delivery queue and attachment boundaries. |
+| 10: Full backend, migrations and cross-workspace verification | NOT STARTED | Use GitHub Actions with ephemeral PostgreSQL, never the actual Neon database. |
+| 11: Render handoff, deployment and frontend cutover | IN PROGRESS / DEFERRED | Prepare rollout instructions now; deployment and cutover are not authorized in this phase. |
 
 ## Pending integration
 

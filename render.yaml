@@ -6,8 +6,9 @@ services:
     region: frankfurt
     rootDir: backend
     buildCommand: pip install -r requirements.txt
-    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers --forwarded-allow-ips="*"
-    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers
+    healthCheckPath: /ready
     envVars:
       - key: ENVIRONMENT
         value: production
@@ -16,5 +17,5 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: BACKEND_CORS_ORIGINS
-        value: '["https://jari-jet.vercel.app"]'
+        value: '["https://lpres-ilms.vercel.app"]'
 
