@@ -41,7 +41,6 @@ jobs:
           --health-retries 10
     env:
       ENVIRONMENT: test
-      DATABASE_URL: postgresql+psycopg://ilms_ci:ephemeral_ci_only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/ilms_ci
     defaults:
       run:
         working-directory: backend
@@ -54,6 +53,10 @@ jobs:
           python-version-file: backend/.python-version
           cache: pip
           cache-dependency-path: backend/requirements.txt
+      - name: Set isolated service connection
+        env:
+          POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: echo "DATABASE_URL=postgresql+psycopg://ilms_ci:ephemeral_ci_only@127.0.0.1:$POSTGRES_PORT/ilms_ci" >> "$GITHUB_ENV"
       - run: python -m pip install -r requirements.txt
       - name: Restore an existing legacy revision and sample data
         if: matrix.scenario == 'legacy-upgrade'
