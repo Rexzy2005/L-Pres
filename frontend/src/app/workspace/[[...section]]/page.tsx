@@ -57,6 +57,7 @@ export default function WorkspacePage(){
  const [status,setStatus]=useState("");
  const [menu,setMenu]=useState(false);
  const pending=useRef(false);
+ const content=useRef<HTMLElement>(null);
  const refresh=useCallback(async()=>{
   const s=getIlmsSession();
   if(!s){router.replace("/login");return}
@@ -65,6 +66,8 @@ export default function WorkspacePage(){
   try{setSnapshot(await workspaceService.get());setError("");}catch(err){setSnapshot(null);setError((err as Error).message)}
  },[router]);
  useEffect(()=>{void refresh();const sync=(e:StorageEvent)=>{if(e.key==="lpres.ilms.workspace.v1"||e.key==="lpres.ilms.accounts.v1")void refresh()};window.addEventListener("storage",sync);return()=>window.removeEventListener("storage",sync)},[refresh]);
+ useEffect(()=>{content.current?.scrollTo({top:0});},[parts?.join("/")]);
+ useEffect(()=>{if(!menu)return;const close=(e:KeyboardEvent)=>{if(e.key==="Escape")setMenu(false)};window.addEventListener("keydown",close);return()=>window.removeEventListener("keydown",close);},[menu]);
  const run=async(action:string,input:Input)=>{
    if(pending.current)return false;pending.current=true;setStatus("");setError("");
    try{setSnapshot(await workspaceService.perform(action,input));setStatus("Saved.");return true;}catch(err){setError((err as Error).message);return false;}finally{pending.current=false;}
@@ -81,16 +84,17 @@ export default function WorkspacePage(){
  return <div className="ilms-workspace">
  <a className="ilms-skip" href="#workspace-content">Skip to content</a>
  <header className="ilms-top">
-  <Link href="/workspace" aria-label="ILMS workspace"><LpresBrand size={36}/></Link>
+  <div className="ilms-top-identity"><Link href="/workspace" aria-label="ILMS workspace"><LpresBrand size={36}/></Link><span className="ilms-top-divider" aria-hidden/><span className="ilms-top-current">{currentMeta?.label??"Workspace"}</span></div>
   <div className="ilms-top-actions"><Link href={href("notifications")} aria-label={unread?"Notifications, "+unread+" unread":"Notifications"} className="ilms-icon"><Bell size={20} aria-hidden/>{unread>0&&<i/>}</Link><Link href="/workspace/messages" aria-label="Messages" className="ilms-icon ilms-header-messages"><MessageSquare size={19} aria-hidden/></Link><Link href="/account" aria-label="Your account" className="ilms-account"><UserRound size={17} aria-hidden/><span>{name}</span></Link><button type="button" className="ilms-icon ilms-menu" aria-label={menu?"Close navigation":"Open navigation"} aria-expanded={menu} aria-controls="workspace-nav" onClick={()=>setMenu(!menu)}>{menu?<X size={22}/>:<Menu size={22}/>}</button></div>
  </header>
  <div className={role==="farmer"?"ilms-grid ilms-farmer":"ilms-grid"}>
+ {menu&&<button type="button" aria-label="Close workspace navigation" className="ilms-nav-backdrop" onClick={()=>setMenu(false)}/>}
  <aside className={menu?"ilms-side show":"ilms-side"}>
   <div className="ilms-role"><small>YOUR WORKSPACE</small><strong>{roles[role]}</strong></div>
-  <nav id="workspace-nav" aria-label="Workspace navigation">{nav.map(s=>{const Icon=modules[s].icon;return <Link key={s} href={href(s)} aria-current={current===s?"page":undefined} onClick={()=>{setMenu(false);setError("");setStatus("")}}><Icon size={18} aria-hidden/>{modules[s].label}</Link>})}</nav>
+  <nav id="workspace-nav" aria-label="Workspace navigation" tabIndex={0}>{nav.map(s=>{const Icon=modules[s].icon;return <Link key={s} href={href(s)} aria-current={current===s?"page":undefined} onClick={()=>{setMenu(false);setError("");setStatus("")}}><Icon size={18} aria-hidden/>{modules[s].label}</Link>})}</nav>
   <button type="button" className="ilms-signout" onClick={()=>{signOutIlms();router.replace("/login")}}><DoorOpen size={18} aria-hidden/> Sign out</button>
  </aside>
- <main id="workspace-content" className="ilms-content">
+ <main ref={content} tabIndex={-1} id="workspace-content" className="ilms-content"><div className="ilms-content-inner">
   <header className="ilms-title"><p>{data.user.farm||session.organization||roles[role]}{data.user.area!=="Unassigned"&&" · "+data.user.area}</p><h1>{current==="overview"&&role==="farmer"?"Welcome, "+name:currentMeta?.label??"Page unavailable"}</h1><p>{currentMeta?.summary??"This section is not available for your account."}</p></header>
   {error&&<p role="alert" className="ilms-feedback error">{error}</p>}{status&&<p role="status" className="ilms-feedback">{status}</p>}
   {!current&&<Link className="ilms-primary" href="/workspace">Return to your workspace</Link>}
@@ -109,7 +113,7 @@ export default function WorkspacePage(){
   {current==="messages"&&<MessagesPanel data={data} conversations={conversations} run={run}/>}
   {current==="notifications"&&<NotificationsPanel data={data} run={run}/>}
   {current==="access"&&<AccessPanel data={data} session={session}/>}
- </main>
+ </div></main>
  </div>{role==="farmer"&&<nav className="ilms-bottom" aria-label="Quick navigation">{(["overview","livestock","records","exchange"] as const).map(s=>{const Icon=modules[s].icon;return <Link key={s} href={href(s)} aria-current={current===s?"page":undefined} onClick={()=>{setMenu(false);setStatus("");setError("")}}><Icon size={19} aria-hidden/><span>{s==="overview"?"Home":s==="records"?"Records":s==="exchange"?"Exchange":"Livestock"}</span></Link>})}
  <button type="button" aria-expanded={menu} aria-controls="workspace-nav" onClick={()=>setMenu(!menu)}>{menu?<X size={19} aria-hidden/>:<Menu size={19} aria-hidden/>}<span>{menu?"Close":"More"}</span></button></nav>}</div>
 }
