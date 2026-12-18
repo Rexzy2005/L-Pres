@@ -1,0 +1,390 @@
+"""One authorized workspace summary. Counts use the full scope, not a page of records."""
+
+from datetime import datetime, timezone
+from decimal import Decimal
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from sqlalchemy import case, func, select, text
+from sqlalchemy.orm import Session
+
+from app.database.session import get_db
+from app.ilms.access import DISTRICTS, Actor, get_actor
+from app.ilms.comms.messaging import CONVERSATION_SCOPE
+from app.ilms.gps_models import SecurityIncident, TrackerDevice, TrackingGrant
+from app.ilms.health.models import (
+    DiseaseAdvisory, ExtensionActivity, ExtensionAssignment, HealthCase, IllnessReport, SupportRequest,
+)
+from app.ilms.identity_models import Profile
+from app.ilms.institutional import ACCESS
+from app.ilms.records_models import IlmsAnimal, IlmsFarm, IlmsFeedStock, IlmsFinancialEntry, IlmsSpecies
+from app.ilms.trade_models import engagements, listings, members, organizations
+from app.models.user import User
+
+router = APIRouter(tags=["ILMS workspace summary"])
+OPEN_INCIDENTS = ("reported", "under_review", "follow_up")
+PERIOD = "Current records and every recorded amount. Not limited to today."
+
+
+class Metric(BaseModel):
+    key: str
+    label: str
+    value: str
+    detail: str
+    href: str
+    available: bool = True
+
+
+class Attention(BaseModel):
+    id: str
+    title: str
+    detail: str
+    href: str
+
+
+class Summary(BaseModel):
+    scope: str
+    period: str
+    metrics: list[Metric]
+    attention: list[Attention]
+    clear: str
+
+
+def naira(value) -> str:
+    amount = Decimal(value or 0).quantize(Decimal("0.01"))
+    negative = amount < 0
+    whole, cents = f"{abs(amount):.2f}".split(".")
+    pieces: list[str] = []
+    while whole:
+        pieces.append(whole[-3:])
+        whole = whole[:-3]
+    return ("-" if negative else "") + "₦" + ",".join(reversed(pieces)) + "." + cents
+
+
+def metric(key, label, value, detail, href, available=True) -> Metric:
+    return Metric(key=key, label=label, value=str(value) if available else "", detail=detail, href=href, available=available)
+
+
+def named(districts: list[str]) -> str:
+    if not districts:
+        return "No local government area is assigned to this account."
+    if len(districts) == 1:
+        return districts[0]
+    return ", ".join(districts[:-1]) + " and " + districts[-1]
+
+
+def area_districts(actor: Actor, area: str) -> list[str]:
+    permission, roles = ACCESS[area]
+    found = []
+    for district in sorted(DISTRICTS):
+        home = actor.role in roles and actor.covers(district)
+        granted = actor.can(permission, district)
+        if actor.is_staff and (home or granted):
+            found.append(district)
+    return found
+
+
+def unread_messages(db: Session, actor: Actor) -> int:
+    query = """
+        SELECT coalesce(sum(thread.unread), 0)
+        FROM (
+            SELECT (
+                SELECT count(*) FROM ilms_messages msg
+                WHERE msg.conversation_id = c.id AND msg.sender_id <> :user
+                  AND (m.read_at IS NULL OR msg.created_at > m.read_at)
+            ) AS unread
+            FROM ilms_conversation_members m
+            JOIN ilms_conversations c ON c.id = m.conversation_id
+            WHERE m.user_id = :user AND """ + CONVERSATION_SCOPE + """
+        ) thread
+    """
+    return int(db.execute(text(query), {"user": actor.user_id}).scalar_one())
+
+
+def message_metric(db: Session, actor: Actor) -> Metric:
+    return metric("messages", "Messages", unread_messages(db, actor), "Unread messages, not notifications", "/workspace/messages")
+
+
+def livestock_farms(db: Session, actor: Actor):
+    return select(IlmsFarm.id).where(
+        IlmsFarm.owner_id == actor.user_id, IlmsFarm.active.is_(True), IlmsFarm.farm_type == "livestock"
+    )
+
+
+def headcount(db: Session, farms):
+    total = func.sum(case((IlmsAnimal.kind == "individual", 1), else_=IlmsAnimal.unidentified_count))
+    value = db.scalar(select(func.coalesce(total, 0)).where(IlmsAnimal.farm_id.in_(farms), IlmsAnimal.status == "active"))
+    labels = db.execute(
+        select(IlmsSpecies.label, func.coalesce(total, 0))
+        .join(IlmsAnimal, IlmsAnimal.species == IlmsSpecies.code)
+        .where(IlmsAnimal.farm_id.in_(farms), IlmsAnimal.status == "active")
+        .group_by(IlmsSpecies.label)
+        .order_by(IlmsSpecies.label)
+    ).all()
+    return int(value or 0), [f"{label} {int(count)}" for label, count in labels if int(count)]
+
+
+def farmer_summary(db: Session, actor: Actor) -> Summary:
+    farms = livestock_farms(db, actor)
+    farm_count = int(db.scalar(select(func.count()).select_from(farms.subquery())) or 0)
+    head, species = headcount(db, farms)
+    income = db.scalar(select(func.coalesce(func.sum(IlmsFinancialEntry.settled), 0)).where(
+        IlmsFinancialEntry.farm_id.in_(farms), IlmsFinancialEntry.direction == "income"))
+    outstanding = db.scalar(select(func.coalesce(func.sum(IlmsFinancialEntry.amount - IlmsFinancialEntry.settled), 0)).where(
+        IlmsFinancialEntry.farm_id.in_(farms), IlmsFinancialEntry.direction == "income"))
+    cases = db.execute(select(HealthCase.id, IllnessReport.symptoms, HealthCase.status).join(
+        IllnessReport, IllnessReport.id == HealthCase.report_id
+    ).where(IllnessReport.farmer_id == actor.user_id, HealthCase.status != "resolved").order_by(IllnessReport.created_at.desc())).all()
+    devices = int(db.scalar(select(func.count()).select_from(TrackerDevice).where(TrackerDevice.farm_id.in_(farms))) or 0)
+    incidents = db.execute(select(SecurityIncident.id, SecurityIncident.status).where(
+        SecurityIncident.farm_id.in_(farms), SecurityIncident.status.in_(OPEN_INCIDENTS)
+    ).order_by(SecurityIncident.reported_at.desc())).all()
+    low_stock = int(db.scalar(select(func.count()).select_from(IlmsFeedStock).where(
+        IlmsFeedStock.farm_id.in_(farms), IlmsFeedStock.balance <= IlmsFeedStock.reorder_level)) or 0)
+    scope = "No active livestock farm is registered on this account." if farm_count == 0 else (
+        f"All {farm_count} active livestock farm{'s' if farm_count != 1 else ''} on this account."
+    )
+    attention = []
+    if low_stock:
+        attention.append(Attention(id="feed", title="Feed stock is low", detail=f"{low_stock} stock line{'s' if low_stock != 1 else ''} at or below the reorder level", href="/workspace/records"))
+    attention.extend(Attention(id=str(row.id), title=row.symptoms[:120], detail=row.status.replace("_", " "), href="/workspace/health") for row in cases[:4])
+    attention.extend(Attention(id=str(row.id), title="Livestock security report", detail=row.status.replace("_", " "), href="/workspace/tracking") for row in incidents[:3])
+    return Summary(
+        scope=scope + " Headcount counts an active individual once and a group by its unidentified animals.",
+        period=PERIOD,
+        metrics=[
+            metric("livestock", "Livestock", head, " · ".join(species[:3]) or "Active animals and groups", "/workspace/livestock"),
+            metric("income", "Recorded income", naira(income), "Received amounts on these farms, not a bank balance", "/workspace/finance"),
+            metric("outstanding", "Outstanding", naira(outstanding), "Recorded income that is not yet received", "/workspace/finance"),
+            metric("illness", "Illness reports", len(cases), "Open reports on this account", "/workspace/health"),
+            metric("trackers", "Trackers", devices, "Devices on every active livestock farm", "/workspace/tracking"),
+            metric("incidents", "Security reports", len(incidents), "Open reports on every active livestock farm", "/workspace/tracking"),
+            message_metric(db, actor),
+        ],
+        attention=attention,
+        clear="No open illness reports, low feed stock, or open security reports.",
+    )
+
+
+def trade_summary(db: Session, actor: Actor) -> Summary:
+    own = actor.role == "crop"
+    if actor.role == "partner":
+        membership = db.execute(select(members, organizations.c.status).join(
+            organizations, organizations.c.id == members.c.organization_id
+        ).where(members.c.user_id == actor.user_id, members.c.active.is_(True))).first()
+        if membership is None or membership.status != "approved":
+            return Summary(scope="No approved market organisation is linked to this account.", period=PERIOD, metrics=[
+                metric("listings", "Eligible livestock", "", "Approved organisation membership is required", "/workspace/market", False),
+                metric("requests", "Requests", "", "Request totals are hidden until membership is confirmed", "/workspace/market", False),
+            ], attention=[], clear="Request totals are not shown because organisation membership could not be confirmed.")
+    listing_filter = [listings.c.owner_id == actor.user_id, listings.c.status == "active"] if own else [
+        listings.c.owner_id != actor.user_id, listings.c.resource == "livestock", listings.c.status == "active",
+        listings.c.offered > listings.c.reserved + listings.c.completed,
+    ]
+    listing_count = int(db.scalar(select(func.count()).select_from(listings).where(*listing_filter)) or 0)
+    waiting = db.execute(select(engagements.c.id, engagements.c.status, listings.c.title).join(
+        listings, listings.c.id == engagements.c.listing_id
+    ).where(
+        engagements.c.status.in_(("requested", "accepted")),
+        (listings.c.owner_id == actor.user_id) | (engagements.c.requester_id == actor.user_id),
+    ).order_by(engagements.c.created_at.desc())).all()
+    href = "/workspace/exchange" if own else "/workspace/market"
+    return Summary(
+        scope="Your own listings and exchange requests." if own else "Eligible livestock listings and your organisation's requests.",
+        period=PERIOD,
+        metrics=[
+            metric("listings", "Your listings" if own else "Eligible livestock", listing_count,
+                   "Active listings you published" if own else "Livestock currently offered to approved partners", href),
+            metric("requests", "Requests", len(waiting), "Requested or accepted, across the full list", href),
+            message_metric(db, actor),
+        ],
+        attention=[Attention(id=str(row.id), title=row.title, detail=row.status, href=href) for row in waiting[:5]],
+        clear="No exchange requests are waiting.",
+    )
+
+
+def extension_districts(actor: Actor) -> list[str]:
+    found = [actor.district] if actor.district in DISTRICTS else []
+    for _permission, district in actor.scoped_grants:
+        if district in DISTRICTS and district not in found:
+            found.append(district)
+    return sorted(found)
+
+
+def extension_summary(db: Session, actor: Actor) -> Summary:
+    districts = extension_districts(actor)
+
+    def zone(column):
+        return column.in_(districts) if districts else column.is_(None)
+    assignments = int(db.scalar(select(func.count()).select_from(ExtensionAssignment).where(
+        ExtensionAssignment.worker_id == actor.user_id, ExtensionAssignment.ended_at.is_(None),
+        zone(ExtensionAssignment.district),
+    )) or 0)
+    requests = db.execute(select(SupportRequest.id, SupportRequest.category, SupportRequest.status).where(
+        SupportRequest.worker_id == actor.user_id, SupportRequest.status != "resolved",
+        zone(SupportRequest.district),
+    ).order_by(SupportRequest.created_at.desc())).all()
+    activities = int(db.scalar(select(func.count()).select_from(ExtensionActivity).where(
+        ExtensionActivity.worker_id == actor.user_id, zone(ExtensionActivity.district)
+    )) or 0)
+    return Summary(
+        scope="Assigned farmers in " + named([item for item in districts if item]) + ".",
+        period=PERIOD,
+        metrics=[
+            metric("assignments", "Assigned farmers", assignments, "Active assignments in this scope", "/workspace/support"),
+            metric("requests", "Open requests", len(requests), "Support that is not resolved", "/workspace/support"),
+            metric("activities", "Field activities", activities, "Visits and follow-up recorded in this scope", "/workspace/field-activity"),
+            message_metric(db, actor),
+        ],
+        attention=[Attention(id=str(row.id), title=row.category.replace("_", " "), detail=row.status.replace("_", " "), href="/workspace/support") for row in requests[:5]],
+        clear="No assigned requests are waiting.",
+    )
+
+
+def coordinator_summary(db: Session, actor: Actor) -> Summary:
+    districts = area_districts(actor, "extension")
+    zone = ExtensionAssignment.district.in_(districts) if districts else ExtensionAssignment.id.is_(None)
+    assignments = int(db.scalar(select(func.count()).select_from(ExtensionAssignment).where(
+        ExtensionAssignment.ended_at.is_(None), zone)) or 0)
+    requests = db.execute(select(SupportRequest.id, SupportRequest.category, SupportRequest.status, SupportRequest.district).where(
+        SupportRequest.status != "resolved", SupportRequest.district.in_(districts) if districts else SupportRequest.id.is_(None)
+    ).order_by(SupportRequest.created_at.desc())).all()
+    activities = int(db.scalar(select(func.count()).select_from(ExtensionActivity).where(
+        ExtensionActivity.district.in_(districts) if districts else ExtensionActivity.id.is_(None))) or 0)
+    return Summary(
+        scope="Extension work in " + named(districts) + ".",
+        period=PERIOD,
+        metrics=[
+            metric("assignments", "Assigned farmers", assignments, "Active assignments in every authorized area", "/workspace/support"),
+            metric("requests", "Open requests", len(requests), "Unresolved support in every authorized area", "/workspace/support"),
+            metric("activities", "Field activities", activities, "Recorded across every authorized area", "/workspace/field-activity"),
+            message_metric(db, actor),
+        ],
+        attention=[Attention(id=str(row.id), title=row.category.replace("_", " "), detail=f"{row.district} · {row.status.replace('_', ' ')}", href="/workspace/support") for row in requests[:5]],
+        clear="No support requests are waiting in the authorized areas.",
+    )
+
+
+def health_summary(db: Session, actor: Actor) -> Summary:
+    districts = area_districts(actor, "health")
+    cases = db.execute(select(HealthCase.id, IllnessReport.symptoms, HealthCase.status, IllnessReport.district).join(
+        IllnessReport, IllnessReport.id == HealthCase.report_id
+    ).where(HealthCase.status != "resolved", IllnessReport.district.in_(districts) if districts else IllnessReport.id.is_(None)
+    ).order_by(IllnessReport.created_at.desc())).all()
+    advisories = int(db.scalar(select(func.count()).select_from(DiseaseAdvisory).where(
+        DiseaseAdvisory.status == "published", DiseaseAdvisory.expires_at > datetime.now(timezone.utc),
+        DiseaseAdvisory.district.in_(districts) if districts else DiseaseAdvisory.id.is_(None)
+    )) or 0)
+    return Summary(
+        scope="Illness reports and warnings in " + named(districts) + ".",
+        period=PERIOD,
+        metrics=[
+            metric("illness", "Open reports", len(cases), "Not resolved, in every authorized area", "/workspace/health"),
+            metric("warnings", "Published warnings", advisories, "Warnings recorded in every authorized area", "/workspace/advisories"),
+            message_metric(db, actor),
+        ],
+        attention=[Attention(id=str(row.id), title=row.symptoms[:120], detail=f"{row.district} · {row.status.replace('_', ' ')}", href="/workspace/health") for row in cases[:5]],
+        clear="No unresolved illness reports are in the authorized areas.",
+    )
+
+
+def supervisor_summary(db: Session, actor: Actor) -> Summary:
+    districts = area_districts(actor, "registry")
+    farms = select(IlmsFarm.id).where(IlmsFarm.district.in_(districts), IlmsFarm.active.is_(True)) if districts else select(IlmsFarm.id).where(IlmsFarm.id.is_(None))
+    farm_count = int(db.scalar(select(func.count()).select_from(farms.subquery())) or 0)
+    entries = int(db.scalar(select(func.count()).select_from(IlmsAnimal).where(IlmsAnimal.farm_id.in_(farms))) or 0)
+    head, _species = headcount(db, farms)
+    return Summary(
+        scope="Registry totals for " + named(districts) + ". Livestock entries are records; headcount is the active herd.",
+        period=PERIOD,
+        metrics=[
+            metric("farms", "Farms", farm_count, "Active farms in every authorized area", "/workspace/registry"),
+            metric("entries", "Registry entries", entries, "Animal and group records, not headcount", "/workspace/registry"),
+            metric("livestock", "Active headcount", head, "Individuals once, plus unidentified animals in groups", "/workspace/registry"),
+            message_metric(db, actor),
+        ],
+        attention=[],
+        clear="Open the registry for the farms in these areas.",
+    )
+
+
+def value_summary(db: Session, actor: Actor) -> Summary:
+    districts = area_districts(actor, "trade")
+    zone = listings.c.district.in_(districts) if districts else listings.c.id.is_(None)
+    published = int(db.scalar(select(func.count()).select_from(listings).where(zone, listings.c.status != "draft")) or 0)
+    waiting = int(db.scalar(select(func.count()).select_from(engagements.join(listings, listings.c.id == engagements.c.listing_id)).where(
+        zone, engagements.c.status.in_(("requested", "accepted")))) or 0)
+    return Summary(
+        scope="Exchange and market activity in " + named(districts) + ".",
+        period=PERIOD,
+        metrics=[
+            metric("listings", "Listings", published, "Every non-draft listing in the authorized areas", "/workspace/exchange"),
+            metric("requests", "Open requests", waiting, "Requested or accepted in the authorized areas", "/workspace/exchange"),
+            message_metric(db, actor),
+        ],
+        attention=[],
+        clear="Open exchange for the requests in these areas.",
+    )
+
+
+def security_summary(db: Session, actor: Actor) -> Summary:
+    districts = area_districts(actor, "security")
+    granted = select(TrackingGrant.farm_id).where(TrackingGrant.officer_id == actor.user_id, TrackingGrant.revoked_at.is_(None))
+    farms = select(IlmsFarm.id).where(IlmsFarm.id.in_(granted), IlmsFarm.district.in_(districts)) if districts else select(IlmsFarm.id).where(IlmsFarm.id.is_(None))
+    farm_count = int(db.scalar(select(func.count()).select_from(farms.subquery())) or 0)
+    devices = int(db.scalar(select(func.count()).select_from(TrackerDevice).where(TrackerDevice.farm_id.in_(farms))) or 0)
+    incidents = db.execute(select(SecurityIncident.id, SecurityIncident.status).where(
+        SecurityIncident.farm_id.in_(farms), SecurityIncident.status.in_(OPEN_INCIDENTS)
+    ).order_by(SecurityIncident.reported_at.desc())).all()
+    return Summary(
+        scope=f"Security figures cover {farm_count} assigned farm{'s' if farm_count != 1 else ''} in {named(districts)}. Farms without an assignment are excluded.",
+        period=PERIOD,
+        metrics=[
+            metric("trackers", "Assigned trackers", devices, "Devices on every farm assigned to you", "/workspace/tracking"),
+            metric("incidents", "Open reports", len(incidents), "Open reports on every assigned farm", "/workspace/tracking"),
+            message_metric(db, actor),
+        ],
+        attention=[Attention(id=str(row.id), title="Livestock security report", detail=row.status.replace("_", " "), href="/workspace/tracking") for row in incidents[:5]],
+        clear="No open security reports are on the assigned farms.",
+    )
+
+
+def admin_summary(db: Session, actor: Actor) -> Summary:
+    from app.ilms.identity import visible_districts
+    account_districts = sorted(visible_districts(actor, "manage-accounts"))
+    org_districts = sorted(visible_districts(actor, "manage-accounts") | visible_districts(actor, "manage-organizations"))
+    if account_districts:
+        accounts = int(db.scalar(select(func.count()).select_from(Profile).join(User, User.id == Profile.user_id).where(
+            Profile.district.in_(account_districts))) or 0)
+        account_metric = metric("accounts", "Accounts", accounts, "Accounts in " + named(account_districts), "/workspace/access")
+    else:
+        account_metric = metric("accounts", "Accounts", "", "Account management is not assigned", "/workspace/access", False)
+    if org_districts:
+        orgs = int(db.scalar(select(func.count()).select_from(organizations).where(organizations.c.district.in_(org_districts))) or 0)
+        org_metric = metric("organisations", "Organisations", orgs, "Market organisations in " + named(org_districts), "/workspace/organizations")
+    else:
+        org_metric = metric("organisations", "Organisations", "", "Organisation review is not assigned", "/workspace/organizations", False)
+    return Summary(
+        scope="Administration stays inside assigned local government areas.",
+        period=PERIOD,
+        metrics=[account_metric, org_metric],
+        attention=[],
+        clear="This screen does not list every farmer record.",
+    )
+
+
+def build_summary(db: Session, actor: Actor) -> Summary:
+    builders = {
+        "farmer": farmer_summary, "crop": trade_summary, "partner": trade_summary,
+        "extension": extension_summary, "coordinator": coordinator_summary,
+        "health": health_summary, "supervisor": supervisor_summary, "value": value_summary,
+        "security": security_summary, "admin": admin_summary,
+    }
+    summary = builders[actor.role](db, actor) if actor.role in builders else Summary(
+        scope="No operational summary is assigned to this account.", period=PERIOD, metrics=[], attention=[], clear="")
+    return summary
+
+
+@router.get("/workspace/summary", response_model=Summary)
+def workspace_summary(actor: Actor = Depends(get_actor), db: Session = Depends(get_db)) -> Summary:
+    return build_summary(db, actor)

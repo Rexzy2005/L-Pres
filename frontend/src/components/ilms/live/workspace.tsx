@@ -3,7 +3,7 @@
 import { useCallback,useEffect,useRef,useState } from "react";
 import Link from "next/link";
 import { useParams,useRouter } from "next/navigation";
-import { ArrowRight, Bell, BookOpen, CircleHelp, ClipboardList, DoorOpen, House, MapPin, Menu, MessageSquare, ShieldCheck, Stethoscope, Store, Tractor, UserRound, Wallet, X, type LucideIcon } from "lucide-react";
+import { Bell, BookOpen, CircleHelp, ClipboardList, DoorOpen, House, MapPin, Menu, MessageSquare, ShieldCheck, Stethoscope, Store, Tractor, UserRound, Wallet, X, type LucideIcon } from "lucide-react";
 import { LpresBrand } from "@/components/brand/lpres-brand";
 import { live, LiveError, type LiveActor } from "@/lib/ilms-live-client";
 import { toIlmsSession } from "@/lib/ilms-live-auth";
@@ -15,6 +15,7 @@ import { HealthLive } from "./health";
 import { TrackingLive } from "./tracking";
 import { TradeLive } from "./trade";
 import { CommsLive } from "./comms";
+import { OperationalOverview } from "./overview";
 
 type Role="farmer"|"crop"|"partner"|"extension"|"health"|"supervisor"|"value"|"coordinator"|"security"|"admin";
 const roles:Record<Role,string>={farmer:"Livestock farmer",crop:"Crop farmer",partner:"Market partner",extension:"Extension worker",health:"Animal health officer",supervisor:"Supervisor",value:"Value chain officer",coordinator:"Extension coordinator",security:"Security officer",admin:"Administrator"};
@@ -52,8 +53,8 @@ const modules:Record<Section,{label:string;icon:LucideIcon;summary:string}>={
 };
 const permitted:Record<Role,Section[]>={
  farmer:["overview","livestock","records","health","tracking","exchange","market","finance","reports","support","vet-directory","advisories","complaints","messages","notifications"],
- crop:["exchange","support","advisories","complaints","messages","notifications"],
- partner:["market","complaints","messages","notifications"],
+ crop:["overview","exchange","support","advisories","complaints","messages","notifications"],
+ partner:["overview","market","complaints","messages","notifications"],
  extension:["overview","support","field-activity","health","vet-directory","tracking","messages","notifications"],
  health:["overview","health","vet-directory","registry","advisories","institutional-reports","messages","notifications"],
  supervisor:["overview","registry","health","vet-directory","advisories","support","field-activity","exchange","market","complaints","institutional-reports","access","messages","notifications"],
@@ -65,8 +66,8 @@ const permitted:Record<Role,Section[]>={
 const href=(s:Section)=>s==="overview"?"/workspace":"/workspace/"+s;
 const mobileShortcuts:Record<Role,Section[]>={
  farmer:["overview","livestock","records","exchange"],
- crop:["exchange","messages"],
- partner:["market","messages","complaints"],
+ crop:["overview","exchange","messages"],
+ partner:["overview","market","messages"],
  extension:["overview","support","field-activity","messages"],
  health:["overview","health","advisories","messages"],
  supervisor:["overview","registry","health","institutional-reports"],
@@ -158,12 +159,7 @@ export function LiveWorkspace(){
         <header className="ilms-title"><p>{actor.farmName||actor.organization||roles[role]}{actor.lga&&" · "+actor.lga}</p><h1>{section==="overview"?"Welcome, "+first:label}</h1><span>{section?modules[section].summary:"This screen isn’t available to your role."}</span></header>
         {error&&<p role="alert" className="ilms-feedback error">{error}</p>}
         {!section&&<Link className="ilms-primary" href="/workspace">Return to your workspace</Link>}
-        {section==="overview"&&<div className="ilms-stack">
-          <section className="ilms-card"><header className="ilms-cardhead"><h2>Quick actions</h2></header><div className="ilms-actions">
-            {(role==="farmer"?["livestock","records","health","tracking"] as Section[]:authorized.filter(x=>x!=="overview").slice(0,4)).map(x=><Link key={x} href={sectionPath(x)}>{modules[x].label}<ArrowRight size={16}/></Link>)}
-          </div></section>
-          {commsPages.has("notifications")&&authorized.includes("notifications")&&<section className="ilms-card"><header className="ilms-cardhead"><h2>Notifications</h2></header><p>{unread===null?"Unread count unavailable.":unread===0?"You’re caught up.":unread+" unread"}</p><Link className="ilms-secondary" href="/workspace/notifications">Open notifications</Link></section>}
-        </div>}
+        {section==="overview"&&<OperationalOverview actorId={actor.id} actions={(role==="farmer"?["livestock","records","health","tracking","exchange"] as Section[]:authorized.filter(x=>x!=="overview").slice(0,5)).map(item=>({href:sectionPath(item),label:modules[item].label,icon:modules[item].icon}))}/>}
         {section&&farmPages.has(section)&&<FarmLive key={section} actor={actor} section={section}/>}
         {section&&healthPages.has(section)&&<HealthLive key={section} actor={actor} section={section}/>}
         {section&&tradePages.has(section)&&<TradeLive key={section+":"+(sub||"")} actor={actor} section={section}/>}

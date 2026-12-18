@@ -19,6 +19,8 @@ The follow-up frontend pass adds account recovery and preferences, veterinary ap
 
 Verification runs only in GitHub Actions. CI covers TypeScript, domain and legacy regression suites, production build and browser entry-point checks; look at the PR's checks for the result on the current commit.
 
+The live workspace home, when `NEXT_PUBLIC_ILMS_LIVE` is enabled, loads `GET /workspace/summary`. That response is the full authorized aggregate, and a failed load does not display zeroes or a clear queue. Messages are unread conversation messages. PostgreSQL comparison for every operational role, plus mobile and desktop screenshots, runs in the live workspace GitHub Actions workflow. This paragraph does not record that workflow as passed until the run for the summary commit is green. The browser-local review workspace is still the default frontend CI path and is not yet removed.
+
 
 ## Server implementation branch
 

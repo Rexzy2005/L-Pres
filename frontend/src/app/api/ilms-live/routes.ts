@@ -55,6 +55,7 @@ const endpoints = [
   ["GET","/tracking/farms/{farm_id}/incidents"],
   ["GET","/tracking/farms/{farm_id}/security-grants"],
   ["GET","/tracking/incidents/{incident_id}"],
+  ["GET","/workspace/summary"],
   ["GET","/trade/complaints"],
   ["GET","/trade/complaints/{complaint_id}"],
   ["GET","/trade/engagements"],
