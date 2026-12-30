@@ -18,6 +18,8 @@ on:
       - 'frontend/src/app/support/**'
       - 'frontend/public/ilms/exchange/**'
       - 'frontend/scripts/ilms-hero.test.cjs'
+      - 'frontend/tests/ilms-site-styles.cjs'
+      - 'frontend/src/app/(auth)/**'
 permissions:
   contents: read
 concurrency:

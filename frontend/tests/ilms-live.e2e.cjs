@@ -1,6 +1,7 @@
 const assert=require("node:assert/strict");
 const {test}=require("node:test");
 const {chromium}=require("playwright");
+const {checkSiteStyles}=require("./ilms-site-styles.cjs");
 const site="http://127.0.0.1:3011",password="isolated-ci-only-password";
 const click=(page,title)=>page.getByRole("button",{name:title,exact:true}).click();
 const fill=(page,label,value)=>page.getByLabel(label,{exact:true}).fill(value);
@@ -132,19 +133,15 @@ test("live workspace preserves records across browser contexts without reading s
     };
     const publicScreen=async(width,height,name)=>{
       await guest.setViewportSize({width,height});
-      const borders=await guest.evaluate(async()=>{
+      await guest.evaluate(async()=>{
         window.scrollTo({top:0,behavior:"instant"});
         await document.fonts.ready;
-        await Promise.all([...document.images].filter(img=>img.checkVisibility()).map(img=>img.decode()));
-        return [...document.querySelectorAll("main *")].filter(el=>{
-          if(el.matches("input,select,textarea,button")||!el.checkVisibility({opacityProperty:true,visibilityProperty:true}))return false;
-          const style=getComputedStyle(el);
-          return ["Top","Right","Bottom","Left"].some(side=>
-            parseFloat(style["border"+side+"Width"])>0&&!/^(transparent|rgba\(.*?, 0\))$/.test(style["border"+side+"Color"]));
-        }).map(el=>el.outerHTML.split(">")[0]);
+        await Promise.all([...document.images].filter(img=>img.checkVisibility()).map(img=>{
+          img.loading="eager";
+          return img.decode();
+        }));
       });
-      assert.deepEqual(borders,[],"Visible marketplace borders at "+width+"px: "+borders.join(", "));
-      assert.doesNotMatch(await guest.locator("body").innerText(),/\u2014/);
+      await checkSiteStyles(guest);
       assert(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Marketplace overflow at "+width+"px");
       if(name)await guest.screenshot({path:__dirname+"/../test-results/dashboard/public-"+name+".png",fullPage:true,animations:"disabled"});
     };

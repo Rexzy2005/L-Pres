@@ -2,6 +2,7 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const {chromium}=require("playwright");
+const {checkSiteStyles}=require("../tests/ilms-site-styles.cjs");
 
 const home="http://127.0.0.1:3000/";
 async function checkMenu(page){
@@ -122,39 +123,6 @@ test("hero stays static with normal motion",{timeout:30000},async()=>{
  }finally{await b.close()}
 });
 
-async function checkPublicStyles(page){
- const failures=await page.evaluate(()=>{
-  const issues=[];
-  const transparent=color=>color==="transparent"||/rgba\([^)]*, 0\)|\/ 0\)/.test(color);
-  if(document.body.innerText.includes("\u2014"))issues.push("em dash in page text");
-  for(const el of document.querySelectorAll("body, body *")){
-   if(!el.checkVisibility({opacityProperty:true,visibilityProperty:true}))continue;
-   const rect=el.getBoundingClientRect();
-   if(!rect.width||!rect.height)continue;
-   const label=el.tagName+"."+[...el.classList].join(".");
-   if(el.matches(":placeholder-shown")&&el.placeholder?.includes("\u2014"))issues.push(label+" placeholder");
-   for(const pseudo of ["","::before","::after"]){
-    const style=getComputedStyle(el,pseudo||null);
-    if(pseudo&&(["none","normal"].includes(style.content)||style.display==="none"||style.opacity==="0"))continue;
-    if(style.content.includes("\u2014"))issues.push(label+pseudo+" content");
-    if(el.matches(":focus-visible"))continue;
-    for(const side of ["Top","Right","Bottom","Left"]){
-     const key="border"+side;
-     if(parseFloat(style[key+"Width"])>0&&!transparent(style[key+"Color"]))issues.push(label+pseudo+" "+key);
-    }
-    for(const shadow of style.boxShadow.split(/,(?![^(]*\))/)){
-     if(transparent(shadow))continue;
-     const [x,y,blur=0,spread=0]=(shadow.match(/-?[\d.]+px/g)||[]).map(parseFloat);
-     const size=Math.max(Math.abs(x),Math.abs(y),spread);
-     if(blur===0&&size>0&&size<=2&&spread>=0)issues.push(label+pseudo+" "+shadow);
-    }
-   }
-  }
-  return [...new Set(issues)];
- });
- assert.deepEqual(failures,[],page.url()+" at "+page.viewportSize().width+"px: "+failures.join(", "));
-}
-
 for(const [width,height,name] of [[1440,900,"desktop"],[390,844,"mobile"],[768,1024,"tablet"],[320,700,"small"]]){
  test("public layout, navigation and destinations: "+name,{timeout:90000},async()=>{
   const b=await chromium.launch();
@@ -185,7 +153,7 @@ for(const [width,height,name] of [[1440,900,"desktop"],[390,844,"mobile"],[768,1
      if(review)await capture(page,"ilms-hero-"+name+".png");
     }
     if(route==="/marketplace"&&review)await capture(page,"ilms-market-"+name+".png",true);
-    await checkPublicStyles(page);
+    await checkSiteStyles(page);
     if(route!=="/login"||await page.locator(".landing-header").count())await checkMenu(page);
     if(route==="/"){
      await checkFeatures(page);
