@@ -3,7 +3,7 @@
 import {useEffect,useState} from "react";
 import Link from "next/link";
 import {Select} from "@/components/ilms/select";
-import type {LiveActor} from "@/lib/ilms-live-client";
+import type { DomainActor } from "@/lib/ilms-roles";
 import {AccountId,action,Choice,District,formatDate,HForm,History,HPanel,isoDate,NoRows,Note,optional,Pager,Result,titleCase,txt,useRemote,type HistoryEvent,type Page} from "./health-common";
 
 type Assignment={id:string;farmer_id:string;worker_id:string;district:string;created_at:string};
@@ -11,15 +11,15 @@ type Support={id:string;farmer_id:string;worker_id?:string|null;district:string;
 type Activity={id:string;farmer_id:string;worker_id:string;district:string;support_id?:string|null;case_id?:string|null;kind:string;title:string;note?:string|null;consent_reference?:string|null;due_at?:string|null;status:string;outcome?:string|null;completed_at?:string|null;created_at:string;history?:HistoryEvent[]};
 type Resource={id:string;district:string;kind:string;title:string;description:string;source_reference:string;scheduled_at?:string|null;status:string;created_at:string};
 const uuid=/^[0-9a-f-]{36}$/i;
-const participants=(actor:LiveActor)=>actor.role==="farmer"||actor.role==="crop";
+const participants=(actor:DomainActor)=>actor.role==="farmer"||actor.role==="crop";
 
-export function ExtensionWorkspace({actor,section}:{actor:LiveActor;section:string}){
+export function ExtensionWorkspace({actor,section}:{actor:DomainActor;section:string}){
  if(section==="field-activity")return <div className="ilms-stack"><FieldActivities actor={actor}/><ExtensionResources actor={actor}/></div>;
  if(section==="extension-resources")return <ExtensionResources actor={actor}/>;
  return <div className="ilms-stack"><Assignments actor={actor}/><SupportPanel actor={actor}/><ExtensionResources actor={actor}/></div>;
 }
 
-function Assignments({actor}:{actor:LiveActor}){
+function Assignments({actor}:{actor:DomainActor}){
  const [version,setVersion]=useState(0),[offset,page]=useState(0);
  const query=useRemote<Page<Assignment>>("/extension/assignments?limit=25&offset="+offset,version);
  return <HPanel heading={participants(actor)?"Your extension assignment":"Active extension assignments"}>
@@ -37,7 +37,7 @@ function Assignments({actor}:{actor:LiveActor}){
  </HPanel>;
 }
 
-function SupportPanel({actor}:{actor:LiveActor}){
+function SupportPanel({actor}:{actor:DomainActor}){
  const [version,setVersion]=useState(0),[offset,page]=useState(0),[chosen,choose]=useState<string|null>(null);
  const list=useRemote<Page<Support>>("/extension/requests?limit=25&offset="+offset,version);
  const detail=useRemote<Support>(chosen?"/extension/requests/"+chosen:null,version);
@@ -70,7 +70,7 @@ function SupportPanel({actor}:{actor:LiveActor}){
  </>;
 }
 
-function RequestDetail({item,actor,refresh}:{item:Support;actor:LiveActor;refresh:()=>void}){
+function RequestDetail({item,actor,refresh}:{item:Support;actor:DomainActor;refresh:()=>void}){
  const owner=participants(actor)&&actor.id===item.farmer_id, worker=actor.role==="extension"&&actor.id===item.worker_id;
  const options=[
   ...(actor.role==="coordinator"&&!["resolved","closed"].includes(item.status)?["assign"]:[]),
@@ -101,7 +101,7 @@ function RequestDetail({item,actor,refresh}:{item:Support;actor:LiveActor;refres
  </div>;
 }
 
-function FieldActivities({actor}:{actor:LiveActor}){
+function FieldActivities({actor}:{actor:DomainActor}){
  const [version,setVersion]=useState(0),[offset,page]=useState(0),[chosen,choose]=useState<string|null>(null),[kind,setKind]=useState("visit");
  const list=useRemote<Page<Activity>>("/extension/activities?limit=25&offset="+offset,version);
  const detail=useRemote<Activity>(chosen?"/extension/activities/"+chosen:null,version);
@@ -152,7 +152,7 @@ function FieldActivities({actor}:{actor:LiveActor}){
  </>;
 }
 
-function ExtensionResources({actor}:{actor:LiveActor}){
+function ExtensionResources({actor}:{actor:DomainActor}){
  const [version,setVersion]=useState(0),[offset,page]=useState(0),[kind,setKind]=useState("guide");
  const refresh=()=>setVersion(x=>x+1);
  const query=useRemote<Page<Resource>>("/extension/resources?limit=25&offset="+offset,version);

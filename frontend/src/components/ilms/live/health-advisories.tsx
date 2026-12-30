@@ -1,7 +1,8 @@
 "use client";
 
 import {useEffect,useState} from "react";
-import {live,type LiveActor} from "@/lib/ilms-live-client";
+import {live} from "@/lib/ilms-live-client";
+import type { DomainActor } from "@/lib/ilms-roles";
 import {action,Choice,District,errorText,formatDate,HForm,HPanel,isoDate,NoRows,Note,optional,Pager,Result,titleCase,txt,useRemote,type Page} from "./health-common";
 
 type Species={code:string;label:string};
@@ -43,7 +44,7 @@ function AdvisoryFields({species,district,original}:{species:Species[];district?
  </>;
 }
 
-export function AdvisoryWorkspace({actor}:{actor:LiveActor}){
+export function AdvisoryWorkspace({actor}:{actor:DomainActor}){
  const [version,setVersion]=useState(0),[offset,page]=useState(0),[selected,select]=useState<string|null>(null);
  const [history,setHistory]=useState(false),[openError,setOpenError]=useState(""),[opening,setOpening]=useState(false);
  const staff=actor.role==="health"||actor.role==="supervisor";

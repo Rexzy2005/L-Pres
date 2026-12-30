@@ -2,7 +2,8 @@
 
 import {useEffect,useState} from "react";
 import Link from "next/link";
-import {live,liveDownload,liveUpload,type LiveActor} from "@/lib/ilms-live-client";
+import {live,liveDownload,liveUpload} from "@/lib/ilms-live-client";
+import type { DomainActor } from "@/lib/ilms-roles";
 import {AccountId,action,Choice,District,formatDate,HForm,History,HPanel,isoDate,NoRows,Note,optional,Pager,Result,titleCase,txt,useRemote,type HistoryEvent,type Page} from "./health-common";
 
 type Animal={id:string;name:string;species:string;kind:string};
@@ -17,7 +18,7 @@ type Vet={id:string;name:string;district:string;practice:string;public_contact:s
 type Attachment={id:string;filename:string};
 const uuid=/^[0-9a-f-]{36}$/i;
 
-export function CaseWorkspace({actor}:{actor:LiveActor}){
+export function CaseWorkspace({actor}:{actor:DomainActor}){
  const [revision,refresh]=useState(0),[offset,page]=useState(0),[selected,select]=useState<string|null>(null);
  const role=actor.role, farmer=role==="farmer";
  const animals=useRemote<Animal[]>(farmer?"/animals?status=active&limit=100":null);
@@ -71,7 +72,7 @@ export function CaseWorkspace({actor}:{actor:LiveActor}){
  </div>;
 }
 
-function CaseDetail({caseItem:row,actor,onComplete}:{caseItem:Case;actor:LiveActor;onComplete:()=>void}){
+function CaseDetail({caseItem:row,actor,onComplete}:{caseItem:Case;actor:DomainActor;onComplete:()=>void}){
  const [attachmentsError,setAttachmentsError]=useState("");
  const assigned=row.officer_id===actor.id, owner=row.farmer_id===actor.id, worker=row.extension_id===actor.id;
  const canHandle=actor.role==="health"&&assigned;
@@ -130,7 +131,7 @@ function SelectForAction({options,value,onChange}:{options:string[];value:string
  return <Select name="action" label="Case action" value={value} onValueChange={onChange} required options={options.map(value=>({value,label:titleCase(value)}))}/>;
 }
 
-export function VeterinaryDirectory({actor}:{actor:LiveActor}){
+export function VeterinaryDirectory({actor}:{actor:DomainActor}){
  const [version,setVersion]=useState(0),[offset,page]=useState(0);
  const result=useRemote<Page<Vet>>("/health/veterinary-directory?limit=25&offset="+offset,version);
  const refresh=()=>setVersion(x=>x+1);

@@ -1,19 +1,23 @@
-"""District-scoped institutional aggregates, never raw case, GPS or financial data."""
+"""District-scoped reporting, permission discovery and pending farmer verification."""
 
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
-from app.ilms.access import DISTRICTS, Actor, get_actor
+from app.ilms.access import DISTRICTS, ILMS_PERMISSIONS, PUBLIC_ROLES, Actor, get_actor
 from app.ilms.gps_models import SecurityIncident, TrackerDevice, TrackingGrant
 from app.ilms.health.models import DiseaseAdvisory, ExtensionActivity, HealthCase, IllnessReport
+from app.ilms.identity import BROWSER_ROLES, visible_districts
+from app.ilms.identity_models import Profile
 from app.ilms.records_models import IlmsAnimal, IlmsFarm
 from app.ilms.trade_models import engagements, listings
+from app.models.user import User
+from app.shared.enums import AccountStatus
 
 router = APIRouter(prefix="/institutional", tags=["ILMS institutional operations"])
 Area = Literal["registry", "health", "extension", "trade", "security"]
@@ -35,9 +39,62 @@ class Aggregate(BaseModel):
     breakdowns: dict[str, dict[str, int]]
 
 
-def authorize(actor: Actor, area: Area, district: str) -> None:
+def can_report(actor: Actor, area: Area, district: str) -> bool:
     permission, roles = ACCESS[area]
-    if not actor.is_staff or not ((actor.role in roles and actor.covers(district)) or actor.can(permission, district)):
+    return actor.is_staff and ((actor.role in roles and actor.covers(district)) or actor.can(permission, district))
+
+
+@router.get("/scope")
+def scope(actor: Actor = Depends(get_actor)):
+    if not actor.is_staff:
+        raise HTTPException(403, "Staff access required")
+    districts = sorted(DISTRICTS)
+    permissions = {p: [d for d in districts if actor.can(p, d)] for p in sorted(ILMS_PERMISSIONS)}
+    reports = {area: [d for d in districts if can_report(actor, area, d)] for area in ACCESS}
+    return {
+        "districts": [d for d in districts if actor.covers(d) or any(d in ds for ds in permissions.values())],
+        "permissions": {p: ds for p, ds in permissions.items() if ds},
+        "reports": {area: ds for area, ds in reports.items() if ds},
+    }
+
+
+@router.get("/verifications")
+def pending_verifications(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    actor: Actor = Depends(get_actor),
+    db: Session = Depends(get_db),
+):
+    districts = visible_districts(actor, "verify-farmers")
+    if not actor.is_staff or not districts:
+        raise HTTPException(403, "Farmer verification permission required")
+    # Select only identification fields, never account contact or verification details.
+    pending = (
+        select(User.id, User.full_name, Profile.role, Profile.district)
+        .join(Profile, Profile.user_id == User.id)
+        .where(
+            User.id != actor.user_id,
+            User.status == AccountStatus.ACTIVE,
+            Profile.role.in_(PUBLIC_ROLES),
+            Profile.onboarding_complete.is_(True),
+            Profile.verified_at.is_(None),
+            Profile.district.in_(districts),
+        )
+        .order_by(Profile.district, User.full_name, User.id)
+        .offset(offset).limit(limit)
+    )
+    return {
+        "items": [
+            {"id": uid, "fullName": name, "role": BROWSER_ROLES[role], "district": district}
+            for uid, name, role, district in db.execute(pending)
+        ],
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+def authorize(actor: Actor, area: Area, district: str) -> None:
+    if not can_report(actor, area, district):
         raise HTTPException(403, "No permission to view this district report")
 
 

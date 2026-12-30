@@ -17,15 +17,16 @@ import { TradeLive } from "./trade";
 import { CommsLive } from "./comms";
 import { OperationalOverview } from "./overview";
 
-type Role="farmer"|"crop"|"partner"|"extension"|"health"|"supervisor"|"value"|"coordinator"|"security"|"admin";
-const roles:Record<Role,string>={farmer:"Livestock farmer",crop:"Crop farmer",partner:"Market partner",extension:"Extension worker",health:"Animal health officer",supervisor:"Supervisor",value:"Value chain officer",coordinator:"Extension coordinator",security:"Security officer",admin:"Administrator"};
-function roleOf(actor:LiveActor):Role|null{
-  if(actor.role==="livestock-farmer")return "farmer";
-  if(actor.role==="crop-farmer")return "crop";
-  if(actor.role==="market-partner")return "partner";
-  if(actor.role==="extension-worker")return "extension";
-  return actor.domainRole&&Object.hasOwn(roles,actor.domainRole)?actor.domainRole as Role:null;
-}
+import { roleOf, roles, type WorkspaceRole as Role } from "@/lib/ilms-roles";
+import { SpecialistReports } from "./specialist-reports";
+
+const farmerActions = [
+  {href:"/workspace/records#add-record", label:"Add record", icon:ClipboardList},
+  {href:"/workspace/livestock#register", label:"Add animal", icon:Tractor},
+  {href:"/workspace/health#report", label:"Report illness", icon:Stethoscope},
+  {href:"/workspace/exchange", label:"Find feed", icon:Store},
+  {href:"/workspace/tracking", label:"Track animal", icon:MapPin},
+];
 
 type Section="overview"|"livestock"|"records"|"finance"|"reports"|"institutional-reports"|"health"|"advisories"|"exchange"|"market"|"tracking"|"support"|"messages"|"notifications"|"access"|"field-activity"|"vet-directory"|"registry"|"organizations"|"complaints"|"account";
 const modules:Record<Section,{label:string;icon:LucideIcon;summary:string}>={
@@ -55,7 +56,7 @@ const permitted:Record<Role,Section[]>={
  farmer:["overview","livestock","records","health","tracking","exchange","market","finance","reports","support","vet-directory","advisories","complaints","messages","notifications"],
  crop:["overview","exchange","support","advisories","complaints","messages","notifications"],
  partner:["overview","market","complaints","messages","notifications"],
- extension:["overview","support","field-activity","health","vet-directory","tracking","messages","notifications"],
+ extension:["overview","support","field-activity","health","vet-directory","messages","notifications"],
  health:["overview","health","vet-directory","registry","advisories","institutional-reports","messages","notifications"],
  supervisor:["overview","registry","health","vet-directory","advisories","support","field-activity","exchange","market","complaints","institutional-reports","access","messages","notifications"],
  value:["overview","exchange","market","complaints","institutional-reports","messages","notifications"],
@@ -63,7 +64,6 @@ const permitted:Record<Role,Section[]>={
  security:["overview","tracking","messages","notifications"],
  admin:["overview","access","organizations","tracking","notifications"],
 };
-const href=(s:Section)=>s==="overview"?"/workspace":"/workspace/"+s;
 const mobileShortcuts:Record<Role,Section[]>={
  farmer:["overview","livestock","records","exchange"],
  crop:["overview","exchange","messages"],
@@ -156,12 +156,14 @@ export function LiveWorkspace(){
         <button type="button" className="ilms-signout" onClick={()=>void logout()}><DoorOpen size={18} aria-hidden/> Sign out</button>
       </aside>
       <main ref={content} tabIndex={-1} id="workspace-content" className="ilms-content"><div className="ilms-content-inner">
-        <header className="ilms-title"><p>{actor.farmName||actor.organization||roles[role]}{actor.lga&&" · "+actor.lga}</p><h1>{section==="overview"?"Welcome, "+first:label}</h1><span>{section?modules[section].summary:"This screen isn’t available to your role."}</span></header>
+        <header className={section==="overview"?"ilms-title ilms-title-home":"ilms-title"}><p>{actor.farmName||actor.organization||roles[role]}{actor.lga&&" · "+actor.lga}</p><h1>{section==="overview"?"Welcome, "+first:label}</h1>{section!=="overview"&&<span>{section?modules[section].summary:"This screen isn’t available to your role."}</span>}</header>
         {error&&<p role="alert" className="ilms-feedback error">{error}</p>}
         {!section&&<Link className="ilms-primary" href="/workspace">Return to your workspace</Link>}
-        {section==="overview"&&<OperationalOverview actorId={actor.id} actions={(role==="farmer"?["livestock","records","health","tracking","exchange"] as Section[]:authorized.filter(x=>x!=="overview").slice(0,5)).map(item=>({href:sectionPath(item),label:modules[item].label,icon:modules[item].icon}))}/>}
-        {section&&farmPages.has(section)&&<FarmLive key={section} actor={actor} section={section}/>}
-        {section&&healthPages.has(section)&&<HealthLive key={section} actor={actor} section={section}/>}
+        {section==="overview"&&<OperationalOverview actorId={actor.id} actions={role==="farmer" ? farmerActions :
+          authorized.filter(item=>item!=="overview").slice(0,5).map(item=>({href:sectionPath(item),label:modules[item].label,icon:modules[item].icon}))}/>
+        {section==="institutional-reports"&&role!=="supervisor" ? <SpecialistReports actor={actor}/> :
+          section&&farmPages.has(section)&&<FarmLive key={section} actor={actor} section={section}/>}
+        {section&&healthPages.has(section)&&<HealthLive key={section} actor={{...actor,role}} section={section}/>}
         {section&&tradePages.has(section)&&<TradeLive key={section+":"+(sub||"")} actor={actor} section={section}/>}
         {section==="tracking"&&<TrackingLive actor={actor} section={section}/>}
         {section&&commsPages.has(section)&&<CommsLive key={section} actor={actor} section={section}/>}

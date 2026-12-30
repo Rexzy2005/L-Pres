@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { FarmerVerification } from "./farmer-verification";
 import { Select } from "@/components/ilms/select";
 import { live, type LiveActor } from "@/lib/ilms-live-client";
 import {Action,Badge,Card,Field,Notice,Pager,day,grid,input,options,places,read,secondary,useData,words,type Page} from "./trade-common";
@@ -64,6 +65,7 @@ export function AccessLive({actor}:{actor:LiveActor}){
  const refresh=()=>bump(v=>v+1),areas=districtChoices(actor),manages=can(actor,"manage-permissions");
  const items=accounts.data?.items??[], results=items.filter(p=>(p.fullName+" "+(p.organization??"")+" "+p.role).toLowerCase().includes(term.toLowerCase().trim()));
  return <div className="grid gap-4">
+ {can(actor,"verify-farmers")&&<FarmerVerification key={actor.id} onVerified={refresh}/>}
  {can(actor,"manage-accounts")&&<>
  <Card title="Invite an institutional account" description="The server issues a time-limited code. Give it privately to the intended recipient.">
   <Action label="Issue invitation" run={async d=>{setInvite(null);setInvite(await live<{id:string;code:string;expiresAt:string}>("/staff/invitations",{method:"POST",data:{phone:read(d,"phone"),organization:read(d,"organization"),role:read(d,"role"),district:read(d,"district")}}));}}>
@@ -79,11 +81,11 @@ export function AccessLive({actor}:{actor:LiveActor}){
    {editable&&(!staffRoles.includes(role)||manages)&&<Action label={p.active?"Suspend account":"Activate account"} quiet confirmMessage={p.active?"Suspend this account and revoke its sessions?":undefined} run={()=>live("/staff/accounts/"+p.id+"/status",{method:"PATCH",data:{active:!p.active}})} onDone={refresh}/>}
    {editable&&manages&&!publicRoles.includes(role)&&<details><summary className="cursor-pointer text-sm font-semibold">Edit assignment</summary><div className="pt-3"><Action label="Save assignment" run={d=>live("/staff/accounts/"+p.id+"/assignment",{method:"PATCH",data:{role:read(d,"role"),district:read(d,"district")}})} onDone={refresh}><div className={grid}><Select label="Role" name="role" options={options(staffRoles.includes(role)?staffRoles:[role==="market-partner"?"partner":"extension"])} defaultValue={role==="market-partner"?"partner":role==="extension-worker"?"extension":role} required/><Select label="Jurisdiction" name="district" defaultValue={p.lga??""} options={areas} required/></div></Action></div></details>}
    {editable&&manages&&staffRoles.includes(role)&&<details onToggle={e=>{if(e.currentTarget.open)setGrants(p.id);else if(grants===p.id)setGrants("")}}><summary className="cursor-pointer text-sm font-semibold">Delegated permissions</summary>{grants===p.id&&<Grants actor={actor} person={p} areas={areas}/>}</details>}
-   {editable&&can(actor,"verify-farmers")&&p.active&&publicRoles.includes(role)&&<details><summary className="cursor-pointer text-sm font-semibold">{p.verifiedAt?"Update farmer verification":"Record farmer verification"}</summary><div className="pt-3"><Action label="Save verification" run={d=>live("/staff/accounts/"+p.id+"/verification",{method:"POST",data:{reference:read(d,"reference")}})} onDone={refresh}><Field label="Institutional verification reference"><input className={input} name="reference" required minLength={3} maxLength={160}/></Field></Action></div></details>}
+   {editable&&can(actor,"verify-farmers")&&p.active&&p.verifiedAt&&publicRoles.includes(role)&&<details><summary className="cursor-pointer text-sm font-semibold">Update farmer verification</summary><div className="pt-3"><Action label="Save verification" run={d=>live("/staff/accounts/"+p.id+"/verification",{method:"POST",data:{reference:read(d,"reference")}})} onDone={refresh}><Field label="Institutional verification reference"><input className={input} name="reference" required minLength={3} maxLength={160}/></Field></Action></div></details>}
   </article>})}</div><Pager offset={offset} length={items.length} change={setOffset}/>
  </Card>
  </>}
  {can(actor,"read-audit")&&<Card title="Audit history"><Notice {...audit} empty={audit.data?.items.length===0?"No events were returned in your audit scope.":undefined}/><ol className="grid gap-2">{(audit.data?.items??[]).map(e=><li key={e.id} className="rounded-lg bg-[#f2f6f1] p-3 text-sm"><strong>{words(e.action.replaceAll("."," "))}</strong><p className="text-xs text-[#49624d]">{day(e.createdAt)} · {words(e.resourceType)} · {e.outcome}</p></li>)}</ol><Pager offset={auditOffset} length={audit.data?.items.length??0} change={setAuditOffset}/></Card>}
- {!can(actor,"manage-accounts")&&!can(actor,"read-audit")&&<Card title="Institutional access"><Notice empty="Your account does not have an assigned account-management or audit permission."/></Card>}
+ {!can(actor,"manage-accounts")&&!can(actor,"read-audit")&&!can(actor,"verify-farmers")&&<Card title="Institutional access"><Notice empty="Your account does not have an assigned account-management or audit permission."/></Card>}
  </div>;
 }
