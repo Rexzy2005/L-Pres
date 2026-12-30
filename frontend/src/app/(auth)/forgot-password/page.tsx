@@ -37,9 +37,10 @@ export default function ForgotPasswordPage() {
     <form className="grid gap-4" onSubmit={submit}>
       <AuthField label="Phone number" name="phone" type="tel" autoComplete="tel" placeholder="0801 234 5678" required disabled={!available} />
       <AuthError error={error} />
-      {available === false && <p role="status" className="rounded-lg bg-[#f4f5ee] px-3.5 py-3 text-sm text-[#405341]">Code delivery is not connected yet. <a className={linkClass} href="https://lpresnigeria.gov.ng/">Contact L-PRES for account help</a>.</p>}
+      {!error && !available && <p role="status" className="rounded-lg bg-[#f4f5ee] px-3.5 py-3 text-sm text-[#405341]">{available === null ? "Checking code delivery…" : "Verification codes are unavailable right now."}</p>}
       <button type="submit" className={actionClass} disabled={!available || busy}>{busy ? "Requesting…" : "Request verification code"}</button>
     </form>
+    <p className="mt-5 text-sm leading-6">Lost your phone or unable to receive a code? <Link href="/support" className={linkClass}>Get account help</Link></p>
     <Link href="/login" className={`mt-6 inline-flex items-center gap-2 text-sm ${linkClass}`}><ArrowLeft size={15} aria-hidden="true" /> Back to sign in</Link>
   </>;
 }

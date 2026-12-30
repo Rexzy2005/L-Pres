@@ -28,7 +28,11 @@ export function PrivacyAgreement() {
   return <div className="space-y-2">
     <label className="flex items-start gap-2.5 text-sm leading-6"><input className="mt-1.5 h-4 w-4 accent-[#244b35]" type="checkbox" name="privacy" required /><span>I have read the privacy notice.</span></label>
     <button type="button" aria-expanded={show} onClick={() => setShow(!show)} className={`text-sm ${linkClass}`}>{show ? "Hide privacy notice" : "Read privacy notice"}</button>
-    {show && <p className="rounded-lg bg-[#f3f6ef] p-3 text-sm leading-6 text-[#405341]">Account and farm information is used to operate the services you choose. Private farm records and precise tracking locations are restricted to authorized parties. For access or correction requests, use <Link href="/forgot-password" className={linkClass}>account support</Link>.</p>}
+    {show && <div className="grid gap-2 rounded-lg bg-[#f3f6ef] p-3 text-sm leading-6 text-[#405341]">
+      <p>ILMS uses your name and phone number to manage your account. Farm records and reports help you manage livestock and request support. Linked trackers report animal locations to help locate livestock.</p>
+      <p>Private records and precise locations are restricted to authorized users. Relevant information may be shared with assigned officers to follow up on reports or support requests. Check what you make visible before sharing a listing.</p>
+      <p>Some records may need to be kept for audit purposes. To ask about retention, request access or corrections, or raise a privacy concern, visit <Link href="/support" className={linkClass}>account support</Link>.</p>
+    </div>}
   </div>;
 }
 
