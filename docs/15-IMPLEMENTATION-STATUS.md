@@ -4,7 +4,7 @@ The fork's earlier standalone /ilms demonstration is removed by this replacement
 
 | Area | Implemented for review |
 |---|---|
-| Public and identity | Institutional branding and authorized imagery, login, registration, role-specific onboarding and account profiles, scoped institutional invitations |
+| Public and identity | Static photographic homepage, role guide, illustrated market categories, filtered grid and list views, listing detail and request handoff, login, registration, role-specific onboarding and account profiles, scoped institutional invitations |
 | Livestock | Multi-species groups/individuals, identification, activity records, finance and partial settlement, feed stock, history/corrections, individual and group custody handoffs with recipient approval, and farmer CSV |
 | Crop and market | Crop by-products, manure, livestock availability, requests, reservations and outcomes, listing photos and contextual communication |
 | Health and extension | Illness reports, priority flags, professional review/referral, advisory approval/publication/acknowledgment, assigned farmers and scoped requests, visits and outcomes |

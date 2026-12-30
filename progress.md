@@ -2,9 +2,16 @@
 
 Last updated: 30 December 2026 (WAT)
 
-## Public landing experience
+## Borderless homepage and marketplace
 
-[Draft PR #20](https://github.com/Rexzy2005/L-Pres/pull/20), branch `feat/ilms-landing-experience`, based on `13f1f6e`. Review only. No production changes, new packages, API contracts, personal data or schema updates.
+[Draft PR #21](https://github.com/Rexzy2005/L-Pres/pull/21) is based on `fa22347`. The static herd photo replaces the carousel and counter from #20. The marketplace adds original landscape and category artwork, grid and list layouts, and a return link preserving the validated filter and page. No new stock, API, database or access changes.
+
+- The [site rule](docs/06-UI-UX-GUIDELINES.md#5-spacing-and-layout) applies to public, account and signed-in screens. Separate content with tone and spacing, not lines. Use meaningful text rather than em dash placeholders. Keep keyboard focus visible.
+- [First public review](https://github.com/Rexzy2005/L-Pres/actions/runs/52776457304) and [live browser review](https://github.com/Rexzy2005/L-Pres/actions/runs/52776457268) passed on `cc76b76`. Screenshot review prompted refinements for mobile artwork clearance and single-item desktop results. See the [current checks](https://github.com/Rexzy2005/L-Pres/pull/21/checks) for all three synthetic categories and signed-in checks. This is not a production rollout.
+
+## Merged: previous public landing experience
+
+[PR #20](https://github.com/Rexzy2005/L-Pres/pull/20) merged as `fa22347` on 30 December 2026. The carousel described below is superseded by #21. No production changes, new packages, API contracts, personal data or schema updates.
 
 - The home route uses the existing Plateau photography, crest and six stories. It adds direct story selection, a compact phone menu, a visible marketplace shortcut, accessible playback and a motion-sensitive layout.
 - Added public category links from the marketplace guide, farmer registration and invitation paths from five role descriptions, and a support link in the public footer. There is no public sign-up for staff or partner privileges.
