@@ -253,6 +253,7 @@ class ReportOut(Out):
     date_from: date | None
     date_to: date | None
     total_records: int
+    total_rows: int
     records_offset: int
     records_limit: int
     metrics: dict

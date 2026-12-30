@@ -50,7 +50,16 @@ export function Box({title,children,aside}:{title:string;children:ReactNode;asid
 export function Notice({children,error=false}:{children:ReactNode;error?:boolean}){return <p role={error?"alert":"status"} className={"rounded-xl p-3 text-sm "+(error?"bg-red-50 text-red-900":"bg-emerald-50 text-emerald-950")}>{children}</p>}
 export function Loading({error,loading,children}:{error?:string;loading:boolean;children:ReactNode}){if(error)return <Notice error>{error}</Notice>;if(loading)return <Notice>Loading from the server…</Notice>;return <>{children}</>}
 export function Empty({children}:{children:ReactNode}){return <p className="rounded-xl bg-stone-50 p-4 text-sm text-stone-600">{children}</p>}
-export function Pager({offset,count,update,size=30}:{offset:number;count:number;update:(v:number)=>void;size?:number}){return (offset>0||count>=size)&&<div className="mt-4 flex flex-wrap items-center gap-2"><button type="button" className={secondary} onClick={()=>update(Math.max(0,offset-size))} disabled={offset===0}>Previous</button><span className="text-sm text-stone-600">Page {Math.floor(offset/size)+1}</span><button type="button" className={secondary} onClick={()=>update(offset+size)} disabled={count<size}>Next</button></div>}
+export function Pager({offset,count,update,size=30,total}:{offset:number;count:number;update:(v:number)=>void;size?:number;total?:number}){
+ const more=total===undefined?count>=size:offset+count<total;
+ const limited=offset+size>100000;
+ return (offset>0||more)&&<div className="mt-4 flex flex-wrap items-center gap-2">
+  <button type="button" className={secondary} onClick={()=>update(Math.max(0,offset-size))} disabled={offset===0}>Previous</button>
+  <span className="text-sm text-stone-600">Page {Math.floor(offset/size)+1}</span>
+  <button type="button" className={secondary} onClick={()=>update(offset+size)} disabled={!more||limited}>Next</button>
+  {more&&limited&&<span>Refine your filters to see later rows.</span>}
+ </div>;
+}
 export function SaveForm({onSave,children,label="Save",success="Saved to the server.",disabled=false}:{onSave:Submit;children:ReactNode;label?:string;success?:string;disabled?:boolean}){
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[failure,setFailure]=useState("");
  const pending=useRef(false), attempt=useRef({hash:"",key:""});
