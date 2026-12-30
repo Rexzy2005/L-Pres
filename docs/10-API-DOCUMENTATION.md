@@ -1,6 +1,6 @@
 # ILMS API and client integration
 
-Use the FastAPI schema at `/api/v1/openapi.json` or download the matching commit's `ilms-api-and-schema` artifact in GitHub Actions. The tables below map the temporary frontend services to actual endpoints. The ILMS API prefix is `/api/v1/ilms`; the existing poultry API retains its original `/api/v1` paths when explicitly enabled. The ILMS Render Blueprint leaves the legacy API disabled.
+Use the FastAPI schema at `/api/v1/openapi.json` or download the matching commit's `ilms-api-and-schema` artifact in GitHub Actions. The tables below map application operations to their server endpoints. The live browser calls the same-origin `/api/ilms-live` gateway, not the database or a browser-supplied upstream. The ILMS API prefix is `/api/v1/ilms`; the existing poultry API retains its original `/api/v1` paths when explicitly enabled. The ILMS Render Blueprint leaves the legacy API disabled.
 
 ## Contract rules
 
@@ -9,6 +9,17 @@ Use the FastAPI schema at `/api/v1/openapi.json` or download the matching commit
 - Use the endpoint's documented offset/limit, continuation, or GPS cursor. Refresh affected resources rather than recreating the whole browser-backed workspace snapshot. Which alerts, fields and filters are available depends on server-side role and relationships.
 - UUID references come from server responses. Keep ISO dates separate from offset-aware instants. Post decimal quantities and values as strings to avoid binary rounding. Opaque identity credentials should stay in a trusted server-side session layer, not localStorage.
 - Download private files through the authenticated API. Cache neither ILMS responses nor temporary credentials. No unverified provider should be shown as active.
+
+## Connected workflow details
+
+- `GET /workspace/summary` returns scope, period, metrics, a bounded attention list, and, where relevant, upcoming and recently entered records. Priority items are shown first. A metric with `available: false` is not zero. Income received minus expenses paid is a recorded cash difference, not profit.
+- `PUT /profile/onboarding` accepts `provisionFirstFarm: true`. For livestock farmers it provisions the first holding in the same transaction only if none is owned, including inactive holdings. Repeating setup cannot edit a registered farm. `GET /records/{id}` resolves a permitted record and its `farm_id` without scanning every page.
+- `GET /institutional/scope` returns `districts`, `permissions` and `reports` for staff. Only the relevant permission or report map is suitable for a selector. The district union is **not** a blanket grant. The operations themselves reauthorize every request.
+- `GET /institutional/verifications?limit=20&offset=0` returns active, onboarded, unverified farmers in verification scope. Items contain `id`, `fullName`, `role` and `district`, not phone numbers. Submit `{reference, expectedVerifiedAt: null}` to `POST /staff/accounts/{id}/verification` for a pending farmer. Stale decisions return 409. Without account management in that district the response is limited to `id` and `verifiedAt`, and existing evidence cannot be replaced. A manager with verification permission sends the displayed timestamp as `expectedVerifiedAt` for a correction.
+- `GET /extension/participants` accepts `district`, `kind` (`farmer`, `extension`, `health` or `vet`), optional `search`, `offset` and `limit`. Results contain `items` with `id`, `name` and `district`, plus `has_more`. Choices depend on role and action. Assignments accept a farmer-name search and show participant names. District and farmer filters narrow the caller’s existing support scope.
+- `POST /health/reports` and `POST /extension/requests` accept an optional UUID `idempotency_key`. Reuse it for an unchanged submission after ambiguous delivery. Same actor and resource with changed input returns 409. A key is not permission to read another actor’s record.
+- `GET /institutional/metrics` uses `area`, `district`, optional `from_date` and `through_date`. `GET /reports/{kind}` distinguishes `total_records` from `total_rows`: institutional rows group activity and species. The CSV client selects 2,000-row parts by `offset` and `limit`, using the same filters. Totals describe the whole query. Each request is audited separately and reads current data, not a frozen snapshot. Narrow filters if the range exceeds the supported offset.
+- `GET /notifications/preferences` adds `available` to `items` and `defaults`. Eligibility does not guarantee that a worker is running. See [SMS transport](20-NOTIFICATION-DELIVERY.md).
 
 ## Screen-to-operation matrix
 

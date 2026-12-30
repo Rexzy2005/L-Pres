@@ -1,8 +1,20 @@
 # L-PRES progress
 
-Last updated: 18 December 2026 (WAT)
+Last updated: 30 December 2026 (WAT)
 
-## Production transformation
+## Current candidate: operational delivery
+
+[Draft PR #19](https://github.com/Rexzy2005/L-Pres/pull/19), branch `feat/ilms-operational-delivery`, based on `004e50c`. This entry supersedes earlier pending-integration notes for this branch. Earlier deployment observations are historical, not an assessment of the current hosted revision.
+
+- Connected first-holding setup, explicit farm selection, paged animal and participant choices, safe retry behavior, record links, role-specific queues, specialist metrics and scoped CSV ranges. Verification and correction decisions are separated. Closed extension requests no longer count as waiting.
+- Prioritized mobile actions and urgent cases, readable all-time amounts, recent and upcoming records, tracker age per current pairing, support contact, message links and clear failed-load states. Hosted production builds reject review mode.
+- Added the opt-in [notification worker](docs/20-NOTIFICATION-DELIVERY.md), read-only [operations status](docs/21-OPERATIONS-STATUS.md) and [release checklist](docs/17-DEPLOYMENT-AND-HANDOVER.md). No new schema revision, paid provider, operational seed, scheduled job or production deployment in this change.
+
+**Evidence:** all six PR workflows passed on `2b48c2b`. [PostgreSQL CI](https://github.com/Rexzy2005/L-Pres/actions/runs/52714176139) passed 51 ILMS tests each on a fresh database and a legacy upgrade, plus 60 existing tests and two subtests in the fresh workflow. [Live Chromium](https://github.com/Rexzy2005/L-Pres/actions/runs/52714176052) passed the six-session handoff, error handling, 202-animal lookup, owner CSV row 2,001 and grouped supervisor download. The screenshots prompted a follow-up for wrapped selector text and required labels. Check the [current revision](https://github.com/Rexzy2005/L-Pres/pull/19/checks) for those changes and the stale-verification guard.
+
+**Next gate:** technical and institutional review. Prove restore, account administration, privacy and support, authorized origin and storage, recovery and any advertised provider or tracker capabilities before admitting operational records. Hosting, migration, hardware and production approvals remain independent of this branch.
+
+## Historical: production transformation
 
 Local `main` was fast-forwarded to `e969c4b` (public marketplace, PR #15) before this work. The competition prototype is being consolidated into one operational product. This branch does not remove the review workspace yet: default frontend CI still signs in through browser-local review accounts. Live mode remains the operational path when `NEXT_PUBLIC_ILMS_LIVE` is enabled.
 
