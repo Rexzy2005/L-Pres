@@ -34,7 +34,7 @@
 }
 .market-filters a { padding: .55rem 1.25rem; }
 .market-views { gap: .35rem; }
-.market-views button:hover, .market-filters a:hover { background: #d9e3c9; }
+.market-views [aria-pressed="false"]:hover, .market-filters a:not([aria-current]):hover { background: #d9e3c9; }
 .market-views [aria-pressed="true"], .market-filters [aria-current="page"] { color: #fffdf4; background: var(--forest); }
 .market-results-heading { margin: clamp(2.1rem, 3.4vw, 3.6rem) 0 1.6rem; gap: .45rem 1rem; }
 .market-results-heading h2 { font-size: clamp(2rem, 3vw, 2.8rem); line-height: 1.1; letter-spacing: -.04em; }

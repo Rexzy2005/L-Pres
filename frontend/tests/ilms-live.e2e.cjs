@@ -174,8 +174,15 @@ test("live workspace preserves records across browser contexts without reading s
     await publicScreen(390,844,"market-mobile");
     await publicScreen(320,844);
     await publicScreen(1440,900,"market-desktop");
+    const activeColors=()=>guest.getByRole("group",{name:"Listing layout"}).getByRole("button",{pressed:true}).evaluate(async button=>{
+      await Promise.all(button.getAnimations().map(animation=>animation.finished));
+      const {backgroundColor,color}=getComputedStyle(button);
+      return [backgroundColor,color];
+    });
+    const selected=await activeColors();
     await click(guest,"List view");
     await checkView(false);
+    assert.deepEqual(await activeColors(),selected,"Hover must preserve the selected layout’s contrasting colors");
     await visible(guest.locator("main").getByText("35 kg available",{exact:true}));
     await visible(guest.locator("main").getByText("Ask for price",{exact:true}));
     await publicScreen(1440,900,"market-list");
