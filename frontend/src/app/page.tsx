@@ -4,7 +4,7 @@ import { ArrowRight, ArrowUpRight, BellRing, ChevronDown, ClipboardList, HeartPu
 import { LivestockHero } from "@/components/landing/livestock-hero";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { PublicHeader } from "@/components/layout/public-header";
-import { CategoryArt } from "./marketplace/category-art";
+import { CategoryPhoto } from "./marketplace/category-photo";
 import { kindSchema } from "./marketplace/_catalogue";
 import "@/components/landing/landing-page.css";
 
@@ -34,16 +34,18 @@ export default function HomePage() {
       <PublicHeader overPhoto />
       <main id="main-content" tabIndex={-1}>
         <LivestockHero />
-        <section id="features" className="field-tools" aria-labelledby="features-title">
-          <div className="site-wrap">
-            <div className="field-tools-heading">
-              <p className="site-label">On the farm</p>
-              <h2 id="features-title">Everyday tools for <em>livestock care.</em></h2>
-            </div>
+        <section id="features" className="field-tools site-wrap" aria-labelledby="features-title">
+          <div className="field-portrait">
+            <Image fill unoptimized src="/images/hero/health.webp" sizes="(min-width: 960px) 36vw, 100vw"
+              alt="A field worker checking a cow during a farm visit" />
+          </div>
+          <div>
+            <p className="site-label">Farm management</p>
+            <h2 id="features-title">Caring for your herd, <em>day by day.</em></h2>
             <ul>
               {features.map(({ icon: Icon, title, detail }) => (
                 <li key={title}>
-                  <Icon aria-hidden size={26} strokeWidth={1.65} />
+                  <Icon aria-hidden size={25} strokeWidth={1.7} />
                   <div><h3>{title}</h3><p>{detail}</p></div>
                 </li>
               ))}
@@ -51,35 +53,37 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section id="marketplace" className="site-wrap field-market" aria-labelledby="market-title">
-          <div className="field-market-heading">
-            <div>
-              <p className="site-label">Marketplace</p>
-              <h2 id="market-title">From farm to farm.</h2>
+        <section id="marketplace" className="field-market" aria-labelledby="market-title">
+          <div className="site-wrap">
+            <div className="field-market-heading">
+              <div>
+                <p className="site-label">Across Plateau State</p>
+                <h2 id="market-title">Farm marketplace</h2>
+              </div>
+              <Link className="site-link" href="/marketplace" prefetch={false}>View all listings <ArrowRight size={19} aria-hidden /></Link>
             </div>
-            <Link className="site-link" href="/marketplace" prefetch={false}>View all listings <ArrowRight size={19} aria-hidden /></Link>
+            <ul>
+              {kindSchema.options.map(kind => (
+                <li key={kind}>
+                  <Link href={"/marketplace?category=" + kind} prefetch={false}>
+                    <CategoryPhoto kind={kind} decorative />
+                    <span>{categories[kind]} <ArrowUpRight size={23} aria-hidden /></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </div>
-          <ul>
-            {kindSchema.options.map(kind => (
-              <li key={kind}>
-                <Link href={"/marketplace?category=" + kind} prefetch={false}>
-                  <CategoryArt kind={kind} />
-                  <span>{categories[kind]} <ArrowUpRight size={22} aria-hidden /></span>
-                </Link>
-              </li>
-            ))}
-          </ul>
         </section>
 
         <section id="who-it-is-for" className="field-roles" aria-labelledby="workspaces-title">
           <div className="site-wrap">
-            <div className="field-visit">
-              <Image fill unoptimized src="/images/hero/communication.webp" sizes="(min-width: 860px) 40vw, 100vw"
+            <div className="field-portrait">
+              <Image fill unoptimized src="/images/hero/communication.webp" sizes="(min-width: 960px) 42vw, 100vw"
                 alt="An extension worker talking with a livestock farmer during a field visit" />
             </div>
             <div>
               <p className="site-label">Who it’s for</p>
-              <h2 id="workspaces-title">Find your workspace.</h2>
+              <h2 id="workspaces-title">Choose your role.</h2>
               <p>Farmers can register directly. Partners and staff need an invitation from L-PRES.</p>
               <div className="field-role-options">
                 {workspaces.map(({ title, detail, href }, index) => (
