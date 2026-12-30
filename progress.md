@@ -2,16 +2,17 @@
 
 Last updated: 30 December 2026 (WAT)
 
-## Borderless homepage and marketplace
+## Photographic homepage and marketplace
 
-[Draft PR #21](https://github.com/Rexzy2005/L-Pres/pull/21) is based on `fa22347`. The static herd photo replaces the carousel and counter from #20. The marketplace adds original landscape and category artwork, grid and list layouts, and a return link preserving the validated filter and page. No new stock, API, database or access changes.
+[Draft PR #21](https://github.com/Rexzy2005/L-Pres/pull/21) builds on `fa22347`. Following design feedback, the original six photos again fill the homepage hero. The earlier static arch and four marketplace drawings were removed. The slideshow has no counter, divider, thumbnail frames or visible border. Use the arrows, playback control or topic buttons. Reduced motion starts paused. Keyboard entry and manual selection stop playback until Play is selected.
 
-- The [site rule](docs/06-UI-UX-GUIDELINES.md#5-spacing-and-layout) applies to public, account and signed-in screens. Separate content with tone and spacing, not lines. Use meaningful text rather than em dash placeholders. Keep keyboard focus visible.
-- [First public review](https://github.com/Rexzy2005/L-Pres/actions/runs/52776457304) and [live browser review](https://github.com/Rexzy2005/L-Pres/actions/runs/52776457268) passed on `cc76b76`. Screenshot review prompted refinements for mobile artwork clearance and single-item desktop results. See the [current checks](https://github.com/Rexzy2005/L-Pres/pull/21/checks) for all three synthetic categories and signed-in checks. This is not a production rollout.
+- The [site rule](docs/06-UI-UX-GUIDELINES.md#5-spacing-and-layout) applies to public, account and signed-in screens. Use spacing and tone, real photography, plain punctuation and meaningful text instead of em dash placeholders. Preserve visible keyboard focus.
+- The farm tools and role guide use field photographs. The marketplace pairs an existing herder background with [local category photos](docs/ILMS-EXCHANGE-MEDIA.md) across grid, list and detail views. Photos are labeled as examples, not seller uploads. The detail return link preserves the validated filter and page. No new inventory, API, access or schema changes.
+- [Hosted review](https://github.com/Rexzy2005/L-Pres/pull/21/checks): the public browser workflow covers automatic and manual playback, all six crops, reduced motion, menu, role and category links at four widths. The live suite uses isolated listings to check category labels, photo sources, responsive views and the existing buyer handoff. Use the latest artifacts, not the earlier illustrated drafts.
 
 ## Merged: previous public landing experience
 
-[PR #20](https://github.com/Rexzy2005/L-Pres/pull/20) merged as `fa22347` on 30 December 2026. The carousel described below is superseded by #21. No production changes, new packages, API contracts, personal data or schema updates.
+[PR #20](https://github.com/Rexzy2005/L-Pres/pull/20) merged as `fa22347` on 30 December 2026. The original photo set remains in #21 with revised controls and layouts. No production changes, new packages, API contracts, personal data or schema updates.
 
 - The home route uses the existing Plateau photography, crest and six stories. It adds direct story selection, a compact phone menu, a visible marketplace shortcut, accessible playback and a motion-sensitive layout.
 - Added public category links from the marketplace guide, farmer registration and invitation paths from five role descriptions, and a support link in the public footer. There is no public sign-up for staff or partner privileges.
