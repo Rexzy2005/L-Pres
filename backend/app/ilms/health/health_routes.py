@@ -14,6 +14,7 @@ from app.ilms.health.service import (
     active_profile, case_for_actor, changes, district_scope, event, health_scope, now, outbox_notice, problem,
     sync_case_conversation,
 )
+from app.ilms.health.submissions import submission
 from app.ilms.identity_models import Profile
 from app.ilms.records_access import animal_for_actor
 from app.ilms.records_models import IlmsAnimal, IlmsFarm
@@ -43,6 +44,11 @@ def case_view(case, report, actor, history=None):
 @router.post("/health/reports", status_code=201)
 def submit_illness(payload: CreateReport, actor: Actor = Depends(get_actor), db: Session = Depends(get_db)):
     require(actor, "farmer")
+    values, prior = submission(db, actor, IllnessReport, payload)
+    if prior is not None:
+        case_id = db.scalar(select(HealthCase.id).where(HealthCase.report_id == prior.id))
+        case, report = case_for_actor(db, actor, case_id)
+        return case_view(case, report, actor)
     animal = animal_for_actor(db, actor, payload.animal_id)
     farm = db.get(IlmsFarm, animal.farm_id)
     if farm is None or not farm.active or farm.owner_id != actor.user_id or farm.farm_type != "livestock":
@@ -69,7 +75,7 @@ def submit_illness(payload: CreateReport, actor: Actor = Depends(get_actor), db:
             if observed >= threshold:
                 flags.append({"code": code, "source": "district_review_rule", "observed": observed,
                               "threshold": threshold})
-    report = IllnessReport(**payload.model_dump(), farmer_id=actor.user_id, farm_id=farm.id, district=farm.district,
+    report = IllnessReport(**values, farmer_id=actor.user_id, farm_id=farm.id, district=farm.district,
                            locality=farm.community, risk_flags=flags, attachment_ids=[])
     db.add(report)
     db.flush()

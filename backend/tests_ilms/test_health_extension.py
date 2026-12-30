@@ -229,3 +229,41 @@ def test_participant_choices_follow_assignment_eligibility_and_district_permissi
             assert client.get(url, params=params).status_code == 403
     finally:
         app.dependency_overrides.pop(get_actor, None)
+
+
+def test_farmer_submission_keys_are_per_actor_and_workflow(client, db_session):
+    farmer = account(db_session, "farmer")
+    other = account(db_session, "farmer")
+    officer = account(db_session, "health")
+    animal_id = owned_farm(db_session, farmer)
+    db_session.commit()
+    key = str(uuid4())
+    reports = f"{ROOT}/health/reports"
+    requests = f"{ROOT}/extension/requests"
+    report = {"idempotency_key": key, "animal_id": str(animal_id), "onset_at": stamp(-1).isoformat(),
+              "symptoms": "Synthetic reported observation", "urgency": "routine", "affected_count": 1}
+    support = {"idempotency_key": key, "district": farmer.district, "category": "records",
+               "description": "Help reviewing my farm records"}
+    try:
+        as_actor(farmer)
+        submitted = client.post(reports, json=report)
+        assert submitted.status_code == 201, submitted.text
+        case_id = submitted.json()["id"]
+        as_actor(officer)
+        assert client.post(f"{ROOT}/health/cases/{case_id}/actions", json={"action": "review"}).status_code == 200
+        as_actor(farmer)
+        retried = client.post(reports, json=report).json()
+        assert retried["id"] == case_id and retried["status"] == "in_review"
+        assert client.post(reports, json={**report, "affected_count": 2}).status_code == 409
+        assert len(client.get(reports).json()["items"]) == 1
+        original = client.post(requests, json=support)
+        assert original.status_code == 201, original.text
+        assert client.post(requests, json=support).json()["id"] == original.json()["id"]
+        assert client.post(requests, json={**support, "category": "other"}).status_code == 409
+        assert len(client.get(requests).json()["items"]) == 1
+        as_actor(other)
+        assert client.post(requests, json=support).json()["id"] != original.json()["id"]
+        assert client.post(reports, json=report).status_code in (403, 404)
+        assert client.get(reports).json()["items"] == []
+    finally:
+        app.dependency_overrides.pop(get_actor, None)

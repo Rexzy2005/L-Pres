@@ -18,6 +18,7 @@ from app.ilms.health.service import (
     active_extension_assignment, active_profile, assigned_extension, case_for_actor, changes, district_scope,
     event, now, outbox_notice, problem, support_for_actor, support_scope, sync_support_conversation,
 )
+from app.ilms.health.submissions import submission
 from app.ilms.identity_models import Profile
 from app.ilms.records_models import IlmsFarm, IlmsFarmAssignment
 from app.models.user import User
@@ -162,9 +163,12 @@ def get_support_requests(limit: int = Query(50, ge=1, le=100), offset: int = Que
 @router.post("/requests", status_code=201)
 def create_support(payload: CreateSupport, actor: Actor = Depends(get_actor), db: Session = Depends(get_db)):
     require(actor, "farmer", "crop")
+    values, prior = submission(db, actor, SupportRequest, payload)
+    if prior is not None:
+        return support_view(support_for_actor(db, actor, prior.id))
     farmer_in_scope(db, actor.user_id, payload.district)
     assignment = active_extension_assignment(db, actor.user_id, payload.district)
-    row = SupportRequest(**payload.model_dump(), farmer_id=actor.user_id,
+    row = SupportRequest(**values, farmer_id=actor.user_id,
                          worker_id=assignment.worker_id if assignment else None,
                          status="assigned" if assignment else "submitted")
     db.add(row)

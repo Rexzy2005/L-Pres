@@ -1,9 +1,9 @@
 "use client";
 
-import {useEffect,useState} from "react";
+import {useState} from "react";
 import {live} from "@/lib/ilms-live-client";
 import type { DomainActor } from "@/lib/ilms-roles";
-import {action,Choice,District,errorText,formatDate,HForm,HPanel,isoDate,NoRows,Note,optional,Pager,Result,titleCase,txt,useRemote,type Page} from "./health-common";
+import {useLinkedRecord,action,Choice,District,errorText,formatDate,HForm,HPanel,isoDate,NoRows,Note,optional,Pager,Result,titleCase,txt,useRemote,type Page} from "./health-common";
 
 type Species={code:string;label:string};
 type Advisory={
@@ -13,7 +13,6 @@ type Advisory={
  in_app?:{available_at:string;viewed_at?:string|null;acknowledged_at?:string|null;eligibility_basis:string};
 };
 type Delivery={in_app:{available:number;viewed:number;acknowledged:number};external:{channel:string;status:string;total:number}[]};
-const uuid=/^[0-9a-f-]{36}$/i;
 
 function advisoryForm(form:FormData){
  return {
@@ -29,7 +28,7 @@ function AdvisoryFields({species,district,original}:{species:Species[];district?
    <label>Title<input name="title" minLength={5} maxLength={180} defaultValue={original?.title} required/></label>
    <label>Official source name<input name="source_name" minLength={3} maxLength={200} defaultValue={original?.source_name} required/></label>
    <label>Source reference or official URL<input name="source_reference" minLength={3} maxLength={500} defaultValue={original?.source_reference} required/></label>
-   {original?<label>Local government area<input value={original.district} readOnly/><input type="hidden" name="district" value={original.district}/></label>:<District district={district}/>}
+   {original?<label>Local government area<input value={original.district} readOnly/><input type="hidden" name="district" value={original.district}/></label>:<District district={district} permission="review-health"/>}
    <label>Community (optional)<input name="locality" maxLength={120} minLength={2} defaultValue={original?.locality??""}/></label>
    <Choice name="audience" label="Audience" values={["livestock_farmers","all_farmers"]} defaultValue={original?.audience??"livestock_farmers"}/>
    <Choice name="severity" label="Advisory priority" values={["notice","urgent","critical"]} defaultValue={original?.severity??"notice"}/>
@@ -45,7 +44,7 @@ function AdvisoryFields({species,district,original}:{species:Species[];district?
 }
 
 export function AdvisoryWorkspace({actor}:{actor:DomainActor}){
- const [version,setVersion]=useState(0),[offset,page]=useState(0),[selected,select]=useState<string|null>(null);
+ const [version,setVersion]=useState(0),[offset,page]=useState(0),[selected,select]=useLinkedRecord("advisory","notice");
  const [history,setHistory]=useState(false),[openError,setOpenError]=useState(""),[opening,setOpening]=useState(false);
  const staff=actor.role==="health"||actor.role==="supervisor";
  const advisories=useRemote<Page<Advisory>>("/advisories?offset="+offset+"&limit=25&include_history="+history,version);
@@ -53,10 +52,6 @@ export function AdvisoryWorkspace({actor}:{actor:DomainActor}){
  const detail=useRemote<Advisory>(selected?"/advisories/"+selected:null,version);
  const delivery=useRemote<Delivery>(staff&&selected?"/advisories/"+selected+"/delivery":null,version);
  const refresh=()=>setVersion(x=>x+1);
- useEffect(()=>{
-  const open=()=>{const hash=location.hash.replace(/^#(?:notice|advisory)-/,"");if(uuid.test(hash))select(hash);};
-  open();window.addEventListener("hashchange",open);return()=>window.removeEventListener("hashchange",open);
- },[]);
  async function open(item:Advisory){
   if(opening)return;
   setOpenError("");setOpening(true);
@@ -69,7 +64,7 @@ export function AdvisoryWorkspace({actor}:{actor:DomainActor}){
     <AdvisoryFields species={choices} district={actor.lga}/>
    </HForm>}</Result>
   </HPanel>}
-  {selected&&<HPanel heading="Advisory details">
+  {selected&&<HPanel heading="Advisory details" anchor={"advisory-"+selected}>
     <button type="button" className="ilms-secondary" onClick={()=>select(null)}>Close details</button>
     <Result query={detail}>{item=><div className="ilms-stack">
      <article className="ilms-entry"><header><h3>{item.title}</h3><span className="ilms-tag">{titleCase(item.status)}</span></header>
@@ -103,7 +98,7 @@ export function AdvisoryWorkspace({actor}:{actor:DomainActor}){
    {!staff&&<button type="button" className="ilms-secondary" aria-pressed={history} onClick={()=>{page(0);setHistory(x=>!x);}}>{history?"Show current advisories":"Include advisory history"}</button>}
    {openError&&<p role="alert" className="ilms-warn">{openError}</p>}
    <Result query={advisories}>{response=><>{response.items.length===0&&<NoRows>No advisories are available.</NoRows>}
-    <div className="ilms-list">{response.items.map(item=><article className="ilms-entry" key={item.id} id={"advisory-"+item.id}><header><h3>{item.title}</h3><span className="ilms-tag">{titleCase(item.status)}</span></header>
+    <div className="ilms-list">{response.items.map(item=><article className="ilms-entry" key={item.id} id={"advisory-row-"+item.id}><header><h3>{item.title}</h3><span className="ilms-tag">{titleCase(item.status)}</span></header>
     <p>{titleCase(item.severity)} · {item.district}{item.locality&&" · "+item.locality}</p>
     <small>{item.source_name} · {formatDate(item.published_at??item.expires_at)}</small>
     <button type="button" className="ilms-secondary" disabled={opening} onClick={()=>void open(item)}>View advisory</button>
