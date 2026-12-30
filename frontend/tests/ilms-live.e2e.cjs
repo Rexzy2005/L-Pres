@@ -150,6 +150,11 @@ test("live workspace preserves records across browser contexts without reading s
       await visible(guest.getByRole("button",{name:"List view",exact:true,pressed:!grid}));
       await visible(feedLink);
     };
+    const categoryPhotos={
+      "Groundnut haulms":"/ilms/exchange/hay.jpg",
+      "Composted manure":"/ilms/exchange/soil.jpg",
+      "White Fulani cow":"/ilms/exchange/grazing.jpg"
+    };
     const publicScreen=async(width,height,name)=>{
       await guest.setViewportSize({width,height});
       await guest.evaluate(async()=>{
@@ -160,6 +165,32 @@ test("live workspace preserves records across browser contexts without reading s
           return img.decode();
         }));
       });
+      const product=guest.locator("main .market-product");
+      const detail=new URL(guest.url()).pathname!=="/marketplace";
+      const items=detail?product:guest.locator("main .market-items li");
+      const titles=detail||guest.url().includes("?category=feed")?["Groundnut haulms"]:Object.keys(categoryPhotos);
+      assert.equal(await items.count(),titles.length);
+      assert.equal(await guest.locator("main img").count(),titles.length+(detail?0:1));
+      for(const title of titles){
+        const item=detail?product:items.filter({has:guest.getByRole("link",{name:title,exact:true})});
+        const photo=item.locator("img.category-photo, .category-photo img");
+        await visible(photo);
+        const src=await photo.evaluate(img=>img.currentSrc);
+        assert.equal(src,site+categoryPhotos[title],"Unexpected category photo: "+src);
+        assert.match(await photo.getAttribute("alt"),/\S/);
+        assert(await photo.evaluate(img=>img.naturalWidth>0&&img.naturalHeight>0));
+        const box=await item.boundingBox(),image=await photo.boundingBox();
+        assert(image.x>=box.x-1&&image.x+image.width<=box.x+box.width+1,"Photo exceeds listing width");
+        if(detail)await visible(item.locator("figcaption").and(item.getByText("Category photo, not a seller photo.",{exact:true})));
+        else await visible(item.getByText("Category photo",{exact:true}));
+      }
+      if(!detail){
+        const mast=guest.locator(".market-mast img");
+        await visible(mast);
+        const src=new URL(await mast.evaluate(img=>img.currentSrc));
+        assert.equal(src.origin,site);
+        assert.equal(src.pathname,"/images/hero/field.webp");
+      }
       await checkSiteStyles(guest);
       assert(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Marketplace overflow at "+width+"px");
       if(name)await guest.screenshot({path:__dirname+"/../test-results/dashboard/public-"+name+".png",fullPage:true,animations:"disabled"});
@@ -173,6 +204,7 @@ test("live workspace preserves records across browser contexts without reading s
     await visible(guest.getByText(/₦\s*480,000 \/ head$/));
     await publicScreen(390,844,"market-mobile");
     await publicScreen(320,844);
+    await publicScreen(768,1024,"market-tablet");
     await publicScreen(1440,900,"market-desktop");
     const activeColors=()=>guest.getByRole("group",{name:"Listing layout"}).getByRole("button",{pressed:true}).evaluate(async button=>{
       await Promise.all(button.getAnimations().map(animation=>animation.finished));
