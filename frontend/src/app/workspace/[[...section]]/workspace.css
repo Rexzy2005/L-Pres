@@ -135,6 +135,12 @@
  outline:3px solid #244a35;outline-offset:2px
 }
 
+/* Keep the required mark with its label and allow the selected farm or
+   animal reference to remain readable on narrow screens. */
+.ilms-workspace .ilms-select-label { display:block; overflow-wrap:anywhere }
+.ilms-workspace .ilms-select-trigger>span { white-space:normal; overflow-wrap:anywhere; line-height:1.4 }
+.ilms-workspace .ilms-title { overflow-wrap:anywhere }
+
 /* Live operational overview */
 .ilms-title.ilms-title-home { margin-bottom:1.15rem }
 .ilms-title.ilms-title-home h1 { font-size:clamp(1.6rem,3vw,2.35rem); margin:.2em 0 }

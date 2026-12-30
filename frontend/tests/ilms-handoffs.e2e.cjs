@@ -69,6 +69,13 @@ async function reviewIllness(farmer, health) {
   await farmer.locator('[aria-label="Animal or group pages"]').waitFor();
   await fill(farmer, "Find by animal name or tag", "handoff cow");
   await choose(farmer, "Animal or group", /CI handoff cow/);
+  const chosen = farmer.getByRole("combobox", { name: "Animal or group", exact: true }).locator("span").first();
+  assert.match(await chosen.innerText(), /CI handoff holding/);
+  assert.ok(await chosen.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1));
+  assert.ok(await farmer.locator(".ilms-select-label").filter({hasText:"Animal or group"}).evaluate(el => {
+    const marker = el.querySelector(".ilms-select-required");
+    return marker && marker.getBoundingClientRect().top - el.getBoundingClientRect().top < 8;
+  }));
   await fill(farmer, "Observed symptoms", symptoms);
   await fill(farmer, "Number affected", "2");
   await fill(farmer, "Approximate onset (local time)", utcMinute(-2));
