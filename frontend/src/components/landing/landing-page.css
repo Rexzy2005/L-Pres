@@ -75,7 +75,7 @@
   .field-tools .field-portrait { grid-row: 2; }
   .field-roles .field-portrait { grid-area: auto; }
   .field-tools .field-portrait, .field-roles .field-portrait { aspect-ratio: 2.2; }
-  .field-portrait img { object-position: 93% 32%; }
+  .field-portrait img { object-position: 93% 16%; }
   .field-roles .field-portrait img { object-position: 95% 26%; }
   .field-market img { aspect-ratio: .96; }
   .field-market a span { font-size: 1.4rem; padding: 1rem; }

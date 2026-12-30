@@ -102,10 +102,17 @@ async function checkHero(page){
 async function checkSlides(page,name){
  const hero=page.locator(".field-hero");
  const titles=new Set();
+ const actions=await hero.locator(".field-hero-actions a").evaluateAll(links=>links.map(link=>{
+  const {top,height}=link.getBoundingClientRect();
+  return {top,height};
+ }));
+ assert.ok(actions.every(action=>action.height>=44),"Keep both actions easy to tap");
+ assert.ok(Math.abs(actions[0].top-actions[1].top)<2,"Keep both actions in one row at "+name);
  for(let index=0;index<stories.length;index++){
   if(index)await hero.locator(".field-hero-picker button").nth(index).click();
   await control(hero,"Play slideshow").waitFor();
   titles.add(await checkStory(page,index));
+  await checkSiteStyles(page,stories[index][0]);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),page.viewportSize().width);
   if(name==="desktop"||name==="mobile"){
    await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
@@ -115,13 +122,13 @@ async function checkSlides(page,name){
  assert.equal(titles.size,stories.length);
 }
 async function checkPhotography(page){
- for(const [category,label] of [["feed","Animal feed"],["manure","Processed manure"],["livestock","Livestock"]]){
+ for(const [category,label,file] of [["feed","Animal feed","hay.jpg"],["manure","Processed manure","soil.jpg"],["livestock","Livestock","grazing.jpg"]]){
   const link=page.locator(`#marketplace a[href="/marketplace?category=${category}"]`);
   assert.ok((await link.textContent()).includes(label));
   const photo=link.locator("img");
   await photo.waitFor();
   const src=new URL(await photo.evaluate(img=>img.currentSrc));
-  assert.match(src.searchParams.get("url")||src.pathname,/\.(webp|jpe?g|avif|png)$/i);
+  assert.equal(src.searchParams.get("url")||src.pathname,"/ilms/exchange/"+file);
  }
  const decorations=await page.locator(".field-hero, .field-hero *, #marketplace *").evaluateAll(nodes=>nodes.filter(node=>{
   if(node.matches("svg"))return Math.max(node.clientWidth,node.clientHeight)>64;

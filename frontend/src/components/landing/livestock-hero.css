@@ -47,7 +47,7 @@
   min-height: 2.9em;
   font-size: clamp(1.125rem, 1.5vw, 1.375rem);
   line-height: 1.45;
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 .field-hero-actions, .field-hero-actions a, .field-hero-footer,
 .field-hero-place, .field-hero-controls, .field-hero-picker { display: flex; align-items: center; }
@@ -91,22 +91,32 @@
   .field-hero-actions { margin-top: 1.4rem; }
 }
 @media (max-width: 38rem) {
-  .field-hero-media { bottom: 19%; }
+  .field-hero-media { bottom: 17%; }
+  .field-hero[data-story="communication"] img { object-position: 91% center; }
+  .field-hero[data-story="tracking"] img { object-position: 78% center; }
+  .field-hero[data-story="reporting"] img { object-position: 88% center; }
   .field-hero .site-label { font-size: .742rem; }
   .field-hero-copy h1 { margin-block: .37em .28em; }
-  .field-hero-actions { gap: .3rem 1rem; }
+  .field-hero-actions { gap: .3rem .8rem; }
   .field-hero-actions a { min-height: 48px; gap: .35rem; font-size: .9375rem; }
   .field-hero-cta { padding: .65rem 1rem; }
   .field-hero-footer { justify-content: space-between; gap: 0; }
   .field-hero-place { display: none; }
 }
+@media (max-width: 25.5rem) {
+  .field-hero-cta svg { display: none; }
+  .field-hero-actions { justify-content: space-between; }
+}
 @media (max-width: 24rem) {
   .field-hero-actions { gap: .6rem; }
   .field-hero-actions a { font-size: .875rem; gap: .2rem; }
   .field-hero-cta { padding-inline: .75rem; }
-  .field-hero-cta svg { display: none; }
   .field-hero-controls { gap: .25rem; }
   .field-hero-picker button { width: 24px; }
+}
+@media (max-width: 21.5rem) {
+  .field-hero-explore svg { display: none; }
+  .field-hero-cta { padding-inline: .6rem; }
 }
 @media (max-width: 32rem) and (max-height: 46rem) {
   .field-hero { min-height: max(100svh, 40rem); }

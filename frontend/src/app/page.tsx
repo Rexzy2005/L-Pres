@@ -37,7 +37,7 @@ export default function HomePage() {
         <section id="features" className="field-tools site-wrap" aria-labelledby="features-title">
           <div className="field-portrait">
             <Image fill unoptimized src="/images/hero/health.webp" sizes="(min-width: 960px) 36vw, 100vw"
-              alt="A field worker checking a cow during a farm visit" />
+              alt="A field worker examining a goat during a farm visit" />
           </div>
           <div>
             <p className="site-label">Farm management</p>

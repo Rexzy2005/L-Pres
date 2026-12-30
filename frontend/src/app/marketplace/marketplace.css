@@ -9,7 +9,21 @@
   background: #122f25;
   color: #fffdf6;
 }
-.market-mast img { z-index: -2; object-fit: cover; object-position: 75% 28%; }
+/* Keep the herder's cap below the navigation as the landscape crop widens. */
+.market-mast img {
+  z-index: -2;
+  object-fit: cover;
+  object-position: 75% min(0px, 5.5rem - 7.4vw);
+}
+@media (min-width: 105rem) {
+  .market-mast img { object-position: 75% 14%; }
+}
+@media (max-width: 67.999rem) {
+  .market-mast img {
+    padding-top: 1.35rem;
+    mask-image: linear-gradient(transparent 1.35rem, black 4.75rem);
+  }
+}
 .market-mast::before {
   content: "";
   position: absolute;
@@ -83,11 +97,10 @@
 .market-info h3 a { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; font-size: clamp(1.5rem, 2.3vw, 2.12rem); line-height: 1.1; letter-spacing: -.033em; }
 .market-info h3 a::after { content: ""; position: absolute; inset: 0; }
 .market-info h3 a:hover { color: var(--leaf); }
-.market-items .market-request { position: relative; }
 .market-info svg { flex-shrink: 0; margin-top: .15rem; }
 .market-price { font-size: 1.22rem; font-weight: 700; color: var(--forest); font-variant-numeric: tabular-nums; }
 .market-items .market-price { margin-top: auto; }
-.market-items .market-request { margin-top: 1rem; }
+.market-items .market-request { position: relative; margin-top: 1rem; }
 .market-request-action {
   width: 100%;
   display: inline-flex;
@@ -171,8 +184,8 @@
   .market-mast { min-height: 22rem; padding-block: 7.5rem 2.5rem; }
   .market-mast h1 { font-size: clamp(2.9rem, 12.8vw, 4.6rem); }
   .market-mast .site-label { font-size: .7rem; }
-  .market-mast p:last-child { font-size: 1.05rem; max-width: 32ch; }
-  .market-mast img { object-position: 88% center; }
+  .market-mast p:last-child { font-size: 1.05rem; max-width: 38ch; text-wrap: balance; }
+  .market-mast img { object-position: 88% top; }
   .market-mast::before {
     background:
       linear-gradient(180deg, rgb(5 18 12 / 78%), transparent 35%, rgb(5 24 17 / 68%)),
@@ -186,8 +199,8 @@
   .market-product h1 { font-size: clamp(2.25rem, 8.5vw, 3.25rem); }
 }
 @media (max-width: 42rem) {
-  .market-mast { align-items: end; min-height: clamp(22rem, 94vw, 25rem); padding-block: 9.5rem 2rem; }
-  .market-mast img { object-position: 95% center; }
+  .market-mast { align-items: end; min-height: clamp(22.5rem, 98vw, 25rem); padding-block: 9.5rem 2rem; }
+  .market-mast img { object-position: 95% top; padding-top: 1rem; mask-image: linear-gradient(transparent 1rem, black 4.5rem); }
   .market-mast::before { background: linear-gradient(180deg, rgb(4 19 13 / 84%), transparent 33%, rgb(3 21 14 / 52%) 58%, rgb(4 24 17 / 90%)); }
   .market-results { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding-top: 1.2rem; }
   .market-results > *, .market-filters { grid-column: 1 / -1; }

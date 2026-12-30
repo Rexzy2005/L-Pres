@@ -17,7 +17,7 @@ export function MarketShell({ children, isDetail = false }: { children: ReactNod
             <div className="site-wrap">
               <p className="site-label"><MapPin size={16} aria-hidden />Plateau State, Nigeria</p>
               <h1>Marketplace</h1>
-              <p>Browse animal feed, processed manure and livestock from local farms.</p>
+              <p>Find feed, processed manure and livestock from local farms.</p>
             </div>
           </div>
         )}
