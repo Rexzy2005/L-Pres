@@ -3,7 +3,9 @@
 import json
 import os
 import sys
+from datetime import timedelta
 
+from sqlalchemy import insert
 from sqlalchemy.engine import make_url
 
 
@@ -18,7 +20,9 @@ def main():
         raise SystemExit("Handoff fixture requires disposable loopback PostgreSQL")
 
     from app.database.session import SessionLocal, engine
-    from tests_ilms.dashboard_fixture import animal, farm, person
+    from app.ilms.records_models import IlmsAnimal, IlmsFarmRecord
+    from app.ilms.records_service import when
+    from tests_ilms.dashboard_fixture import NOW, animal, farm, person
 
     if engine.url != url:
         raise SystemExit("Unexpected application database binding")
@@ -30,12 +34,26 @@ def main():
         "extension": "08090000103",
         "coordinator": "08090000104",
         "supervisor": "08090000105",
+        "value": "08090000106",
     }
     with SessionLocal.begin() as db:
         users = {role: person(db, phone, role, district, "CI handoff " + role)
                  for role, phone in phones.items()}
         holding = farm(db, users["farmer"].id, "CI handoff holding", district)
-        animal(db, holding.id, "CI handoff cow")
+        subject = animal(db, holding.id, "CI handoff cow")
+        # The selected cow must be outside both the initial search page and
+        # the old 200-item limit. Keep all rows inside this disposable district.
+        subject.created_at = NOW - timedelta(days=2002)
+        db.execute(insert(IlmsAnimal), [
+            dict(farm_id=holding.id, name=f"CI herd {i}", species="cattle", kind="individual")
+            for i in range(201)
+        ])
+        today = when()
+        db.execute(insert(IlmsFarmRecord), [
+            dict(farm_id=holding.id, animal_id=subject.id, actor_id=users["farmer"].id, activity="weight",
+                 effective_on=today - timedelta(days=i), quantity=300, unit="kg")
+            for i in range(2001)
+        ])
 
     json.dump({"district": district, "phones": phones}, sys.stdout)
 

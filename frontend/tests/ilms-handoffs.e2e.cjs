@@ -1,10 +1,12 @@
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
 const path = require("node:path");
+const { readFile } = require("node:fs/promises");
 const { test } = require("node:test");
 const { chromium } = require("playwright");
 
 const site = "http://127.0.0.1:3011";
+const shots = path.join(__dirname, "..", "test-results", "dashboard");
 const workspace = (page, section) => page.goto(`${site}/workspace/${section}`);
 const button = (root, name) => root.getByRole("button", { name, exact: true });
 const fill = (root, name, value) => root.getByLabel(name, { exact: true }).fill(value);
@@ -61,12 +63,18 @@ async function reviewIllness(farmer, health) {
   const question = "CI review: when did this start?";
   const answer = "CI reply: first noticed this morning.";
   const actions = /^\/health\/cases\/[^/]+\/actions$/;
+  await farmer.setViewportSize({width: 390, height: 844});
   await farmer.locator(".overview-actions").getByRole("link", {name: "Report illness"}).click();
   await farmer.waitForURL("**/workspace/health#report");
+  await farmer.locator('[aria-label="Animal or group pages"]').waitFor();
+  await fill(farmer, "Find by animal name or tag", "handoff cow");
   await choose(farmer, "Animal or group", /CI handoff cow/);
   await fill(farmer, "Observed symptoms", symptoms);
   await fill(farmer, "Number affected", "2");
   await fill(farmer, "Approximate onset (local time)", utcMinute(-2));
+  await farmer.getByLabel("Find by animal name or tag").evaluate(el => el.scrollIntoView({block:"center"}));
+  assert.ok(await farmer.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  await farmer.screenshot({path: path.join(shots, "handoff-health-mobile.png")});
   await button(farmer, "Submit health report").click();
   await visible(farmer, "Number affected is greater than the registered size of this animal or group.");
   assert.equal(await farmer.getByLabel("Observed symptoms").inputValue(), symptoms);
@@ -119,6 +127,7 @@ async function extensionSupport(coordinator, extension, farmer) {
   await workspace(coordinator, "support");
   await choose(coordinator, "Farmer", /CI handoff farmer/);
   await choose(coordinator, "Extension worker", /CI handoff extension/);
+  await coordinator.screenshot({path: path.join(shots, "handoff-extension.png")});
   await submit(coordinator, "Save district assignment", /^\/extension\/assignments$/);
 
   await workspace(farmer, "support");
@@ -143,6 +152,12 @@ async function extensionSupport(coordinator, extension, farmer) {
   await choose(farmer, "Request action", "Close");
   await submit(farmer, "Save request action", actions);
   await visible(row(farmer, description), "Closed");
+  for (const page of [extension, coordinator]) {
+    await page.goto(site + "/workspace");
+    await page.locator('[data-dashboard="ready"]').waitFor();
+    assert.equal(await page.locator('[data-metric="requests"] strong').innerText(), "0");
+    assert.equal(await page.locator('.overview-alerts a[href*="#request-"]').count(), 0);
+  }
 
   await workspace(extension, "field-activity");
   await choose(extension, "Farmer assignment", /CI handoff farmer/);
@@ -196,7 +211,36 @@ async function report(page, district, heading, metrics) {
   }
 }
 
-test("five isolated accounts hand off live cases, requests, verification and advisories", async () => {
+async function exportCsv(page, filename) {
+  const [file] = await Promise.all([page.waitForEvent("download"), button(page, "Export CSV").click()]);
+  assert.equal(file.suggestedFilename(), filename);
+  assert.equal(await file.failure(), null);
+  return readFile(await file.path(), "utf8");
+}
+
+async function reportsAndPrivacy(farmer, supervisor) {
+  await workspace(farmer, "reports");
+  await visible(farmer, "Matching report rows");
+  await choose(farmer, "CSV rows", /Rows 2,001 to 2,001/);
+  const last = await exportCsv(farmer, "ilms-activity-part-2.csv");
+  assert.match(last, /Overall records,2001,Page start,2000,Page limit,2000/);
+  assert.equal(last.match(/,weight,/g)?.length, 1);
+  const reference = last.match(/([0-9a-f-]{36}),weight,/)[1];
+  await choose(farmer, "Report type", "Health and vaccination");
+  await visible(farmer, "No records match these filters.");
+  assert.equal(await farmer.getByRole("combobox", {name:"CSV rows"}).count(), 0);
+
+  await workspace(supervisor, "institutional-reports");
+  await visible(supervisor, "Authorized institutional reports");
+  await visible(supervisor, "Matching report rows");
+  assert.equal(await supervisor.getByRole("combobox", {name:"CSV rows"}).count(), 0);
+  const aggregate = await exportCsv(supervisor, "ilms-activity.csv");
+  assert.match(aggregate, /weight,cattle,2001,0/);
+  assert.ok(!aggregate.includes(reference));
+  assert.doesNotMatch(aggregate, /Record reference|CI handoff/);
+}
+
+test("six isolated accounts hand off live cases, requests, verification, advisories and scoped reports", async () => {
   const { phones, district } = JSON.parse(execFileSync("python", ["-m", "tests_ilms.handoff_fixture"], {
     cwd: path.join(__dirname, "..", "..", "backend"), encoding: "utf8",
   }));
@@ -213,6 +257,10 @@ test("five isolated accounts hand off live cases, requests, verification and adv
     await advisory(health, supervisor, farmer);
     await report(health, district, "Health surveillance report", ["Reported cases", "Published advisories", "In review"]);
     await report(coordinator, district, "Extension activity report", ["Field activities", "Completed"]);
+    const value = await signIn(browser, phones.value);
+    await report(value, district, "Market and exchange report", []);
+    await visible(value, "No records match this district and period.");
+    await reportsAndPrivacy(farmer, supervisor);
   } finally {
     await browser.close();
   }
