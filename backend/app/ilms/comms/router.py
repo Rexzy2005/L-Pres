@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.database.session import get_db
 from app.ilms.access import Actor, get_actor
+from .delivery import available_channels
 from .messaging import CONVERSATION_SCOPE, get_conversation, send_message
 from .notifications import CHANNELS, CURRENT_RESOURCE, category_allowed_sql
 from .storage import ObjectStorage, authorize_file, ensure_resource_access, get_storage, upload_file
@@ -134,7 +135,8 @@ def preferences(actor: User, db: Db):
         SELECT kind,channel,enabled FROM ilms_notification_preferences
         WHERE user_id=:user ORDER BY kind,channel
     """), {"user":actor.user_id}).mappings().all()
-    return {"items":[dict(row) for row in rows],"defaults":{channel:channel=="in_app" for channel in CHANNELS}}
+    return {"items":[dict(row) for row in rows],"defaults":{channel:channel=="in_app" for channel in CHANNELS},
+            "available":available_channels(db, actor.user_id)}
 
 
 @router.put("/notifications/preferences")

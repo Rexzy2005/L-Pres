@@ -1,11 +1,12 @@
 "use client";
 
-import {useEffect,useState} from "react";
+import {useState} from "react";
 import Link from "next/link";
-import {live,liveDownload,liveUpload,type LiveActor} from "@/lib/ilms-live-client";
-import {AccountId,action,Choice,District,formatDate,HForm,History,HPanel,isoDate,NoRows,Note,optional,Pager,Result,titleCase,txt,useRemote,type HistoryEvent,type Page} from "./health-common";
+import {live,liveDownload,liveUpload} from "@/lib/ilms-live-client";
+import type { DomainActor } from "@/lib/ilms-roles";
+import {IllnessAnimal,Participant} from "./health-choices";
+import {useLinkedRecord,action,Choice,District,formatDate,HForm,History,HPanel,isoDate,NoRows,Note,optional,Pager,Result,titleCase,txt,useRemote,type HistoryEvent,type Page} from "./health-common";
 
-type Animal={id:string;name:string;species:string;kind:string};
 type Case={
  id:string;report_id:string;farmer_id:string;animal_id:string;district:string;locality?:string|null;
  symptoms:string;affected_count:number;mortality_count:number;onset_at:string;urgency:string;description?:string|null;
@@ -15,63 +16,55 @@ type Case={
 };
 type Vet={id:string;name:string;district:string;practice:string;public_contact:string;status:string;credential_reference?:string;review_note?:string};
 type Attachment={id:string;filename:string};
-const uuid=/^[0-9a-f-]{36}$/i;
 
-export function CaseWorkspace({actor}:{actor:LiveActor}){
- const [revision,refresh]=useState(0),[offset,page]=useState(0),[selected,select]=useState<string|null>(null);
+export function CaseWorkspace({actor}:{actor:DomainActor}){
+ const [revision,refresh]=useState(0),[offset,page]=useState(0),[selected,select]=useLinkedRecord("case");
  const role=actor.role, farmer=role==="farmer";
- const animals=useRemote<Animal[]>(farmer?"/animals?status=active&limit=100":null);
  const cases=useRemote<Page<Case>>("/health/cases?limit=25&offset="+offset,revision);
  const detail=useRemote<Case>(selected?"/health/cases/"+selected:null,revision);
- useEffect(()=>{
-  const open=()=>{const hash=location.hash.replace(/^#case-/,"");if(uuid.test(hash))select(hash);};
-  open();window.addEventListener("hashchange",open);return()=>window.removeEventListener("hashchange",open);
- },[]);
  const reload=()=>refresh(x=>x+1);
  return <div className="ilms-stack">
-  {farmer&&<HPanel heading="Report illness" description="Record what you observed. Only authorized veterinary staff can verify a case.">
-    <Result query={animals}>{rows=>rows.length===0?<NoRows>No active livestock are registered. <Link href="/workspace/livestock">Open livestock records</Link>.</NoRows>:
-     <HForm label="Submit health report" clear onComplete={reload} onSend={async form=>{
+  {farmer&&<HPanel heading="Report illness" anchor="report" description="Record what you observed. Only authorized veterinary staff can verify a case.">
+     <HForm label="Submit health report" clear onComplete={reload} onSend={async (form,key)=>{
        const response=await live<Case>("/health/reports",{method:"POST",data:{
-         animal_id:txt(form,"animal_id"),symptoms:txt(form,"symptoms"),affected_count:Number(txt(form,"affected_count")),
+         idempotency_key:key,animal_id:txt(form,"animal_id"),symptoms:txt(form,"symptoms"),affected_count:Number(txt(form,"affected_count")),
          mortality_count:Number(txt(form,"mortality_count")||0),onset_at:isoDate(form,"onset_at"),urgency:txt(form,"urgency"),
          description:optional(form,"description"),
        }});
        select(response.id);
       }}>
-      <Choice name="animal_id" label="Animal or group" options={rows.map(x=>({value:x.id,label:x.name+" · "+titleCase(x.species)}))}/>
+      <IllnessAnimal/>
       <label>Observed symptoms<textarea name="symptoms" minLength={3} maxLength={1200} rows={3} required/></label>
       <div className="ilms-fields"><label>Number affected<input name="affected_count" type="number" min={1} max={1000000} required/></label>
       <label>Number of deaths<input name="mortality_count" type="number" min={0} max={1000000} defaultValue="0"/></label>
       <label>Approximate onset (local time)<input type="datetime-local" name="onset_at" required/></label>
       <Choice name="urgency" label="Reported urgency" values={["routine","urgent","critical"]} defaultValue="routine"/></div>
       <Note name="description" label="Additional observations (optional)" required={false}/>
-      </HForm>}
-    </Result>
+      </HForm>
   </HPanel>}
   {role==="health"&&<details className="ilms-card"><summary>Configure case review flags</summary>
     <HForm label="Save thresholds" onSend={form=>action("/health/risk-rules/"+encodeURIComponent(txt(form,"district")),{
       affected_threshold:Number(txt(form,"affected")),mortality_threshold:Number(txt(form,"mortality"))},"PUT")}>
-      <District district={actor.lga}/><div className="ilms-fields">
+      <District district={actor.lga} permission="review-health"/><div className="ilms-fields">
       <label>Affected count threshold<input name="affected" type="number" min={1} max={1000000} required/></label>
       <label>Reported mortality threshold<input name="mortality" type="number" min={1} max={1000000} required/></label></div>
       <p className="ilms-muted">These flags prioritize review and do not establish a diagnosis.</p>
     </HForm></details>}
-  {selected&&<HPanel heading="Case details">
+  {selected&&<HPanel heading="Case details" anchor={"case-"+selected}>
     <button type="button" className="ilms-secondary" onClick={()=>select(null)}>Back to results</button>
     <Result query={detail}>{row=><CaseDetail caseItem={row} actor={actor} onComplete={reload}/>}</Result>
   </HPanel>}
   <HPanel heading={farmer?"Your health reports":"Health case queue"}><Result query={cases}>{response=>
    <>{response.items.length===0&&<NoRows>No cases found.</NoRows>}
-   <div className="ilms-list">{response.items.map(row=><article className="ilms-entry" key={row.id} id={"case-"+row.id}>
+   <div className="ilms-list">{response.items.map(row=><article className="ilms-entry" key={row.id} id={"case-row-"+row.id}>
     <header><div><h3>{row.symptoms}</h3><small>{row.district} · {formatDate(row.created_at)}</small></div><span className="ilms-tag">{titleCase(row.status)}</span></header>
-    <small>Reference {row.id}</small>
+    <details><summary>Case reference</summary><small>{row.id}</small></details>
     <button type="button" className="ilms-secondary" onClick={()=>select(row.id)}>View case</button>
    </article>)}</div><Pager offset={offset} onPage={page} count={response.items.length}/></>}</Result></HPanel>
  </div>;
 }
 
-function CaseDetail({caseItem:row,actor,onComplete}:{caseItem:Case;actor:LiveActor;onComplete:()=>void}){
+function CaseDetail({caseItem:row,actor,onComplete}:{caseItem:Case;actor:DomainActor;onComplete:()=>void}){
  const [attachmentsError,setAttachmentsError]=useState("");
  const assigned=row.officer_id===actor.id, owner=row.farmer_id===actor.id, worker=row.extension_id===actor.id;
  const canHandle=actor.role==="health"&&assigned;
@@ -92,15 +85,16 @@ function CaseDetail({caseItem:row,actor,onComplete}:{caseItem:Case;actor:LiveAct
    {row.observation&&<p><strong>Officer observation: </strong>{row.observation}</p>}
    {row.outcome&&<p><strong>Case outcome: </strong>{row.outcome}</p>}
   </article>
+  {(owner||assigned||worker)&&row.officer_id&&<Link className="ilms-secondary" href={"/workspace/messages?context_type=health_case&context_id="+row.id}>Message case participants</Link>}
   {actor.role==="health"&&row.status==="submitted"&&(!row.officer_id||assigned)&&<HForm label="Start case review" onSend={()=>action(route+"/actions",{action:"review"})} onComplete={onComplete}/>}
   {canAssign&&row.status!=="resolved"&&<details className="ilms-entry"><summary>Assign to an authorized health officer</summary>
    <HForm label="Assign officer" onComplete={onComplete} onSend={f=>action(route+"/actions",{action:"assign",assignee_id:txt(f,"assignee_id"),note:optional(f,"note")})}>
-    <AccountId name="assignee_id" label="Health officer account ID"/><Note required={false}/>
+    <Participant name="assignee_id" label="Health officer" kind="health" district={row.district}/><Note label="Assignment notes (optional)" required={false}/>
    </HForm></details>}
   {row.status!=="resolved"&&currentAction&&<HForm label="Record case action" onComplete={onComplete} onSend={f=>action(route+"/actions",{
       action:txt(f,"action"),note:txt(f,"note"),assignee_id:optional(f,"assignee_id"),referral_id:optional(f,"referral_id")})}>
     <SelectForAction value={currentAction} options={options} onChange={setSelectedAction}/>
-    {currentAction==="refer"&&<div className="ilms-fields"><AccountId name="assignee_id" label="Extension worker account ID (optional)" required={false}/><AccountId name="referral_id" label="Approved veterinary directory ID (optional)" required={false}/></div>}
+    {currentAction==="refer"&&<div className="ilms-fields"><Participant kind="extension" district={row.district} name="assignee_id" label="Extension worker" required={false}/><Participant kind="vet" district={row.district} name="referral_id" label="Approved veterinarian" required={false}/></div>}
     {currentAction==="verify"&&<p className="ilms-warn">Verification requires an independently approved veterinary credential and the officer’s professional assessment.</p>}
     <Note/>
    </HForm>}
@@ -130,8 +124,9 @@ function SelectForAction({options,value,onChange}:{options:string[];value:string
  return <Select name="action" label="Case action" value={value} onValueChange={onChange} required options={options.map(value=>({value,label:titleCase(value)}))}/>;
 }
 
-export function VeterinaryDirectory({actor}:{actor:LiveActor}){
+export function VeterinaryDirectory({actor}:{actor:DomainActor}){
  const [version,setVersion]=useState(0),[offset,page]=useState(0);
+ const [district,setDistrict]=useState(actor.lga??"");
  const result=useRemote<Page<Vet>>("/health/veterinary-directory?limit=25&offset="+offset,version);
  const refresh=()=>setVersion(x=>x+1);
  return <div className="ilms-stack">
@@ -140,11 +135,11 @@ export function VeterinaryDirectory({actor}:{actor:LiveActor}){
     district:txt(f,"district"),name:txt(f,"name"),practice:txt(f,"practice"),credential_reference:txt(f,"credential"),
     public_contact:txt(f,"contact"),user_id:optional(f,"user_id"),
    })}>
-    <District district={actor.lga}/><div className="ilms-fields"><label>Professional name<input name="name" minLength={3} maxLength={160} required/></label>
+    <District district={district} permission="review-health" change={setDistrict}/><div className="ilms-fields"><label>Professional name<input name="name" minLength={3} maxLength={160} required/></label>
     <label>Practice name<input name="practice" minLength={3} maxLength={160} required/></label>
     <label>Credential reference<input name="credential" minLength={3} maxLength={200} required/></label>
     <label>Approved public contact<input name="contact" minLength={3} maxLength={180} required/></label>
-    <AccountId name="user_id" label="Professional’s ILMS account ID (optional)" required={false}/></div>
+    {district&&<Participant kind="health" district={district} name="user_id" label="Professional’s ILMS account" required={false}/>}</div>
    </HForm></HPanel>}
   <HPanel heading={actor.role==="supervisor"?"Veterinary credential review":"Veterinary directory"} description="The directory does not provide diagnosis or dispatch.">
    <Result query={result}>{data=><>{data.items.length===0&&<NoRows>No directory entries found.</NoRows>}

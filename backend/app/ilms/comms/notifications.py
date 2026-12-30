@@ -76,6 +76,10 @@ def notify(db: Session, recipient_id: UUID, kind: str, title: str, body: str = "
     return identifier
 
 
+class DestinationUnavailable(Exception):
+    """No eligible destination. Suppress this job rather than retrying it."""
+
+
 class DeliveryProvider(Protocol):
     def submit(self, recipient: UUID, template: str, *, idempotency_key: str) -> str:
         """Return the real provider's acceptance reference; raise on failure.
@@ -97,8 +101,8 @@ def process_one(db: Session, providers: dict[str, DeliveryProvider]) -> bool:
     db.execute(text("""
         UPDATE ilms_delivery_outbox SET status='failed',last_error='attempt_limit',
             lease_until=NULL,claim_token=NULL,updated_at=now()
-        WHERE status='processing' AND lease_until<=now() AND attempts>=:maximum
-    """), {"maximum":MAX_ATTEMPTS})
+        WHERE channel = ANY(:channels) AND status='processing' AND lease_until<=now() AND attempts>=:maximum
+    """), {"maximum":MAX_ATTEMPTS, "channels":configured})
     row = db.execute(text("""
         WITH next AS (
             SELECT id FROM ilms_delivery_outbox
@@ -130,6 +134,8 @@ def process_one(db: Session, providers: dict[str, DeliveryProvider]) -> bool:
             if not reference or len(reference)>255:
                 raise ValueError("Provider did not acknowledge the request")
             status = "accepted"
+        except DestinationUnavailable:
+            status = "suppressed"
         except Exception:
             reference = None
             error = "submission_failed"

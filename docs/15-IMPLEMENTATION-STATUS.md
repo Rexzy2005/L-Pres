@@ -11,20 +11,14 @@ The fork's earlier standalone /ilms demonstration is removed by this replacement
 | Tracking | Registered device association and reassignment, location history on an interactive coordinate view, private owner/authorized officer access, missing incidents and resolution |
 | L-PRES operations | Role-aware workspaces, farmer verification references, extension assignments, alerts, governance and audit; in-app vaccination reminders are checked when the workspace opens |
 
-Review data and actions use a temporary browser adapter. Browser authorization is for the review only, not a server security boundary. Do not use live credentials, institutional information, actual livestock locations or real farmer records. Browser activity is not synchronized between separate devices. Institutional accounts require an authorized bootstrap account or review fixtures provisioned outside the product interface.
+## Connected release candidate
 
-Before production: connect the existing frontend to the authorized server API, verify scoped operational onboarding, and activate only approved external providers. For physical GPS acceptance, map the actual device transport to the normalized server gateway and verify a real fix and loss-of-signal behavior. No device communications, diagnosis, official data feed, external messages or payments are executed by this code.
+- With `NEXT_PUBLIC_ILMS_LIVE=true` the workspace and account pages use the same-origin session gateway. Vercel production requires this exact build setting. Review mode is browser-local and must contain only synthetic records. The preview-only farmer pilot is separate and can persist real writes.
+- First-farm onboarding and the registry share one transaction. Repeated setup never rewrites an existing holding. Multi-farm actions require a specific farm. Record and attention links open the referenced item subject to server authorization.
+- Home separates priority work, upcoming vaccine follow-ups, all-time farm finances and recent records. Bounded lists do not truncate totals. A failed load is not an empty queue. Messages count unread conversation entries, not notifications. Tracker age uses the current association, not a previous animal.
+- Farmer verification, district participant selection, case messages, professional review, support resolution, field logs and advisory publication use scoped server operations. Health, extension and market specialists see district metrics. Supervisor exports are grouped. Owner exports support bounded row ranges.
+- In-app notifications are independent of optional external transport. The opt-in SMS command requires a verified phone and an approved service. A provider acceptance is not proof of delivery. No scheduler or third-party service is provisioned by this code.
 
-The follow-up frontend pass adds account recovery and preferences, veterinary approval and directory screens, assisted onboarding and field tasks, the staff registry and organization/complaint workflows, incident timelines and conditional safe zones, contextual attachments, activity links, and expanded reports. External service activation and production enforcement remain separate. See [screen-to-service handoff](17-FRONTEND-BACKEND-HANDOFF.md).
+## What is not certified
 
-Verification runs only in GitHub Actions. CI covers TypeScript, domain and legacy regression suites, production build and browser entry-point checks; look at the PR's checks for the result on the current commit.
-
-The live workspace home, when `NEXT_PUBLIC_ILMS_LIVE` is enabled, loads `GET /workspace/summary`. That response is the full authorized aggregate, and a failed load does not display zeroes or a clear queue. Messages are unread conversation messages. PostgreSQL comparison for every operational role, plus mobile and desktop screenshots, runs in the live workspace GitHub Actions workflow. This paragraph does not record that workflow as passed until the run for the summary commit is green. The browser-local review workspace is still the default frontend CI path and is not yet removed.
-
-
-## Server implementation branch
-
-The existing frontend remains unchanged while the backend is built against this contract. See [progress.md](../progress.md#backend-delivery-on-featilms-complete-backend) for milestone status. PostgreSQL CI includes fresh initialization and a simulated legacy upgrade. Production rendering, live Neon migrations, actual device telemetry and provider delivery are not verified by those checks.
-
-
-The backend implementation includes persisted statement and application data, stored identity and scope, health case and official alert lifecycles, marketplace transactions, GPS security, private files, scoped reporting and durable communications. See the [actual endpoint matrix](10-API-DOCUMENTATION.md) and [CI approach](13-TESTING-AND-QUALITY-ASSURANCE.md). [GitHub Actions](https://github.com/Rexzy2005/L-Pres/actions/runs/49976462884) passed fresh and legacy-upgrade PostgreSQL jobs on implementation commit `27d7cc4`. Each ran 25 backend tests; the fresh job also passed 60 configuration and legacy checks. Review current PR checks for any later code changes. Production onboarding, external delivery and actual hardware verification are not covered by this result.
+GitHub Actions checks isolated systems, not a production deployment. Approval, staff onboarding, recovery and private file acceptance, restoration, monitoring, a physical tracker trial and any outbound message service require separate evidence. See [deployment and handover](17-DEPLOYMENT-AND-HANDOVER.md), [API matrix](10-API-DOCUMENTATION.md), [verification](13-TESTING-AND-QUALITY-ASSURANCE.md) and [progress](../progress.md).

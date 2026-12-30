@@ -30,6 +30,7 @@ def require_timezone(value):
 
 
 class CreateReport(Payload):
+    idempotency_key: UUID | None = None
     animal_id: UUID
     symptoms: str = Field(min_length=3, max_length=1200)
     affected_count: int = Field(ge=1, le=1_000_000)
@@ -99,6 +100,7 @@ class AssignExtension(DistrictPayload):
 
 
 class CreateSupport(DistrictPayload):
+    idempotency_key: UUID | None = None
     category: Literal["records", "livestock", "health", "market", "other"]
     description: str = Field(min_length=5, max_length=2000)
 

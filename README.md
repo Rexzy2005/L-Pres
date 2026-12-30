@@ -1,26 +1,16 @@
-# L-PRES
+# L-PRES Integrated Livestock Management System (ILMS)
 
-**L-PRES** is an integrated livestock management and agricultural intelligence platform built to help farmers manage their animals, spot potential health problems earlier, reduce livestock losses, track medications responsibly, and connect with veterinary, extension, insurance, and weather support.
+This repository contains the institutional livestock platform for the Livestock Productivity and Resilience Support Project in Plateau State, Nigeria. It connects farmers and market partners with extension workers and authorized L-PRES teams. A market organisation is not a separate software tenant. There is no subscription, payment or automated diagnosis service.
 
-The platform supports **Cattle, Poultry, Goats, Sheep, and other livestock**, serving smallholder farmers, commercial livestock farms, livestock owners, veterinarians, agricultural extension officers, agricultural organisations, and livestock insurance providers.
+## Operational workflows
 
----
+- Register livestock or crop farms, identify animals and groups, keep activity and feed records, and record income, expenses, settlements and custody transfers.
+- Report observations for professional review, request extension assistance, record field visits, exchange messages and acknowledge approved advisories.
+- Publish resources or livestock availability, manage requests and reservations, and resolve complaints under organisation and district controls.
+- Monitor paired devices and report livestock security incidents. [Physical tracker acceptance](docs/19-GPS-INGESTION-CONTRACT.md) remains a separate requirement.
+- Verify farmers, administer authorized assignments, and export scoped reports. The server enforces ownership, permissions and resource relationships.
 
-## Core Platform Capabilities
-
-L-PRES brings seven connected capabilities into one platform:
-
-| # | Capability | Status | Summary |
-|---|---|---|---|
-| 1 | **Smart Farm Record Management** | Available | Centralized digital farm profile, animal/herd registration, feeding, vaccination, breeding, disease/treatment, production, and expense records. |
-| 2 | **AI-Powered Livestock Health Assistant** | In development | Voice-based symptom reporting, simple selectable options, photo-assisted context, guided follow-up questions, risk alerts, and veterinary referral (does not diagnose or prescribe). |
-| 3 | **Responsible Antibiotic & Drug Management** | Designed to support | Medication logs, dosage and treatment history, vet prescription references, withdrawal-period monitoring, reminders, and incomplete-record alerts. |
-| 4 | **Agricultural Information & Extension Network** | In development | Shared communication space for farmers and extension officers, with verified officer advisories clearly separated from community posts. |
-| 5 | **Livestock Security & Hardware-Based Cattle Tracking** | In development (Hardware prototype) | Gate/boundary monitoring device that detects when animals pass defined points and sends movement alerts (not continuous real-time GPS map tracking). |
-| 6 | **Livestock Insurance & Support Resource Centre** | Planned integration | Directory of livestock insurance providers, registration requirements, helplines, and guides (informational resource, not an insurer). |
-| 7 | **Weather Intelligence & Agricultural Alerts** | Planned integration | Location-based weather forecasts, rainfall/temperature alerts, and practical farm preparation tips via external weather API integration. |
-
----
+**Start here:** [Release and rollback gates](docs/17-DEPLOYMENT-AND-HANDOVER.md) · [Implementation status](docs/15-IMPLEMENTATION-STATUS.md) · [Test coverage](docs/13-TESTING-AND-QUALITY-ASSURANCE.md) · [Operator checks](docs/21-OPERATIONS-STATUS.md) · [Notification delivery](docs/20-NOTIFICATION-DELIVERY.md).
 
 ## Tech Stack & Project Structure
 
@@ -35,13 +25,13 @@ docs/                  Architecture notes, runbooks, and development plans
 scripts/               Deployment, SSL certificate, diagnostics, and test scripts
 ```
 
-> **Current data flow:** The Vercel frontend still uses browser-local review data. The parallel FastAPI ILMS API uses PostgreSQL and Alembic and is not yet wired into the frontend. Existing poultry routes and records are retained. Do not enter operational farmer data in the review frontend.
+> **Data modes:** Build the connected frontend with `NEXT_PUBLIC_ILMS_LIVE=true`. Vercel production builds reject a missing or different value. The browser uses the same-origin Next.js gateway `/api/ilms-live` with HTTP-only cookies, not direct database access. FastAPI at `/api/v1/ilms` persists authorized operations in PostgreSQL. Browser-local review mode is synthetic only and is not synchronized. The separately gated farmer pilot can make real API writes. Never copy review identities into live data.
 
 **Backend handoff:** [progress](progress.md), [API and frontend service matrix](docs/10-API-DOCUMENTATION.md), [PostgreSQL schema](docs/09-DATABASE-SCHEMA.md), and [Render/Neon rollout](docs/17-DEPLOYMENT-AND-HANDOVER.md). For ILMS review, run verification through GitHub Actions only; the local instructions below describe legacy development and are not required for CI or deployment. Do not run migrations against Neon or deploy Render without separate approval.
 
 ---
 
-## Requirements
+## Requirements for the legacy development reference
 
 - **Node.js** 18.17+ and **npm**
 - **Python** 3.12
@@ -136,7 +126,7 @@ pytest
 
 ---
 
-## Docker Compose Deployment
+## Legacy Docker Compose deployment (not the ILMS release procedure)
 
 `backend/docker-compose.prod.yml` runs PostgreSQL and the FastAPI service (binding to `127.0.0.1:8000`) and applies Alembic migrations on startup:
 
@@ -159,6 +149,5 @@ docker compose --env-file .env.production -f docker-compose.prod.yml down
 ## Safety, Privacy & Demo Notes
 
 - **Medical & AI Safety:** L-PRES does not provide definitive veterinary diagnoses or independently prescribe antibiotics/medications. Health risk alerts are precautionary and designed to support veterinary referral.
-- **Insurance & Weather:** L-PRES is not an insurance provider and does not guarantee loan or insurance approvals. Live weather integration requires an external weather API.
-- **Demo Data:** Browser-local demo records and fictional institution sample profiles are for demonstration only and must not be treated as live farmer underwriting data.
+- **Operational data:** Review fixtures, CI and pilot activity are not evidence of an approved production deployment. Do not use real farmer data until the institution has accepted the operational environment.
 - **Secrets:** Never commit `.env`, `.env.local`, `.env.production`, database credentials, or private keys.

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, Bell, CheckCheck, ChevronLeft, Inbox, Paperclip, RefreshCw, Send, Settings2 } from "lucide-react";
 import { Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { resourceLink } from "@/lib/ilms-links";
 import { live, type LiveActor } from "@/lib/ilms-live-client";
 import { AttachmentButton, action, button, card, note, red, soft, uploadPrivate, type Page, type PrivateFile } from "./comms-files";
 
@@ -13,7 +14,7 @@ type Notice = { id: string; kind: string; title: string; body: string; resource_
 type Notices = Page<Notice> & { unread_count: number };
 type Channel = "in_app" | "sms" | "email" | "push";
 type Choice = { kind: string; channel: Channel; enabled: boolean };
-type Preferences = { items: Choice[]; defaults: Record<Channel, boolean> };
+type Preferences = { items: Choice[]; defaults: Record<Channel, boolean>; available?: Record<Channel, boolean> };
 const channels: { kind: Channel; title: string }[] = [
   { kind: "in_app", title: "In-app" }, { kind: "sms", title: "SMS" },
   { kind: "email", title: "Email" }, { kind: "push", title: "Push" },
@@ -22,20 +23,10 @@ const categories = [
   { kind: "*", title: "Default for all updates" }, { kind: "message", title: "Conversations" },
   { kind: "disease_advisory", title: "Health advisories" }, { kind: "vaccination-reminder", title: "Vaccination reminders" },
   { kind: "livestock_security", title: "Livestock security" }, { kind: "support_request", title: "Support requests" },
+  { kind: "health_case", title: "Illness reports" }, { kind: "extension_activity", title: "Field visits" },
   { kind: "trade_complaint", title: "Trade complaints" },
 ];
 const when = (value: string) => new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Lagos" }).format(new Date(value));
-
-function resourceLink(type: string | null, id: string | null, role?: string) {
-  if (!id || !type) return null;
-  const page: Record<string, string> = {
-    conversation: "messages", health_case: "health", health_report: "health", advisory: "advisories", disease_advisory: "advisories",
-    support_request: "support", extension_assignment: "field-activity", tracking_incident: "tracking", tracking_device: "tracking",
-    trade_engagement: role === "partner" || role === "market-partner" ? "market" : "exchange",
-    trade_complaint: "complaints", farm_record: "records",
-  };
-  return page[type] ? "/workspace/" + page[type] + "?" + new URLSearchParams(type === "conversation" ? { thread: id } : { resource_id: id }).toString() : null;
-}
 
 function uniq<T extends { id: string }>(values: T[]) {
   const seen = new Set<string>();
@@ -226,6 +217,7 @@ function ThreadPanel({ actor, thread, onRead, onClose }: { actor: LiveActor; thr
     <Polling refresh={refresh} />
     <header className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex min-w-0 items-center gap-2"><button type="button" className={button} aria-label="Close conversation" onClick={onClose}><ChevronLeft size={16} aria-hidden /></button><h2 className="break-words font-semibold text-[#203a2d]">{thread.title}</h2></div>
+      {resourceLink(thread.context_type,thread.context_id,actor.role)&&<Link className={button} href={resourceLink(thread.context_type,thread.context_id,actor.role)!}>Open related record</Link>}
       <button type="button" className={button} onClick={() => void mark()} disabled={!page}><CheckCheck size={16} aria-hidden /> Mark as read</button>
     </header>
     {error && <p className={red} role="alert">{error}</p>}
@@ -345,8 +337,9 @@ function PreferencePanel() {
       ?? data?.defaults[channel] ?? false;
   }
 
+  const available = (channel: Channel) => channel === "in_app" || data?.available?.[channel] === true;
   async function write(kind: string, channel: Channel, enabled: boolean) {
-    if (busy) return;
+    if (busy || (enabled && !available(channel))) return;
     setBusy(true); setError("");
     try {
       const chosen = await live<Choice>("/notifications/preferences", { method: "PUT", data: { kind, channel, enabled } });
@@ -356,13 +349,13 @@ function PreferencePanel() {
   }
   return <section className={card} aria-label="Notification preferences">
     <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold text-[#203a2d]">Notification preferences</h2><Link className={button} href="/workspace/notifications"><ChevronLeft size={16} aria-hidden /> Back to notifications</Link></div>
-    <p className={soft}>External preferences apply only where a delivery service and verified destination are configured. Turning a channel on does not send a test notification.</p>
+    <p className={soft}>{available("sms")?"SMS alerts use your verified phone. No message is sent when you change a preference.":"In-app updates are available. SMS requires a connected service and a verified phone."} You can still turn off an unavailable channel.</p>
     {error && <p className={red} role="alert">{error}</p>}
     {!data && !error && <p className={soft} role="status">Loading preferences…</p>}
     {data && <div className="grid gap-3">{categories.map((category) => <fieldset className="grid gap-2 rounded-lg bg-[#f3f6f2] p-3" key={category.kind} disabled={busy}>
       <legend className="px-2 text-sm font-semibold text-[#203a2d]">{category.title}</legend>
       <div className="flex flex-wrap gap-4">{channels.map((channel) => <label className={"flex items-center gap-2 " + soft} key={channel.kind}>
-        <input type="checkbox" checked={isEnabled(category.kind, channel.kind)} onChange={(event) => void write(category.kind, channel.kind, event.target.checked)} /> {channel.title}
+        <input type="checkbox" disabled={!available(channel.kind) && !isEnabled(category.kind, channel.kind)} checked={isEnabled(category.kind, channel.kind)} onChange={(event) => void write(category.kind, channel.kind, event.target.checked)} /> {channel.title}{!available(channel.kind) && " (unavailable)"}
       </label>)}</div>
     </fieldset>)}</div>}
   </section>;

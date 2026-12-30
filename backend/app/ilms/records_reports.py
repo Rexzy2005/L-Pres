@@ -8,7 +8,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import and_, case, func, select
+from sqlalchemy import and_, case, func, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.ilms.access import Actor
@@ -89,7 +89,12 @@ def report(db: Session, actor: Actor, kind: ReportKind, *, farm_id: UUID | None 
         species_value.label("species"), F.amount, F.settled, F.direction,
         case((verified, True), else_=False).label("verified"),
     ).outerjoin(IlmsAnimal, IlmsAnimal.id == R.animal_id).outerjoin(F, F.record_id == R.id).where(*clauses).subquery()
-    count, verified_count = db.execute(select(func.count(), func.coalesce(func.sum(case((base.c.verified,1),else_=0)),0)).select_from(base)).one()
+    # A supervisor exports one row per activity/species group, not per record.
+    # Keep the count valid even when the requested page is empty.
+    row_count = func.count() if farm_id is not None else func.count(tuple_(base.c.activity, base.c.species).distinct())
+    count, verified_count, total_rows = db.execute(select(
+        func.count(), func.coalesce(func.sum(case((base.c.verified, 1), else_=0)), 0), row_count,
+    ).select_from(base)).one()
     metrics = {"records": count, "verified_records": verified_count, "reported_records": count - verified_count}
     if kind == "population" and not evidence:
         pop = select(IlmsAnimal.species, func.sum(case((IlmsAnimal.kind == "individual",1), else_=IlmsAnimal.unidentified_count)))
@@ -126,7 +131,8 @@ def report(db: Session, actor: Actor, kind: ReportKind, *, farm_id: UUID | None 
         )
         rows = [ReportRow(activity=a,species=s,reported_count=n-v,verified_count=v) for a,s,n,v in aggregate]
     return ReportOut(kind=kind, scope="farm" if farm_id else "institution", date_from=start, date_to=end,
-                     total_records=count, records_offset=offset, records_limit=limit, metrics=metrics, rows=rows)
+                     total_records=count, total_rows=total_rows, records_offset=offset, records_limit=limit,
+                     metrics=metrics, rows=rows)
 
 
 def safe_cell(value):

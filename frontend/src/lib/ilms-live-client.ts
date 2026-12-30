@@ -27,18 +27,25 @@ function renew(){
   }
   return pendingRefresh;
 }
-async function send(request:()=>Promise<Response>,refresh=true){
-  let r=await request();
-  if(r.status===401&&refresh&&await renew())r=await request();
+async function send(request:()=>Promise<Response>,refresh=true,write=false){
+  let r:Response;
+  try{
+    r=await request();
+    if(r.status===401&&refresh&&await renew())r=await request();
+  }catch{
+    throw new LiveError(0,write?"No confirmation was received. Reconnect and check the record before retrying.":"Connection interrupted. Check your network and try again.");
+  }
   if(!r.ok){
     const error=await r.json().catch(()=>null);
-    throw new LiveError(r.status,typeof error?.error==="string"?error.error:"The server did not accept the request.");
+    const fallback=r.status>=500?"The service is temporarily unavailable. Please try again.":"The server did not accept the request.";
+    const message=write&&r.status>=500?"The server could not confirm this change. Check the record before retrying.":typeof error?.error==="string"?error.error:fallback;
+    throw new LiveError(r.status,message);
   }
   return r;
 }
 const authNoRetry=new Set(["/auth/login","/auth/register","/auth/invitations/accept","/auth/recovery/request","/auth/recovery/complete","/auth/recovery/availability"]);
 export async function live<T=unknown>(path:string,{method="GET",data}:{method?:Method;data?:unknown}={}):Promise<T>{
-  const r=await send(()=>json(path,method,data),!authNoRetry.has(path));
+  const r=await send(()=>json(path,method,data),!authNoRetry.has(path),method!=="GET");
   return (r.status===204?null:await r.json()) as T;
 }
 export async function liveBlob(path:string){
@@ -55,5 +62,5 @@ export async function liveUpload<T=unknown>(file:File,resourceType:string,resour
     const data=new FormData();data.append("file",file);data.append("resource_type",resourceType);data.append("resource_id",resourceId);
     return fetch(gateway,{method:"POST",credentials:"same-origin",cache:"no-store",body:data});
   };
-  return await (await send(request)).json() as T;
+  return await (await send(request,true,true)).json() as T;
 }

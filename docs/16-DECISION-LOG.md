@@ -20,3 +20,11 @@ ILMS routes stay separate from the legacy poultry contracts; no destructive conv
 Date: 18 December 2026.
 
 The live workspace home was only quick links and a notification count. A first pass read several existing list and report endpoints in the browser. That under-counted farms, mixed unread notifications into the Messages figure, and could show zeroes when a request failed. The home now calls one `GET /workspace/summary`. Counts are SQL aggregates over the caller's full authorized scope, messages are unread conversation messages, and an unavailable figure stays unavailable. The review workspace remains the default frontend CI path until that suite moves onto the live API. Surfaces stay square and separate by tone, with a visible focus outline. Icons stay on Lucide.
+
+## DEC-005: Require an explicit live build and scope operations on the server
+
+Date: 30 December 2026.
+
+Vercel production builds must set `NEXT_PUBLIC_ILMS_LIVE=true`. A missing flag must fail the build rather than silently present a browser-only review product. The isolated review and farmer pilot remain available for regression coverage, not as fallbacks for live data.
+
+Use the existing FastAPI and PostgreSQL boundary. First-holding provisioning is opt-in and serialized per account. Health and support keys deduplicate an unchanged submission within the current form, not arbitrary offline edits. Authorization uses the action, district and relationship, not a union of unrelated grants. An external SMS adapter remains opt-in and separate from password reset. No schema change or provider activation is required by this revision.

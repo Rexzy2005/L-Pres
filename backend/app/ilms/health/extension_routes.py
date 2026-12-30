@@ -1,13 +1,16 @@
 """Scoped farmer support, assisted intake and reusable extension resources."""
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import and_, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.orm import Session, aliased
 
 from app.database.session import get_db
-from app.ilms.access import Actor, get_actor, require, require_permission
-from app.ilms.health.models import ExtensionActivity, ExtensionAssignment, ExtensionResource, HealthCase, IllnessReport, SupportRequest
+from app.ilms.access import DISTRICTS, Actor, get_actor, require, require_permission
+from app.ilms.health.models import (
+    ExtensionActivity, ExtensionAssignment, ExtensionResource, HealthCase, IllnessReport, SupportRequest, VeterinaryEntry,
+)
 from app.ilms.health.schemas import (
     ActivityAction, AssignExtension, CreateActivity, CreateSupport, ResourceCreate, ResourceReview, SupportAction,
 )
@@ -15,8 +18,11 @@ from app.ilms.health.service import (
     active_extension_assignment, active_profile, assigned_extension, case_for_actor, changes, district_scope,
     event, now, outbox_notice, problem, support_for_actor, support_scope, sync_support_conversation,
 )
+from app.ilms.health.submissions import submission
 from app.ilms.identity_models import Profile
 from app.ilms.records_models import IlmsFarm, IlmsFarmAssignment
+from app.models.user import User
+from app.shared.enums import AccountStatus
 
 router = APIRouter(prefix="/extension")
 
@@ -25,28 +31,73 @@ def out(entity, fields):
     return {name: getattr(entity, name) for name in fields.split()}
 
 
+def eligible_farmer(district):
+    local_farm = select(IlmsFarm.id).where(
+        IlmsFarm.owner_id == Profile.user_id, IlmsFarm.active.is_(True), IlmsFarm.district == district,
+    ).exists()
+    return and_(Profile.role.in_(("farmer", "crop")), Profile.onboarding_complete.is_(True),
+                or_(Profile.district == district, local_farm))
+
+
 def farmer_in_scope(db, farmer_id, district):
-    farmer = active_profile(db, farmer_id, ["farmer", "crop"])
-    if farmer.district != district and db.scalar(select(IlmsFarm.id).where(
-            IlmsFarm.owner_id == farmer_id, IlmsFarm.active.is_(True), IlmsFarm.district == district).limit(1)) is None:
+    farmer = db.scalar(select(Profile).join(User, User.id == Profile.user_id).where(
+        Profile.user_id == farmer_id, User.status == AccountStatus.ACTIVE, eligible_farmer(district)))
+    if farmer is None:
         problem(422, "Select a farmer in the specified local government area")
     return farmer
 
 
+@router.get("/participants")
+def participants(district: str, kind: Literal["farmer", "extension", "health", "vet"],
+                 search: str = Query("", max_length=100), limit: int = Query(25, ge=1, le=100),
+                 offset: int = Query(0, ge=0, le=20_000), actor: Actor = Depends(get_actor), db: Session = Depends(get_db)):
+    if district not in DISTRICTS:
+        problem(422, "Select a supported local government area")
+    # Mirror assignment, case reassignment and referral actions, not directory read access.
+    if actor.role == "coordinator" and kind in {"farmer", "extension"}:
+        require_permission(actor, "manage-extension", district)
+    elif actor.role == "health" and kind in {"health", "extension", "vet"}:
+        require_permission(actor, "review-health", district)
+    elif not (actor.role == "supervisor" and kind == "health" and actor.covers(district)):
+        problem(403, "Not authorized to select these participants")
+
+    if kind == "vet":
+        key, name = VeterinaryEntry.id, VeterinaryEntry.name
+        q = select(key, name).where(VeterinaryEntry.district == district, VeterinaryEntry.status == "approved")
+    else:
+        key, name = User.id, User.full_name
+        scope = eligible_farmer(district) if kind == "farmer" else and_(Profile.role == kind, Profile.district == district)
+        q = select(key, name).join(Profile, Profile.user_id == User.id).where(User.status == AccountStatus.ACTIVE, scope)
+    if search.strip():
+        q = q.where(name.icontains(search.strip(), autoescape=True))
+    rows = db.execute(q.order_by(func.lower(name), key).offset(offset).limit(limit + 1)).all()
+    return {"items": [{"id": str(uid), "name": label, "district": district} for uid, label in rows[:limit]],
+            "has_more": len(rows) > limit}
+
+
 @router.get("/assignments")
 def list_assignments(limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=20_000),
+                     search: str = Query("", max_length=100),
                      actor: Actor = Depends(get_actor), db: Session = Depends(get_db)):
     require(actor, "farmer", "crop", "extension", "coordinator", "supervisor")
-    q = select(ExtensionAssignment).where(ExtensionAssignment.ended_at.is_(None))
+    farmer, worker = aliased(User), aliased(User)
+    q = (select(ExtensionAssignment, farmer.full_name, worker.full_name)
+         .join(farmer, farmer.id == ExtensionAssignment.farmer_id)
+         .join(worker, worker.id == ExtensionAssignment.worker_id)
+         .where(ExtensionAssignment.ended_at.is_(None)))
     if actor.role in {"farmer", "crop"}:
         q = q.where(ExtensionAssignment.farmer_id == actor.user_id)
     elif actor.role == "extension":
         q = q.where(ExtensionAssignment.worker_id == actor.user_id, district_scope(actor, ExtensionAssignment.district))
     else:
         q = q.where(district_scope(actor, ExtensionAssignment.district, "manage-extension" if actor.role == "coordinator" else None))
+    if search.strip():
+        q = q.where(farmer.full_name.icontains(search.strip(), autoescape=True))
+    rows = db.execute(q.order_by(ExtensionAssignment.created_at.desc(), ExtensionAssignment.id)
+                      .offset(offset).limit(limit + 1)).all()
     fields = "id farmer_id worker_id district assigned_by created_at"
-    return {"items": [out(i, fields) for i in db.scalars(q.order_by(ExtensionAssignment.created_at.desc(), ExtensionAssignment.id)
-                                                        .offset(offset).limit(limit))]}
+    return {"items": [{**out(row, fields), "farmer_name": farmer_name, "worker_name": worker_name}
+                      for row, farmer_name, worker_name in rows[:limit]], "has_more": len(rows) > limit}
 
 
 @router.post("/assignments", status_code=201)
@@ -98,18 +149,26 @@ def support_view(row, history=None):
 
 @router.get("/requests")
 def get_support_requests(limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=20_000),
+                         farmer_id: UUID | None = None, district: str | None = Query(None, max_length=100),
                          actor: Actor = Depends(get_actor), db: Session = Depends(get_db)):
     require(actor, "farmer", "crop", "extension", "coordinator", "supervisor")
     q = select(SupportRequest).where(support_scope(actor)).order_by(SupportRequest.created_at.desc(), SupportRequest.id)
+    if farmer_id is not None:
+        q = q.where(SupportRequest.farmer_id == farmer_id)
+    if district is not None:
+        q = q.where(SupportRequest.district == district)
     return {"items": [support_view(i) for i in db.scalars(q.offset(offset).limit(limit))], "offset": offset, "limit": limit}
 
 
 @router.post("/requests", status_code=201)
 def create_support(payload: CreateSupport, actor: Actor = Depends(get_actor), db: Session = Depends(get_db)):
     require(actor, "farmer", "crop")
+    values, prior = submission(db, actor, SupportRequest, payload)
+    if prior is not None:
+        return support_view(support_for_actor(db, actor, prior.id))
     farmer_in_scope(db, actor.user_id, payload.district)
     assignment = active_extension_assignment(db, actor.user_id, payload.district)
-    row = SupportRequest(**payload.model_dump(), farmer_id=actor.user_id,
+    row = SupportRequest(**values, farmer_id=actor.user_id,
                          worker_id=assignment.worker_id if assignment else None,
                          status="assigned" if assignment else "submitted")
     db.add(row)

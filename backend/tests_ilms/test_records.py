@@ -159,6 +159,23 @@ def test_review_checks_scope_and_correction_invalidates_evidence(db_session, acc
     assert db.scalar(select(IlmsRecordAudit.id).where(IlmsRecordAudit.event=="reports.csv.exported")) is not None
 
 
+def test_report_row_counts_follow_export_scope_and_paging(db_session, accounts):
+    db = db_session
+    holding = farm(db, accounts.farmer)
+    for index in range(3):
+        register(db, accounts.farmer, holding, f"page-animal-{index}", kind="individual")
+    register(db, accounts.recipient, farm(db, accounts.recipient), "outside-report", kind="individual")
+    db.commit()
+    own = report(db, accounts.farmer, "activity", farm_id=holding.id, offset=2, limit=2)
+    assert own.total_rows == own.total_records == 3 and len(own.rows) == 1
+    grouped = report(db, accounts.supervisor, "activity", offset=1, limit=1)
+    assert grouped.total_records == 3 and grouped.total_rows == 1 and grouped.rows == []
+    empty = report(db, accounts.supervisor, "activity", species="goats")
+    assert empty.total_rows == empty.total_records == 0
+    last = export_csv(db, accounts.farmer, "activity", farm_id=holding.id, offset=2, limit=2)
+    assert str(own.rows[0].record_id) in last and last.count(",acquired,") == 1
+
+
 def test_assisted_write_requires_assignment_and_consent_reference(db_session, accounts):
     db = db_session
     f = farm(db, accounts.farmer)
@@ -200,6 +217,13 @@ def test_vaccination_reminder_is_deduplicated_and_still_scoped(db_session, accou
         response = client.get(path)
         assert response.status_code == 200, response.text
         assert response.json()["items"][0]["resource_id"] == str(record.id)
+        record_url = f"/api/v1/ilms/records/{record.id}"
+        assert client.get(record_url).json()["farm_id"] == str(profile.id)
+        app.dependency_overrides[get_actor] = lambda: accounts.recipient
+        assert client.get(record_url).status_code == 404
+        app.dependency_overrides[get_actor] = lambda: accounts.extension
+        assert client.get(record_url).status_code == 404
+        app.dependency_overrides[get_actor] = lambda: owner
         animal.status = "sold"
         db.commit()
         assert client.get(path).json()["items"] == []

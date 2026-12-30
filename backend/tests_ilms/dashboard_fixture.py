@@ -69,12 +69,12 @@ def incident(db, farm_id, animal_id, reporter_id, status):
                             quantity=1, status=status, observed_at=NOW, reported_at=NOW, updated_at=NOW))
 
 
-def money(db, farm_id, actor_id, amount, settled):
-    record = IlmsFarmRecord(farm_id=farm_id, actor_id=actor_id, activity="sale", effective_on=NOW.date(),
+def money(db, farm_id, actor_id, amount, settled, direction="income"):
+    record = IlmsFarmRecord(farm_id=farm_id, actor_id=actor_id, activity="sale" if direction == "income" else "expense", effective_on=NOW.date(),
                             quantity=Decimal("1"), population_delta=0, attributes={})
     db.add(record)
     db.flush()
-    db.add(IlmsFinancialEntry(farm_id=farm_id, record_id=record.id, direction="income",
+    db.add(IlmsFinancialEntry(farm_id=farm_id, record_id=record.id, direction=direction,
                               amount=Decimal(amount), settled=Decimal(settled)))
 
 
@@ -155,6 +155,7 @@ def seed(db):
     holder = person(db, "08090000012", "farmer", "Mikang", "holder")
     outsider = person(db, "08090000013", "farmer", "Bokkos", "outsider")
     admin_id = users["admin"].id
+    # A legacy grant is not worker coverage. Worker detail and summary must agree.
     grant(db, users["extension"].id, admin_id, "manage-extension", "Riyom")
     grant(db, users["health"].id, admin_id, "review-health", "Mangu")
     grant(db, users["supervisor"].id, admin_id, "institutional-reports", "Kanke")
@@ -180,6 +181,7 @@ def seed(db):
             animal(db, holding.id, name, species, kind, status, count)
     money(db, north.id, users["farmer"].id, "1500.00", "1000.00")
     money(db, south.id, users["farmer"].id, "500.00", "500.00")
+    money(db, south.id, users["farmer"].id, "2000000.00", "1234567.89", direction="expense")
     db.add(IlmsFeedStock(farm_id=north.id, name="Bran", name_normalized="bran", unit="kg",
                          balance=Decimal("1"), reorder_level=Decimal("5")))
     subjects = {row.name: row for row in db.scalars(select(IlmsAnimal)).all()}
@@ -236,6 +238,7 @@ def seed(db):
     assignment(db, holder_id, coordinator_id, "Wase", admin_id)
     for worker, district, status in (
         (extension_id, "Jos East", "submitted"), (extension_id, "Riyom", "assigned"),
+        (extension_id, "Jos East", "closed"), (coordinator_id, "Langtang North", "closed"),
         (extension_id, "Mangu", "submitted"), (extension_id, "Jos East", "resolved"),
         (coordinator_id, "Langtang North", "submitted"), (coordinator_id, "Langtang South", "assigned"),
         (coordinator_id, "Langtang South", "resolved"), (coordinator_id, "Wase", "submitted"),
@@ -321,6 +324,15 @@ def assert_summary(db, role, seeded, body):
         assert metrics["messages"]["detail"] == "Unread messages, not notifications"
     assert body["period"] == "Current records and every recorded amount. Not limited to today."
     assert "today's" not in body["period"].lower()
+    for item in body["attention"]:
+        if role in {"extension", "coordinator"}:
+            assert item["href"] == "/workspace/support#request-" + item["id"]
+        elif role in {"farmer", "security"} and item["title"] == "Livestock security report":
+            assert item["href"] == "/workspace/tracking#incident-" + item["id"]
+            assert " WAT · Ref " + item["id"][:8] in item["detail"]
+            assert item["priority"]
+        elif role in {"health", "farmer"} and item["id"] != "feed":
+            assert item["href"] == "/workspace/health#case-" + item["id"]
     ids = seeded["ids"]
 
     def count(statement, **params):
@@ -337,6 +349,11 @@ def assert_summary(db, role, seeded, body):
             SELECT coalesce(sum(e.settled), 0) FROM ilms_financial_entries e
             JOIN ilms_farms f ON f.id = e.farm_id
             WHERE f.owner_id = :owner AND f.active AND f.farm_type = 'livestock' AND e.direction = 'income'
+        """, owner=owner)
+        paid = one(db, """
+            SELECT coalesce(sum(e.settled), 0) FROM ilms_financial_entries e
+            JOIN ilms_farms f ON f.id = e.farm_id
+            WHERE f.owner_id = :owner AND f.active AND f.farm_type = 'livestock' AND e.direction = 'expense'
         """, owner=owner)
         outstanding = one(db, """
             SELECT coalesce(sum(e.amount - e.settled), 0) FROM ilms_financial_entries e
@@ -368,6 +385,8 @@ def assert_summary(db, role, seeded, body):
         assert (head, cases, devices, incidents, messages, notices) == (10, 1, 2, 2, 2, 5)
         assert metrics["livestock"]["value"] == str(head)
         assert metrics["income"]["value"] == naira(income) == "₦1,500.00"
+        assert metrics["expense"]["value"] == naira(paid) == "₦1,234,567.89"
+        assert metrics["difference"]["value"] == naira(income - paid) == "-₦1,233,067.89"
         assert metrics["outstanding"]["value"] == naira(outstanding) == "₦500.00"
         assert metrics["illness"]["value"] == "1"
         assert metrics["trackers"]["value"] == "2"
@@ -413,21 +432,22 @@ def assert_summary(db, role, seeded, body):
         worker = ids["extension"]
         assignments = count("""
             SELECT count(*) FROM ilms_extension_assignments
-            WHERE worker_id = :worker AND ended_at IS NULL AND district IN ('Jos East','Riyom')
+            WHERE worker_id = :worker AND ended_at IS NULL AND district = 'Jos East'
         """, worker=worker)
         requests = count("""
             SELECT count(*) FROM ilms_support_requests
-            WHERE worker_id = :worker AND status <> 'resolved' AND district IN ('Jos East','Riyom')
+            WHERE worker_id = :worker AND status NOT IN ('resolved','closed') AND district = 'Jos East'
         """, worker=worker)
         activities = count("""
             SELECT count(*) FROM ilms_extension_activities
-            WHERE worker_id = :worker AND district IN ('Jos East','Riyom')
+            WHERE worker_id = :worker AND district = 'Jos East'
         """, worker=worker)
-        assert (assignments, requests, activities) == (2, 2, 2)
-        assert metrics["assignments"]["value"] == "2"
-        assert metrics["requests"]["value"] == "2"
-        assert metrics["activities"]["value"] == "2"
-        assert "Jos East" in body["scope"] and "Riyom" in body["scope"] and "Mangu" not in body["scope"]
+        assert (assignments, requests, activities) == (1, 1, 1)
+        assert metrics["assignments"]["value"] == str(assignments)
+        assert metrics["requests"]["value"] == str(requests)
+        assert metrics["activities"]["value"] == str(activities)
+        assert len(body["attention"]) == requests
+        assert "Jos East" in body["scope"] and "Riyom" not in body["scope"] and "Mangu" not in body["scope"]
         return
 
     if role == "coordinator":
@@ -437,13 +457,15 @@ def assert_summary(db, role, seeded, body):
         """)
         requests = count("""
             SELECT count(*) FROM ilms_support_requests
-            WHERE status <> 'resolved' AND district IN ('Langtang North','Langtang South')
+            WHERE status NOT IN ('resolved','closed') AND district IN ('Langtang North','Langtang South')
         """)
         activities = count("""
             SELECT count(*) FROM ilms_extension_activities
             WHERE district IN ('Langtang North','Langtang South')
         """)
         assert (assignments, requests, activities) == (2, 2, 2)
+        assert metrics["requests"]["value"] == str(requests)
+        assert len(body["attention"]) == requests
         assert "Langtang North" in body["scope"] and "Langtang South" in body["scope"] and "Wase" not in body["scope"]
         assert metrics["assignments"]["value"] == "2"
         return
@@ -551,7 +573,8 @@ def main():
             signed = request("POST", "/auth/login", {"phone": phone, "password": PASSWORD})
             body = request("GET", "/workspace/summary", token=signed["accessToken"])
             assert_summary(db, role, seeded, body)
-            report[role] = {"phone": phone, "period": body["period"], "scope": body["scope"], "metrics": body["metrics"]}
+            report[role] = {"phone": phone, "period": body["period"], "scope": body["scope"], "metrics": body["metrics"],
+                            "attention": body["attention"]}
         json.dump(report, sys.stdout)
 
 

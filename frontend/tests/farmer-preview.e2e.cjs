@@ -25,7 +25,6 @@ async function createFarmer(page,phone,fullName,farm){
   await page.getByLabel("Community",{exact:true}).fill("Isolated CI community");
   await page.getByRole("checkbox",{name:"Cattle",exact:true}).check();
   await submit(page,"Save farm profile");
-  await submit(page,"Create farm");
   await shown(page,page.getByRole("heading",{name:farm,exact:true}));
 }
 
@@ -69,9 +68,15 @@ test("Farmer can sign in, register an animal and read a saved record from anothe
     assert.equal(await other.getByText("Measured at first morning check",{exact:true}).count(),0);
     const browserOrigin=new URL(page.url()).origin;
     const otherOrigin=new URL(other.url()).origin;
-    const foreignFarmId=(await context.request.post(browserOrigin+"/api/farmer-preview",{
+    const retry=await context.request.post(browserOrigin+"/api/farmer-preview",{
+      headers:{Origin:browserOrigin},data:{action:"onboarding",input:{farmName:"Isolated workflow farm",lga:"Jos South",community:"Isolated CI community",species:["cattle"]}}
+    });
+    assert.equal(retry.status(),200);
+    const holdings=(await context.request.post(browserOrigin+"/api/farmer-preview",{
       headers:{Origin:browserOrigin},data:{action:"session"}
-    }).then(r=>r.json())).farms[0].id;
+    }).then(r=>r.json())).farms;
+    assert.equal(holdings.length,1);
+    const foreignFarmId=holdings[0].id;
     const denied=await stranger.request.post(otherOrigin+"/api/farmer-preview",{
       headers:{Origin:otherOrigin},data:{action:"animal",input:{farmId:foreignFarmId,idempotency_key:"fa369e63-128a-4c75-98a9-4e32d9a67077",name:"Scope check",species:"cattle",kind:"individual",count:1}}
     });

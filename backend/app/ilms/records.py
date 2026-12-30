@@ -173,17 +173,33 @@ def add_record(farm_id: UUID, data: RecordCreate, db: DB, actor: Auth):
     return r
 
 
+def visible_records(db: Session, actor: Actor):
+    """Share scope and activity restrictions between lists and reminder links."""
+    record_role(actor)
+    farms = select(IlmsFarm.id).where(farm_scope(db, actor))
+    query = select(IlmsFarmRecord).where(IlmsFarmRecord.farm_id.in_(farms))
+    if actor.role == "extension":
+        query = query.where(IlmsFarmRecord.activity.not_in(("income", "expense", "sale", "acquisition", "feed_purchase")))
+    return query
+
+
+@router.get("/records/{record_id}", response_model=RecordOut)
+def get_record(record_id: UUID, db: DB, actor: Auth):
+    record = db.scalar(visible_records(db, actor).where(IlmsFarmRecord.id == record_id))
+    if record is None:
+        raise HTTPException(404, "Record not found.")
+    return record
+
+
 @router.get("/farms/{farm_id}/records", response_model=list[RecordOut])
 def list_records(farm_id: UUID, db: DB, actor: Auth, animal_id: UUID | None = None,
                  activity: Annotated[str | None,Query(max_length=40)] = None, start: date | None = None, end: date | None = None,
                  offset: Offset = 0, limit: Limit = 50):
-    record_role(actor)
+    query = visible_records(db, actor).where(IlmsFarmRecord.farm_id == farm_id)
     farm_for_actor(db,actor,farm_id)
-    query = select(IlmsFarmRecord).where(IlmsFarmRecord.farm_id == farm_id)
     for clause in (
         IlmsFarmRecord.animal_id == animal_id if animal_id else None,
         IlmsFarmRecord.activity == activity if activity else None,
-        IlmsFarmRecord.activity.not_in(("income","expense","sale","acquisition","feed_purchase")) if actor.role=="extension" else None,
         IlmsFarmRecord.effective_on >= start if start else None,
         IlmsFarmRecord.effective_on <= end if end else None,
     ):

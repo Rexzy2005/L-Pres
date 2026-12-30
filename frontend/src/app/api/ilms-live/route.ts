@@ -22,6 +22,28 @@ const errors:Record<number,string>={400:"Check the request and try again.",401:"
   403:"This action is not available to your account.",404:"No matching resource was found.",409:"The record changed or is already in that state.",
   413:"Choose a file under 4 MB.",415:"This file type is not supported.",422:"Check the fields and try again.",
   429:"Too many attempts. Try again shortly.",503:"This service isn’t available right now. Try again shortly."};
+// Disclose only fixed, reviewed field guidance. Never reflect raw input, tracebacks,
+// validation objects, credentials or arbitrary upstream detail to the browser.
+const guidance=new Map<string,string>([
+  ["The symptom onset may not be in the future","Approximate onset must be in the past. Check the date and local time."],
+  ["Affected count exceeds the currently registered livestock","Number affected is greater than the registered size of this animal or group."],
+  ["Value error, Mortality cannot exceed the affected count","Number of deaths cannot exceed number affected."],
+  ["Provide a case note or decision reason","Enter notes explaining the action before saving."],
+  ["Select a worker or an approved veterinary referral","Choose an extension worker or an approved veterinarian for this referral."],
+  ["Select an active account with the appropriate local assignment","Choose an active participant assigned to this area."],
+  ["Select a farmer in the specified local government area","Choose a farmer registered in the selected local government area."],
+  ["Schedule the activity for a future date","Choose a future date and time for the activity."],
+  ["Check farm details. Use at most 120 characters for the farm name and 100 for the community.","Use at most 120 characters for the farm name and 100 for the community."],
+]);
+async function failure(result:Response){
+  if(result.status===422){
+    const body=await result.json().catch(()=>null);
+    const detail=Array.isArray(body?.detail)?body.detail[0]?.msg:body?.detail;
+    const hint=typeof detail==="string"?guidance.get(detail):undefined;
+    if(hint)return NextResponse.json({error:hint},{status:422,headers});
+  }
+  return error(result.status);
+}
 function error(status:number,clear=false){
   const response=NextResponse.json({error:errors[status]||errors[503]},{status:errors[status]?status:503,headers});
   if(clear){response.cookies.set(acces,"",c(0));response.cookies.set(refres,"",c(0));}
@@ -81,7 +103,7 @@ export async function POST(request:NextRequest){
     const publicRequest=publicAuth.has(method+" "+pathname);
     if(!publicRequest&&!session)return error(401);
     const result=await ask(normalized,method,publicRequest?undefined:session,method==="GET"||method==="DELETE"?undefined:data);
-    if(!result.ok)return error(result.status);
+    if(!result.ok)return await failure(result);
     if(tokenIssuers.has(pathname))return storeTokens(issued.parse(await result.json()));
     if(pathname.endsWith("/download")||pathname.endsWith("/export")){
       const format=pathname.endsWith("/export")?"text/csv; charset=utf-8":"application/octet-stream";
