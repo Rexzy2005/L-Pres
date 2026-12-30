@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Boxes, Leaf, PackageOpen, RefreshCw, Sprout, Tractor, Wheat } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Boxes, Camera, Leaf, PackageOpen, RefreshCw, Sprout, Tractor, Wheat } from "lucide-react";
 import { catalogue, formattedPrice, formattedQuantity, groups, kindSchema, lastPage, listingContext, marketplaceUrl, splitTitle, type MarketParams } from "./_catalogue";
 import { CatalogueView } from "./catalogue-view";
-import { CategoryArt } from "./category-art";
+import { CategoryPhoto } from "./category-photo";
 import { MarketShell } from "./market-shell";
 import { RequestListing } from "./request-listing";
 
@@ -65,12 +65,12 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
               return (
                 <li key={item.id}>
                   <article>
-                    <div className="market-art">
-                      <CategoryArt kind={item.resource} />
-                      {demo && <span className="market-demo">Demo</span>}
-                    </div>
+                    <figure className="market-photo">
+                      <CategoryPhoto kind={item.resource} />
+                      <figcaption><Camera size={15} aria-hidden />Category photo</figcaption>
+                    </figure>
                     <div className="market-info">
-                      <p className="site-label">{group.label}</p>
+                      <p className="site-label">{group.label}{demo && <span className="market-demo">Demo</span>}</p>
                       <h3><Link prefetch={false} href={marketplaceUrl(kind, page, item.id)}>{title}<ArrowUpRight size={20} aria-hidden /></Link></h3>
                       <p>{formattedQuantity(item)}</p>
                     </div>
@@ -92,7 +92,7 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
       </CatalogueView>
       <aside className="market-guidance site-wrap" aria-labelledby="buying-help">
         <div><Leaf size={23} aria-hidden /><h2 id="buying-help">Making a request</h2></div>
-        <p>Browse without an account. Sign in to review a request before sending it. Images illustrate categories, not the goods on offer.</p>
+        <p>Browse without an account. Sign in to review a request before sending it. Category photos are examples, not photos of the items for sale.</p>
         <Link className="site-link" href="/#who-it-is-for">Check eligibility <ArrowRight size={17} aria-hidden /></Link>
       </aside>
     </MarketShell>

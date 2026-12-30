@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, PackageOpen } from "lucide-react";
 import { formattedPrice, formattedQuantity, groups, listingContext, loadProduct, marketplaceUrl, splitTitle, type MarketParams } from "../_catalogue";
-import { CategoryArt } from "../category-art";
+import { CategoryPhoto } from "../category-photo";
 import { MarketShell } from "../market-shell";
 import { RequestListing } from "../request-listing";
 
@@ -24,8 +24,8 @@ export default async function ListingPage({ params, searchParams }: { params: { 
         {item && group && name ? (
           <article>
             <figure>
-              <CategoryArt kind={item.resource} priority />
-              <figcaption>Category illustration, not a seller photo.</figcaption>
+              <CategoryPhoto kind={item.resource} priority />
+              <figcaption>Category photo, not a seller photo.</figcaption>
             </figure>
             <div>
               <p className="site-label">{group.label}{name.demo && <span className="market-demo">Demo</span>}</p>
