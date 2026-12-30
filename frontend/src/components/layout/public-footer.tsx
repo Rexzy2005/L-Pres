@@ -24,6 +24,7 @@ export function PublicFooter() {
           <h2 className="font-sans font-semibold text-[#244a35]">Get started</h2>
           <Link href="/register" className="inline-flex min-h-11 items-center hover:underline">Create a farmer account</Link>
           <Link href="/login" className="inline-flex min-h-11 items-center hover:underline">Sign in</Link>
+          <Link href="/support" className="inline-flex min-h-11 items-center hover:underline">Account support</Link>
           <a href="https://lpresnigeria.gov.ng/" className="inline-flex min-h-11 items-center hover:underline">L-PRES Nigeria website</a>
         </nav>
       </div>
