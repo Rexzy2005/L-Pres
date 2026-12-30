@@ -77,6 +77,7 @@ jobs:
           done
           cd frontend
           node --test tests/ilms-dashboard.e2e.cjs tests/ilms-live.e2e.cjs
+          node --test tests/ilms-handoffs.e2e.cjs
       - name: Upload dashboard screenshots
         if: always()
         uses: actions/upload-artifact@v4
