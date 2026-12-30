@@ -61,22 +61,34 @@ def test_health_case_is_scoped_and_only_a_reviewed_vet_verifies(client, db_sessi
         assert case.json()["clinical_status"] == "not_evaluated"
         assert case.json()["risk_flags"][0]["code"] == "reporter_priority"
         url = f"{ROOT}/health/cases/{case_id}"
+        filters = {"farmer_id": str(farmer.user_id), "district": farmer.district}
         as_actor(outsider)
         assert client.get(url).status_code == 404
+        assert client.get(f"{ROOT}/health/cases", params=filters).json()["items"] == []
         as_actor(officer)
+        assert client.get(f"{ROOT}/health/cases", params=filters).json()["items"][0]["id"] == case_id
+        assert client.get(f"{ROOT}/health/cases", params={**filters, "district": "Wase"}).json()["items"] == []
         assert client.post(url + "/actions", json={"action": "review"}).status_code == 200
         assert client.post(url + "/actions", json={"action": "verify", "note": "Reviewed"}).status_code == 403
         vet = client.post(f"{ROOT}/health/veterinary-directory", json={"user_id": str(officer.user_id),
             "district": officer.district, "name": "CI veterinarian", "practice": "CI practice",
             "credential_reference": "CI private evidence", "public_contact": "CI office contact"})
         assert vet.status_code == 201, vet.text
+        choices = f"{ROOT}/extension/participants"
+        params = {"district": officer.district, "kind": "vet", "search": "CI veterinarian"}
+        assert client.get(choices, params=params).json()["items"] == []
         assert client.post(f"{ROOT}/health/veterinary-directory/{vet.json()['id']}/review",
                            json={"decision": "approved", "reason": "Source reviewed"}).status_code == 403
         as_actor(supervisor)
         approved = client.post(f"{ROOT}/health/veterinary-directory/{vet.json()['id']}/review",
                                json={"decision": "approved", "reason": "Source reviewed"})
         assert approved.status_code == 200, approved.text
+        assert client.get(choices, params=params).status_code == 403
+        officers = client.get(choices, params={**params, "kind": "health", "search": "Test health"}).json()
+        assert str(officer.user_id) in {item["id"] for item in officers["items"]}
         as_actor(officer)
+        assert client.get(choices, params=params).json() == {"items": [
+            {"id": vet.json()["id"], "name": "CI veterinarian", "district": officer.district}], "has_more": False}
         verified = client.post(url + "/actions", json={"action": "verify", "note": "Reviewed by licensed officer"})
         assert verified.status_code == 200, verified.text
         assert verified.json()["clinical_status"] == "professionally_verified"
@@ -146,6 +158,17 @@ def test_extension_assignment_and_visit_remain_tenant_scoped(client, db_session)
         assert client.post(request + "/actions", json={"action": "assign",
                                                        "worker_id": str(worker.user_id)}).status_code == 200
         as_actor(worker)
+        assignments = f"{ROOT}/extension/assignments"
+        requests = f"{ROOT}/extension/requests"
+        filters = {"farmer_id": str(farmer.user_id), "district": worker.district}
+        page = client.get(assignments, params={"search": "FARMER"}).json()
+        assert page["has_more"] is False
+        assert page["items"][0]["farmer_name"] == "Test farmer"
+        assert page["items"][0]["worker_name"] == "Test extension"
+        assert client.get(assignments, params={"search": "extension"}).json()["items"] == []
+        assert client.get(requests, params=filters).json()["items"][0]["id"] == draft.json()["id"]
+        assert client.get(requests, params={**filters, "district": "Bassa"}).json()["items"] == []
+        assert client.get(requests, params={**filters, "farmer_id": str(uuid4())}).json()["items"] == []
         assert client.post(request + "/actions", json={"action": "start"}).status_code == 200
         visit = client.post(f"{ROOT}/extension/activities", json={"district": worker.district,
                             "farmer_id": str(farmer.user_id), "support_id": draft.json()["id"],
@@ -154,8 +177,55 @@ def test_extension_assignment_and_visit_remain_tenant_scoped(client, db_session)
         action = f"{ROOT}/extension/activities/{visit.json()['id']}/actions"
         assert client.post(action, json={"action": "complete", "outcome": "Supported record setup"}).status_code == 200
         as_actor(unassigned_worker)
+        assert client.get(assignments, params={"search": "farmer"}).json()["items"] == []
+        assert client.get(requests, params=filters).json()["items"] == []
+        assert client.get(f"{ROOT}/extension/activities").json()["items"] == []
         assert client.post(action, json={"action": "cancel", "outcome": "Not authorized"}).status_code == 404
         as_actor(farmer)
         assert client.get(f"{ROOT}/extension/activities").json()["items"][0]["status"] == "completed"
+    finally:
+        app.dependency_overrides.pop(get_actor, None)
+
+
+def test_participant_choices_follow_assignment_eligibility_and_district_permissions(client, db_session):
+    coordinator = account(db_session, "coordinator")
+    officer = account(db_session, "health")
+    worker = account(db_session, "extension")
+    crop = account(db_session, "crop")
+    remote = account(db_session, "farmer", "Jos North")
+    outsider = account(db_session, "farmer", "Jos North")
+    suspended = account(db_session, "farmer")
+    incomplete = account(db_session, "crop")
+    prefix = str(uuid4())
+    for index, person in enumerate((crop, remote, outsider, suspended, incomplete, worker)):
+        db_session.get(User, person.user_id).full_name = f"{prefix} Choice {index}"
+    db_session.get(User, suspended.user_id).status = AccountStatus.SUSPENDED
+    db_session.get(Profile, incomplete.user_id).onboarding_complete = False
+    for person, active in ((remote, True), (remote, True), (outsider, False)):
+        db_session.add(IlmsFarm(owner_id=person.user_id, name=f"Farm {uuid4()}", district=coordinator.district,
+                                community="Bukuru", farm_type="livestock", preferences={}, active=active))
+    db_session.commit()
+    url = f"{ROOT}/extension/participants"
+    params = {"district": coordinator.district, "kind": "farmer", "search": prefix.upper(), "limit": 1}
+    try:
+        as_actor(coordinator)
+        for index, person in enumerate((crop, remote)):
+            page = client.get(url, params={**params, "offset": index}).json()
+            assert page == {"items": [{"id": str(person.user_id), "name": f"{prefix} Choice {index}",
+                                       "district": coordinator.district}], "has_more": index == 0}
+        assert client.get(url, params={**params, "search": prefix + "%"}).json()["items"] == []
+        assert client.get(url, params={**params, "district": "Jos North"}).status_code == 403
+        assert client.get(url, params={**params, "kind": "health"}).status_code == 403
+        for invalid in ({"kind": "admin"}, {"offset": -1}, {"limit": 101}, {"district": "unknown"}):
+            assert client.get(url, params={**params, **invalid}).status_code == 422
+        assert client.post(f"{ROOT}/extension/assignments", json={"district": coordinator.district,
+                           "farmer_id": str(incomplete.user_id), "worker_id": str(worker.user_id)}).status_code == 422
+        for actor in (coordinator, officer):
+            as_actor(actor)
+            choices = client.get(url, params={**params, "kind": "extension"}).json()
+            assert choices["items"][0]["id"] == str(worker.user_id)
+        for actor in (worker, crop, officer):
+            as_actor(actor)
+            assert client.get(url, params=params).status_code == 403
     finally:
         app.dependency_overrides.pop(get_actor, None)

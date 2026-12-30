@@ -19,6 +19,7 @@ const endpoints = [
   ["GET","/extension/activities"],
   ["GET","/extension/activities/{activity_id}"],
   ["GET","/extension/assignments"],
+  ["GET","/extension/participants"],
   ["GET","/extension/requests"],
   ["GET","/extension/requests/{request_id}"],
   ["GET","/extension/resources"],

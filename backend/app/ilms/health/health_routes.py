@@ -89,11 +89,16 @@ def submit_illness(payload: CreateReport, actor: Actor = Depends(get_actor), db:
 @router.get("/health/reports")
 @router.get("/health/cases")
 def list_cases(limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=20_000),
+               farmer_id: UUID | None = None, district: str | None = Query(None, max_length=100),
                actor: Actor = Depends(get_actor), db: Session = Depends(get_db)):
     require(actor, "farmer", "extension", "health", "supervisor")
-    rows = db.execute(select(HealthCase, IllnessReport).join(IllnessReport, IllnessReport.id == HealthCase.report_id)
-                     .where(health_scope(actor)).order_by(IllnessReport.created_at.desc(), HealthCase.id)
-                     .offset(offset).limit(limit)).all()
+    query = (select(HealthCase, IllnessReport).join(IllnessReport, IllnessReport.id == HealthCase.report_id)
+             .where(health_scope(actor)))
+    if farmer_id is not None:
+        query = query.where(IllnessReport.farmer_id == farmer_id)
+    if district is not None:
+        query = query.where(IllnessReport.district == district)
+    rows = db.execute(query.order_by(IllnessReport.created_at.desc(), HealthCase.id).offset(offset).limit(limit)).all()
     return {"items": [case_view(c, r, actor) for c, r in rows], "limit": limit, "offset": offset}
 
 
