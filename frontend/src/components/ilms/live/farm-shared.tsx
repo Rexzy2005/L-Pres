@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { live } from "@/lib/ilms-live-client";
+import { farmPages } from "./farm-pages";
 
 export type Farm = {id:string; owner_id:string; name:string; community:string; district:string; farm_type:string; active:boolean; preferences:{species?:string[]}};
 export type Species = {code:string; label:string; production_units:Record<string,string>};
 export type Animal = {id:string; farm_id:string; species:string; name:string; kind:"group"|"individual"; status:string; group_id:string|null; unidentified_count:number; attributes:Record<string,string>};
-export type FarmRecord = {id:string; activity:string; animal_id:string|null; actor_id:string; effective_on:string; follow_up_on:string|null; quantity:string; unit:string|null; note:string|null; population_delta:number};
+export type FarmRecord = {id:string; farm_id:string; activity:string; animal_id:string|null; actor_id:string; effective_on:string; follow_up_on:string|null; quantity:string; unit:string|null; note:string|null; population_delta:number};
 export type Stock = {id:string; name:string; unit:string; balance:string; reorder_level:string};
 export type Ledger = {id:string; record_id:string; direction:string; amount:string; settled:string; outstanding:string; payment_status:string};
 export type Transfer = {id:string; source_farm_id:string; target_farm_id:string; animal_id:string; received_animal_id:string|null; quantity:number; status:string; created_at:string};
@@ -28,14 +29,21 @@ export const err=(e:unknown)=>e instanceof Error?e.message:"The server could not
 export function query(path:string,params:Record<string,string|number|undefined>){
  const search=new URLSearchParams();Object.entries(params).forEach(([k,v])=>{if(v!==undefined&&v!=="")search.set(k,String(v))});return path+(search.size?"?"+search:"");
 }
-export function useResource<T>(path:string|null,revision:number){
+function readPage<T>(path:string){return live<T>(path)}
+function readAll<T extends {id:string}>(path:string,cancelled:()=>boolean){
+ return farmPages<T>(path,url=>live<T[]>(url),cancelled);
+}
+export function useFarmChoices<T extends {id:string}>(path:string|null,revision:number){
+ return useResource<T[]>(path,revision,readAll<T>);
+}
+export function useResource<T>(path:string|null,revision:number,read:(url:string,cancelled:()=>boolean)=>Promise<T> = readPage){
  const [result,setResult]=useState<{key:string; path:string; data?:T;error?:string}|null>(null);
  useEffect(()=>{if(!path)return;const key=path+":"+revision;let active=true;
-  live<T>(path).then(data=>{if(active)setResult({key,path,data})},e=>{if(active)setResult({key,path,error:err(e)})});
+  read(path,()=>!active).then(data=>{if(active)setResult({key,path,data})},e=>{if(active)setResult({key,path,error:err(e)})});
   return ()=>{active=false};
- },[path,revision]);
+ },[path,revision,read]);
  const key=path+":"+revision;
- return {data:result?.path===path?result.data:undefined,error:result?.key===key?result.error:undefined,loading:!!path&&result?.path!==path};
+ return {refreshing:!!path&&result?.path===path&&result.key!==key,data:result?.path===path?result.data:undefined,error:result?.key===key?result.error:undefined,loading:!!path&&result?.path!==path};
 }
 export function Field({label,children}:{label:string;children:ReactNode}){return <label className="grid min-w-0 gap-1.5 text-sm font-medium text-stone-800">{label}{children}</label>}
 export function Box({title,children,aside}:{title:string;children:ReactNode;aside?:ReactNode}){return <section className={card}><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold tracking-tight">{title}</h2>{aside}</div>{children}</section>}

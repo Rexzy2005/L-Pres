@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { farmPages } from "@/components/ilms/live/farm-pages";
 import { farmerApiBase, farmerPreviewEnabled } from "@/lib/farmer-preview-config";
 
 export const dynamic = "force-dynamic";
@@ -138,22 +139,27 @@ export async function POST(request:NextRequest) {
     if (command.action==="session" && !access && !refresh) return reply({session:null});
     const me=identity.parse(await authenticated("/auth/me"));
     if(me.role!=="livestock-farmer") throw new Upstream(403);
-    if(command.action==="onboarding") return reply({session:identity.parse(await authenticated("/profile/onboarding","PUT",command.input))});
+    if(command.action==="onboarding") return reply({session:identity.parse(await authenticated("/profile/onboarding","PUT",{...command.input,provisionFirstFarm:true}))});
+    const allRows=(path:string)=>farmPages<{id:string;active?:boolean;farm_type?:string}>(path,async url=>
+      z.array(z.object({id:uuid,active:z.boolean().optional(),farm_type:z.string().optional()}).passthrough()).parse(await authenticated(url)),()=>request.signal.aborted);
     if(command.action==="session") {
-      const farms=me.onboardingComplete?await authenticated("/farms?limit=50"):[];
+      const farms=me.onboardingComplete?await allRows("/farms"):[];
       return reply({session:me,farms});
     }
     if(!me.onboardingComplete) throw new Upstream(403);
     if(command.action==="create-farm"){
       if(!me.farmName||!me.lga||!me.community) throw new Upstream(422);
-      const farms=z.array(z.object({id:uuid,active:z.boolean(),farm_type:z.string()})).parse(await authenticated("/farms?limit=50"));
-      if(farms.some(f=>f.active&&f.farm_type==="livestock")) throw new Upstream(409);
-      return reply({farm:await authenticated("/farms","POST",{name:me.farmName,district:me.lga,
-        community:me.community,species:me.species})});
+      if((await allRows("/farms")).some(f=>f.farm_type==="livestock")) throw new Upstream(409);
+      // Legacy profiles may predate automatic registration. Reuse the locked setup operation.
+      await authenticated("/profile/onboarding","PUT",{farmName:me.farmName,lga:me.lga,
+        community:me.community,species:me.species,provisionFirstFarm:true});
+      const active=(await allRows("/farms")).filter(f=>f.active&&f.farm_type==="livestock");
+      if(active.length!==1) throw new Upstream(409);
+      return reply({farm:active[0]});
     }
     if(command.action==="farm"){
       const {farmId,offset=0}=command.input;
-      const animals=await authenticated(`/animals?farm_id=${farmId}&limit=50&status=active`);
+      const animals=await allRows(`/animals?farm_id=${farmId}&status=active`);
       const records=await authenticated(`/farms/${farmId}/records?limit=25&offset=${offset}`);
       return reply({animals,records});
     }

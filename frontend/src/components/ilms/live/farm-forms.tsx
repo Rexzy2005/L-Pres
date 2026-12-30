@@ -5,7 +5,7 @@ import {live} from "@/lib/ilms-live-client";
 import {Select} from "../select";
 import { Box,Field,SaveForm,input,opt,text,optional,today,human, type Animal,type Farm,type Species,type Stock } from "./farm-shared";
 
-export const animalOptions=(animals:Animal[])=>animals.filter(a=>a.status==="active").map(a=>opt(a.name+" · "+human(a.species)+(a.kind==="group"?" (group)":""),a.id));
+export const animalOptions=(animals:Animal[])=>animals.filter(a=>a.status==="active").map(a=>opt(a.name+" · "+human(a.species)+(a.kind==="group"?" (group)":"")+" · "+a.id.slice(0,8),a.id));
 const inventory=["group_movement","inventory_correction","birth","mortality","acquisition","sale"];
 const feed=["feeding","feed_purchase","feed_stock_opening","feed_stock_loss"];
 const health=["illness","vaccination","treatment","recovery"];
@@ -14,13 +14,16 @@ const animalRequired=[...inventory,...health,"weight","breeding","production"];
 const activityLabels={feeding:"Feed usage",feed_purchase:"Feed purchase",feed_stock_opening:"Opening feed stock",feed_stock_loss:"Feed stock loss",production:"Production",weight:"Weight observation",illness:"Illness observation",vaccination:"Vaccination",treatment:"Treatment",recovery:"Recovery",breeding:"Breeding",birth:"Birth",mortality:"Mortality",acquisition:"Acquisition",sale:"Completed sale",group_movement:"Move to group",inventory_correction:"Correct group count",expense:"Expense",income:"Income"};
 export const activityOptions=Object.entries(activityLabels).map(([k,v])=>opt(v,k));
 
-export function FarmProfileForm({farm,species, district,refresh}:{farm?:Farm;species:Species[];district?:string;refresh:()=>void}){
+export function FarmProfileForm({farm,species, district,refresh}:{farm?:Farm;species:Species[];district?:string;refresh:(created?:Farm)=>void}){
  const initial=farm?.preferences.species??[];
  return <Box title={farm?"Farm details":"Register a farm"}><SaveForm label={farm?"Update farm":"Register farm"} onSave={async values=>{
   const payload={name:text(values,"name"),community:text(values,"community"),species:values.getAll("species").map(String)};
-  if(farm)await live("/farms/"+farm.id,{method:"PATCH",data:payload});
-  else await live("/farms",{method:"POST",data:{...payload,district:text(values,"district")}});
-  refresh();
+  if(farm){
+   await live("/farms/"+farm.id,{method:"PATCH",data:payload});
+   refresh();
+  }else{
+   refresh(await live<Farm>("/farms",{method:"POST",data:{...payload,district:text(values,"district")}}));
+  }
  }}>
  <Field label="Farm name"><input name="name" className={input} required maxLength={120} defaultValue={farm?.name}/></Field>
  <Field label="Community"><input name="community" className={input} required maxLength={100} defaultValue={farm?.community}/></Field>

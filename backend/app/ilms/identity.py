@@ -7,7 +7,7 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
@@ -22,7 +22,9 @@ from app.ilms.access import (
 from app.ilms.identity_delivery import RecoveryDelivery, get_recovery_delivery
 from app.ilms.identity_models import AuthSession, AuthThrottle, AuditEvent, Invitation, Profile, Recovery, ScopeGrant
 from app.ilms.pitch_boundary import PITCH_ACCOUNTS, lock_pitch_district
-from app.ilms.records_models import IlmsSpecies
+from app.ilms.records_contracts import FarmCreate
+from app.ilms.records_models import IlmsFarm, IlmsSpecies
+from app.ilms.records_service import create_farm
 from app.models.user import User
 from app.shared.enums import AccountStatus, UserRole
 
@@ -81,6 +83,7 @@ class Onboard(Body):
     language: Literal["English"] = "English"
     species: list[str] = Field(default_factory=list, max_length=10)
     activate_livestock: bool = Field(default=False, alias="activateLivestock")
+    provision_first_farm: bool = Field(default=False, alias="provisionFirstFarm", strict=True)
 
 
 class NameChange(Body):
@@ -442,6 +445,19 @@ def onboarding(body: Onboard, actor: Actor = Depends(get_actor), db: Session = D
         raise HTTPException(422, "Enter a community and choose supported livestock species.")
     if livestock and (not farm_name or not species):
         raise HTTPException(422, "Livestock farmers must specify a farm name and at least one species.")
+    if livestock and body.provision_first_farm:
+        # The account lock serializes setup retries. A profile is not a farm ID:
+        # even renamed or inactive holdings must not be replaced or overwritten.
+        existing = db.scalar(select(IlmsFarm.id).where(
+            IlmsFarm.owner_id == user.id, IlmsFarm.farm_type == "livestock",
+        ).limit(1))
+        if existing is None:
+            try:
+                holding = FarmCreate(name=farm_name, district=district, community=community, species=species)
+            except ValidationError as exc:
+                raise HTTPException(422, "Check farm details. Use at most 120 characters for the farm name and 100 for the community.") from exc
+            # Use the validated role and district being activated, never client-supplied ownership.
+            create_farm(db, Actor(user.id, "farmer", district), holding)
     if profile.district != district or profile.farm_name != (farm_name if livestock else None):
         profile.verified_at = profile.verification_reference = None
     profile.role = "farmer" if livestock else "crop"
@@ -661,6 +677,11 @@ def verify_farmer(account_id: UUID, body: Verification, actor: Actor = Depends(g
     profile.verified_at = utcnow()
     profile.verification_reference = reference
     audit(db, actor, "identity.farmer_verified", "account", account_id)
+    if not actor.can("manage-accounts", profile.district):
+        # Verification authority is not a grant to read phone or profile details.
+        result = {"id": account_id, "verifiedAt": profile.verified_at}
+        db.commit()
+        return result
     db.commit()
     return view_profile(user, profile)
 

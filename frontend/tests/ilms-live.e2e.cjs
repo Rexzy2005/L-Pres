@@ -16,6 +16,24 @@ async function api(page,path,method="GET",data){
     return {status:r.status,body:r.status===204?null:await r.json()};
   },{path,method,data});
 }
+test("farm choices retain the filter beyond 200 and reject incomplete lists",async()=>{
+  const {farmPages}=await import("../src/components/ilms/live/farm-pages.ts");
+  const rows=Array.from({length:201},(_,index)=>({id:String(index)}));
+  const paths=[];
+  const choices=await farmPages("/animals?status=active",async path=>{
+    paths.push(path);
+    const params=new URL(path,site).searchParams;
+    const start=Number(params.get("offset"));
+    return rows.slice(start,start+Number(params.get("limit")));
+  });
+  assert.deepEqual(choices,rows);
+  assert.deepEqual(paths,["/animals?status=active&limit=200&offset=0","/animals?status=active&limit=200&offset=200"]);
+  await assert.rejects(farmPages("/farms",async()=>rows.slice(0,200)),/list changed/);
+  await assert.rejects(farmPages("/farms",async path=>{
+    if(path.includes("offset=200")) throw new Error("unavailable");
+    return rows.slice(0,200);
+  }),/unavailable/);
+});
 async function signIn(page,phone){
   await page.goto(site+"/login");
   await fill(page,"Phone number",phone);await fill(page,"Password",password);
@@ -27,6 +45,8 @@ async function register(page,phone,crop=false){
   await fill(page,"Phone number",phone);await fill(page,"Password (at least 8 characters)",password);
   await page.getByRole("checkbox",{name:"I have read the privacy notice."}).check();
   await click(page,"Continue");await page.waitForURL("**/onboarding");
+  await visible(page.getByText("Current language: English",{exact:true}));
+  assert.equal(await page.getByRole("combobox",{name:"Preferred language"}).count(),0);
   if(!crop) await fill(page,"Farm name","Pilot CI holding");
   await select(page,"Local government area","Jos South");
   await fill(page,"Community","CI community");
@@ -41,18 +61,15 @@ test("live workspace preserves records across browser contexts without reading s
     await context.addInitScript(()=>{localStorage.setItem("lpres.ilms.workspace.v1","INVALID_REVIEW_ONLY");localStorage.setItem("lpres.ilms.accounts.v1","INVALID_REVIEW_ONLY")});
     const farmer=await context.newPage();
     await register(farmer,"08002347181");
-    await farmer.goto(site+"/workspace/livestock");
-    const farmForm=farmer.getByRole("button",{name:"Register farm",exact:true});
-    await visible(farmForm);
-    await fill(farmer,"Farm name","Pilot CI holding");
-    await fill(farmer,"Community","CI community");
-    await farmer.getByRole("checkbox",{name:"Cattle",exact:true}).check();
-    await farmForm.click();
-    await click(farmer,"Register livestock");
+    await farmer.goto(site+"/workspace/livestock#register");
+    await visible(farmer.getByRole("heading",{name:"Register livestock",exact:true}));
+    assert.equal(await farmer.getByRole("button",{name:"Register farm",exact:true}).count(),0);
+    assert.equal((await api(farmer,"/farms")).body.length,1);
     await fill(farmer,"Name","Persistent CI cow");await select(farmer,"Species","Cattle");
     await fill(farmer,"Identifier (optional)","CI-EAR-TAG-FULL");await click(farmer,"Register livestock");
     await visible(farmer.getByText("Persistent CI cow",{exact:true}));
-    await farmer.goto(site+"/workspace/records");
+    await farmer.goto(site+"/workspace/records#add-record");
+    await visible(farmer.locator('#add-record [role="combobox"]:focus'));
     await select(farmer,"Activity","Weight observation");
     await select(farmer,"Animal or group",/Persistent CI cow/);
     await fill(farmer,"Weight (kg)","231.5");await fill(farmer,"Notes","Saved through the real ILMS workspace");
@@ -71,6 +88,19 @@ test("live workspace preserves records across browser contexts without reading s
     await newBrowser.goto(site+"/dashboard");await newBrowser.waitForURL("**/workspace");
     const farms=await api(farmer,"/farms");assert.equal(farms.status,200);assert.equal(farms.body.length,1);
     const foreignId=farms.body[0].id;
+    const records=await api(farmer,`/farms/${foreignId}/records?activity=weight`);
+    assert.equal(records.status,200);
+    const recordId=records.body[0].id;
+    const additional=await api(farmer,"/farms","POST",{name:"Another CI holding",district:"Jos South",community:"CI community"});
+    assert.equal(additional.status,201);
+    await newBrowser.goto(site+"/workspace/records");
+    await visible(newBrowser.getByText("Choose a livestock farm to continue.",{exact:true}));
+    assert.equal(await newBrowser.getByRole("button",{name:"Save farm record",exact:true}).count(),0);
+    await newBrowser.goto(site+"/workspace/records#record-"+recordId);
+    await visible(newBrowser.locator("#record-"+recordId).getByText("Saved through the real ILMS workspace",{exact:true}));
+    await select(newBrowser,"Current farm",/Another CI holding/);
+    await visible(newBrowser.getByText("No activity is recorded for these filters.",{exact:true}));
+    assert.equal(await newBrowser.locator("#record-"+recordId).count(),0);
     const crop=await (await browser.newContext()).newPage();
     await register(crop,"08002347182",true);
     await crop.goto(site+"/workspace/exchange");
