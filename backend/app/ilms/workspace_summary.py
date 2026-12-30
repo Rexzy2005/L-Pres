@@ -40,6 +40,7 @@ class Attention(BaseModel):
     title: str
     detail: str
     href: str
+    priority: bool = False
 
 
 class Summary(BaseModel):
@@ -124,21 +125,50 @@ def headcount(db: Session, farms):
     return int(value or 0), [f"{label} {int(count)}" for label, count in labels if int(count)]
 
 
+def preview(db: Session, statement, limit=5):
+    # Count before LIMIT, without fetching the entire authorized queue into Python.
+    rows = db.execute(statement.add_columns(func.count().over().label("queue_total")).limit(limit)).all()
+    return (rows[0].queue_total if rows else 0), rows
+
+
+def open_cases(db: Session, condition, limit=5):
+    priority = case((IllnessReport.urgency == "critical", 0), (IllnessReport.urgency == "urgent", 1), else_=2)
+    return preview(db, select(
+        HealthCase.id, IllnessReport.symptoms, HealthCase.status, IllnessReport.district, IllnessReport.urgency
+    ).join(IllnessReport, IllnessReport.id == HealthCase.report_id).where(
+        HealthCase.status != "resolved", condition
+    ).order_by(priority, IllnessReport.created_at.desc(), HealthCase.id), limit)
+
+
+def case_alert(row, district=False):
+    area = f"{row.district} · " if district else ""
+    return Attention(
+        id=str(row.id), title=row.symptoms[:120], href=f"/workspace/health#case-{row.id}",
+        detail=f"{area}Illness report · {row.status.replace('_', ' ')} · Reported as {row.urgency}",
+        priority=row.urgency in {"critical", "urgent"},
+    )
+
+
+def incident_alert(row):
+    return Attention(id=str(row.id), title="Livestock security report", detail=row.status.replace("_", " "),
+                     href=f"/workspace/tracking#incident-{row.id}", priority=True)
+
+
 def farmer_summary(db: Session, actor: Actor) -> Summary:
     farms = livestock_farms(db, actor)
     farm_count = int(db.scalar(select(func.count()).select_from(farms.subquery())) or 0)
     head, species = headcount(db, farms)
-    income = db.scalar(select(func.coalesce(func.sum(IlmsFinancialEntry.settled), 0)).where(
-        IlmsFinancialEntry.farm_id.in_(farms), IlmsFinancialEntry.direction == "income"))
-    outstanding = db.scalar(select(func.coalesce(func.sum(IlmsFinancialEntry.amount - IlmsFinancialEntry.settled), 0)).where(
-        IlmsFinancialEntry.farm_id.in_(farms), IlmsFinancialEntry.direction == "income"))
-    cases = db.execute(select(HealthCase.id, IllnessReport.symptoms, HealthCase.status).join(
-        IllnessReport, IllnessReport.id == HealthCase.report_id
-    ).where(IllnessReport.farmer_id == actor.user_id, HealthCase.status != "resolved").order_by(IllnessReport.created_at.desc())).all()
+    entry = IlmsFinancialEntry
+    income, outstanding, paid = db.execute(select(
+        func.coalesce(func.sum(entry.settled).filter(entry.direction == "income"), 0),
+        func.coalesce(func.sum(entry.amount - entry.settled).filter(entry.direction == "income"), 0),
+        func.coalesce(func.sum(entry.settled).filter(entry.direction == "expense"), 0),
+    ).where(entry.farm_id.in_(farms))).one()
+    cases_total, cases = open_cases(db, IllnessReport.farmer_id == actor.user_id, 4)
     devices = int(db.scalar(select(func.count()).select_from(TrackerDevice).where(TrackerDevice.farm_id.in_(farms))) or 0)
-    incidents = db.execute(select(SecurityIncident.id, SecurityIncident.status).where(
+    incidents_total, incidents = preview(db, select(SecurityIncident.id, SecurityIncident.status).where(
         SecurityIncident.farm_id.in_(farms), SecurityIncident.status.in_(OPEN_INCIDENTS)
-    ).order_by(SecurityIncident.reported_at.desc())).all()
+    ).order_by(SecurityIncident.reported_at.desc(), SecurityIncident.id), 3)
     low_stock = int(db.scalar(select(func.count()).select_from(IlmsFeedStock).where(
         IlmsFeedStock.farm_id.in_(farms), IlmsFeedStock.balance <= IlmsFeedStock.reorder_level)) or 0)
     scope = "No active livestock farm is registered on this account." if farm_count == 0 else (
@@ -147,18 +177,21 @@ def farmer_summary(db: Session, actor: Actor) -> Summary:
     attention = []
     if low_stock:
         attention.append(Attention(id="feed", title="Feed stock is low", detail=f"{low_stock} stock line{'s' if low_stock != 1 else ''} at or below the reorder level", href="/workspace/records"))
-    attention.extend(Attention(id=str(row.id), title=row.symptoms[:120], detail=row.status.replace("_", " "), href="/workspace/health") for row in cases[:4])
-    attention.extend(Attention(id=str(row.id), title="Livestock security report", detail=row.status.replace("_", " "), href="/workspace/tracking") for row in incidents[:3])
+    attention.extend(case_alert(row) for row in cases)
+    attention.extend(incident_alert(row) for row in incidents)
+    attention.sort(key=lambda item: not item.priority)
     return Summary(
         scope=scope + " Headcount counts an active individual once and a group by its unidentified animals.",
         period=PERIOD,
         metrics=[
-            metric("livestock", "Livestock", head, " · ".join(species[:3]) or "Active animals and groups", "/workspace/livestock"),
+            metric("livestock", "Livestock", head, " · ".join(species) or "Active animals and groups", "/workspace/livestock"),
             metric("income", "Recorded income", naira(income), "Received amounts on these farms, not a bank balance", "/workspace/finance"),
+            metric("expense", "Expenses paid", naira(paid), "Payments recorded on these farms", "/workspace/finance"),
+            metric("difference", "Difference", naira(income - paid), "Received less paid, not profit", "/workspace/finance"),
             metric("outstanding", "Outstanding", naira(outstanding), "Recorded income that is not yet received", "/workspace/finance"),
-            metric("illness", "Illness reports", len(cases), "Open reports on this account", "/workspace/health"),
+            metric("illness", "Illness reports", cases_total, "Open reports on this account", "/workspace/health"),
             metric("trackers", "Trackers", devices, "Devices on every active livestock farm", "/workspace/tracking"),
-            metric("incidents", "Security reports", len(incidents), "Open reports on every active livestock farm", "/workspace/tracking"),
+            metric("incidents", "Security reports", incidents_total, "Open reports on every active livestock farm", "/workspace/tracking"),
             message_metric(db, actor),
         ],
         attention=attention,
@@ -182,12 +215,12 @@ def trade_summary(db: Session, actor: Actor) -> Summary:
         listings.c.offered > listings.c.reserved + listings.c.completed,
     ]
     listing_count = int(db.scalar(select(func.count()).select_from(listings).where(*listing_filter)) or 0)
-    waiting = db.execute(select(engagements.c.id, engagements.c.status, listings.c.title).join(
+    waiting_total, waiting = preview(db, select(engagements.c.id, engagements.c.status, listings.c.title).join(
         listings, listings.c.id == engagements.c.listing_id
     ).where(
         engagements.c.status.in_(("requested", "accepted")),
         (listings.c.owner_id == actor.user_id) | (engagements.c.requester_id == actor.user_id),
-    ).order_by(engagements.c.created_at.desc())).all()
+    ).order_by(engagements.c.created_at.desc(), engagements.c.id))
     href = "/workspace/exchange" if own else "/workspace/market"
     return Summary(
         scope="Your own listings and exchange requests." if own else "Eligible livestock listings and your organisation's requests.",
@@ -195,10 +228,10 @@ def trade_summary(db: Session, actor: Actor) -> Summary:
         metrics=[
             metric("listings", "Your listings" if own else "Eligible livestock", listing_count,
                    "Active listings you published" if own else "Livestock currently offered to approved partners", href),
-            metric("requests", "Requests", len(waiting), "Requested or accepted, across the full list", href),
+            metric("requests", "Requests", waiting_total, "Requested or accepted, across the full list", href),
             message_metric(db, actor),
         ],
-        attention=[Attention(id=str(row.id), title=row.title, detail=row.status, href=href) for row in waiting[:5]],
+        attention=[Attention(id=str(row.id), title=row.title, detail=row.status, href=href) for row in waiting],
         clear="No exchange requests are waiting.",
     )
 
@@ -220,10 +253,10 @@ def extension_summary(db: Session, actor: Actor) -> Summary:
         ExtensionAssignment.worker_id == actor.user_id, ExtensionAssignment.ended_at.is_(None),
         zone(ExtensionAssignment.district),
     )) or 0)
-    requests = db.execute(select(SupportRequest.id, SupportRequest.category, SupportRequest.status).where(
+    requests_total, requests = preview(db, select(SupportRequest.id, SupportRequest.category, SupportRequest.status).where(
         SupportRequest.worker_id == actor.user_id, SupportRequest.status != "resolved",
         zone(SupportRequest.district),
-    ).order_by(SupportRequest.created_at.desc())).all()
+    ).order_by(SupportRequest.created_at.desc(), SupportRequest.id))
     activities = int(db.scalar(select(func.count()).select_from(ExtensionActivity).where(
         ExtensionActivity.worker_id == actor.user_id, zone(ExtensionActivity.district)
     )) or 0)
@@ -232,11 +265,11 @@ def extension_summary(db: Session, actor: Actor) -> Summary:
         period=PERIOD,
         metrics=[
             metric("assignments", "Assigned farmers", assignments, "Active assignments in this scope", "/workspace/support"),
-            metric("requests", "Open requests", len(requests), "Support that is not resolved", "/workspace/support"),
+            metric("requests", "Open requests", requests_total, "Support that is not resolved", "/workspace/support"),
             metric("activities", "Field activities", activities, "Visits and follow-up recorded in this scope", "/workspace/field-activity"),
             message_metric(db, actor),
         ],
-        attention=[Attention(id=str(row.id), title=row.category.replace("_", " "), detail=row.status.replace("_", " "), href="/workspace/support") for row in requests[:5]],
+        attention=[Attention(id=str(row.id), title=row.category.replace("_", " "), detail=row.status.replace("_", " "), href=f"/workspace/support#request-{row.id}") for row in requests],
         clear="No assigned requests are waiting.",
     )
 
@@ -246,9 +279,9 @@ def coordinator_summary(db: Session, actor: Actor) -> Summary:
     zone = ExtensionAssignment.district.in_(districts) if districts else ExtensionAssignment.id.is_(None)
     assignments = int(db.scalar(select(func.count()).select_from(ExtensionAssignment).where(
         ExtensionAssignment.ended_at.is_(None), zone)) or 0)
-    requests = db.execute(select(SupportRequest.id, SupportRequest.category, SupportRequest.status, SupportRequest.district).where(
+    requests_total, requests = preview(db, select(SupportRequest.id, SupportRequest.category, SupportRequest.status, SupportRequest.district).where(
         SupportRequest.status != "resolved", SupportRequest.district.in_(districts) if districts else SupportRequest.id.is_(None)
-    ).order_by(SupportRequest.created_at.desc())).all()
+    ).order_by(SupportRequest.created_at.desc(), SupportRequest.id))
     activities = int(db.scalar(select(func.count()).select_from(ExtensionActivity).where(
         ExtensionActivity.district.in_(districts) if districts else ExtensionActivity.id.is_(None))) or 0)
     return Summary(
@@ -256,21 +289,18 @@ def coordinator_summary(db: Session, actor: Actor) -> Summary:
         period=PERIOD,
         metrics=[
             metric("assignments", "Assigned farmers", assignments, "Active assignments in every authorized area", "/workspace/support"),
-            metric("requests", "Open requests", len(requests), "Unresolved support in every authorized area", "/workspace/support"),
+            metric("requests", "Open requests", requests_total, "Unresolved support in every authorized area", "/workspace/support"),
             metric("activities", "Field activities", activities, "Recorded across every authorized area", "/workspace/field-activity"),
             message_metric(db, actor),
         ],
-        attention=[Attention(id=str(row.id), title=row.category.replace("_", " "), detail=f"{row.district} · {row.status.replace('_', ' ')}", href="/workspace/support") for row in requests[:5]],
+        attention=[Attention(id=str(row.id), title=row.category.replace("_", " "), detail=f"{row.district} · {row.status.replace('_', ' ')}", href=f"/workspace/support#request-{row.id}") for row in requests],
         clear="No support requests are waiting in the authorized areas.",
     )
 
 
 def health_summary(db: Session, actor: Actor) -> Summary:
     districts = area_districts(actor, "health")
-    cases = db.execute(select(HealthCase.id, IllnessReport.symptoms, HealthCase.status, IllnessReport.district).join(
-        IllnessReport, IllnessReport.id == HealthCase.report_id
-    ).where(HealthCase.status != "resolved", IllnessReport.district.in_(districts) if districts else IllnessReport.id.is_(None)
-    ).order_by(IllnessReport.created_at.desc())).all()
+    cases_total, cases = open_cases(db, IllnessReport.district.in_(districts))
     advisories = int(db.scalar(select(func.count()).select_from(DiseaseAdvisory).where(
         DiseaseAdvisory.status == "published", DiseaseAdvisory.expires_at > datetime.now(timezone.utc),
         DiseaseAdvisory.district.in_(districts) if districts else DiseaseAdvisory.id.is_(None)
@@ -279,11 +309,11 @@ def health_summary(db: Session, actor: Actor) -> Summary:
         scope="Illness reports and warnings in " + named(districts) + ".",
         period=PERIOD,
         metrics=[
-            metric("illness", "Open reports", len(cases), "Not resolved, in every authorized area", "/workspace/health"),
+            metric("illness", "Open reports", cases_total, "Not resolved, in every authorized area", "/workspace/health"),
             metric("warnings", "Published warnings", advisories, "Warnings recorded in every authorized area", "/workspace/advisories"),
             message_metric(db, actor),
         ],
-        attention=[Attention(id=str(row.id), title=row.symptoms[:120], detail=f"{row.district} · {row.status.replace('_', ' ')}", href="/workspace/health") for row in cases[:5]],
+        attention=[case_alert(row, district=True) for row in cases],
         clear="No unresolved illness reports are in the authorized areas.",
     )
 
@@ -333,18 +363,18 @@ def security_summary(db: Session, actor: Actor) -> Summary:
     farms = select(IlmsFarm.id).where(IlmsFarm.id.in_(granted), IlmsFarm.district.in_(districts)) if districts else select(IlmsFarm.id).where(IlmsFarm.id.is_(None))
     farm_count = int(db.scalar(select(func.count()).select_from(farms.subquery())) or 0)
     devices = int(db.scalar(select(func.count()).select_from(TrackerDevice).where(TrackerDevice.farm_id.in_(farms))) or 0)
-    incidents = db.execute(select(SecurityIncident.id, SecurityIncident.status).where(
+    incidents_total, incidents = preview(db, select(SecurityIncident.id, SecurityIncident.status).where(
         SecurityIncident.farm_id.in_(farms), SecurityIncident.status.in_(OPEN_INCIDENTS)
-    ).order_by(SecurityIncident.reported_at.desc())).all()
+    ).order_by(SecurityIncident.reported_at.desc(), SecurityIncident.id))
     return Summary(
         scope=f"Security figures cover {farm_count} assigned farm{'s' if farm_count != 1 else ''} in {named(districts)}. Farms without an assignment are excluded.",
         period=PERIOD,
         metrics=[
             metric("trackers", "Assigned trackers", devices, "Devices on every farm assigned to you", "/workspace/tracking"),
-            metric("incidents", "Open reports", len(incidents), "Open reports on every assigned farm", "/workspace/tracking"),
+            metric("incidents", "Open reports", incidents_total, "Open reports on every assigned farm", "/workspace/tracking"),
             message_metric(db, actor),
         ],
-        attention=[Attention(id=str(row.id), title="Livestock security report", detail=row.status.replace("_", " "), href="/workspace/tracking") for row in incidents[:5]],
+        attention=[incident_alert(row) for row in incidents],
         clear="No open security reports are on the assigned farms.",
     )
 

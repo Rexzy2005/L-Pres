@@ -1,89 +1,103 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  AlertTriangle, Bell, ClipboardList, MapPin, MessageSquare, Stethoscope, Store, Tractor, Wallet,
+  AlertTriangle, ArrowRight, Bell, ClipboardList, MapPin, MessageSquare, Stethoscope, Store, Tractor, Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { live } from "@/lib/ilms-live-client";
 
 type Action = { href: string; label: string; icon: LucideIcon };
 type Metric = { key: string; label: string; value: string; detail: string; href: string; available: boolean };
-type Attention = { id: string; title: string; detail: string; href: string };
+type Attention = { priority: boolean; id: string; title: string; detail: string; href: string };
 type Summary = { scope: string; period: string; metrics: Metric[]; attention: Attention[]; clear: string };
 
 const icons: Record<string, LucideIcon> = {
-  livestock: Tractor, income: Wallet, outstanding: Wallet, illness: Stethoscope, trackers: MapPin,
+  livestock: Tractor, expense: Wallet, difference: Wallet, income: Wallet, outstanding: Wallet, illness: Stethoscope, trackers: MapPin,
   incidents: AlertTriangle, messages: MessageSquare, listings: Store, requests: ClipboardList,
   assignments: Tractor, activities: MapPin, warnings: Bell, farms: Tractor, entries: ClipboardList,
   accounts: ClipboardList, organisations: Store,
 };
 
 export function OperationalOverview({ actorId, actions }: { actorId: string; actions: Action[] }) {
+  return <Dashboard key={actorId} actions={actions} />;
+}
+
+function Dashboard({ actions }: { actions: Action[] }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      setSummary(await live<Summary>("/workspace/summary"));
-    } catch (cause) {
-      setSummary(null);
-      setError(cause instanceof Error ? cause.message : "The workspace figures could not be loaded.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  useEffect(() => {
+    let active = true;
+    // Skip a discarded mount and never apply a previous account's response.
+    queueMicrotask(async () => {
+      if (!active) return;
+      try {
+        const data = await live<Summary>("/workspace/summary");
+        if (active) setSummary(data);
+      } catch (cause) {
+        if (active) setError((cause instanceof Error && cause.message) || "Could not load your records.");
+      }
+    });
+    return () => { active = false; };
+  }, [attempt]);
 
-  useEffect(() => { void load(); }, [load, actorId]);
-
-  return <div className="ilms-stack" data-dashboard={error ? "error" : loading ? "loading" : "ready"}>
-    <section className="ilms-card">
-      <header className="ilms-cardhead">
-        <h2>Your records</h2>
-        <p>{summary?.period || "Figures are loaded from your authorized records."}</p>
-      </header>
-      {loading && <p role="status" className="ilms-empty">Loading your records…</p>}
-      {error && <div className="ilms-feedback error" role="alert"><p>{error}</p><button type="button" className="ilms-secondary" onClick={() => void load()}>Try again</button></div>}
-      {!loading && !error && summary && <>
-        <p className="ilms-muted">{summary.scope}</p>
-        <div className="ilms-metrics">
-          {summary.metrics.map(item => {
-            const Icon = icons[item.key] || ClipboardList;
-            return <Link key={item.key} href={item.href} data-metric={item.key}>
-              <Icon size={18} aria-hidden />
-              <strong>{item.available ? item.value : "Unavailable"}</strong>
-              <span>{item.label}</span>
-              <small>{item.detail}</small>
-            </Link>;
-          })}
-        </div>
-      </>}
-    </section>
-
-    <section className="ilms-card">
-      <header className="ilms-cardhead"><h2>Quick actions</h2></header>
-      <div className="ilms-actions">
-        {actions.map(action => {
-          const Icon = action.icon;
-          return <Link key={action.href} href={action.href}><Icon size={16} aria-hidden />{action.label}</Link>;
-        })}
+  const money = summary?.metrics.filter(item => item.href === "/workspace/finance") ?? [];
+  const counts = summary?.metrics.filter(item => item.href !== "/workspace/finance") ?? [];
+  const firstAnimal = counts.some(item => item.key === "livestock" && item.available && item.value === "0")
+    && actions.some(action => action.href === "/workspace/livestock#register");
+  const alerts = summary?.attention ?? [];
+  const visible = Math.max(2, alerts.filter(item => item.priority).length);
+  return <div className="ilms-stack overview" data-dashboard={error ? "error" : summary ? "ready" : "loading"}>
+    {!!actions.length && <section aria-labelledby="overview-actions">
+      <h2 id="overview-actions">Quick actions</h2>
+      {firstAnimal && <p>No active livestock yet. Choose Add animal to register an individual or a group.</p>}
+      <div className="overview-actions">
+        {actions.map(({ href, label, icon: Icon }) =>
+          <Link key={href} href={href}><Icon size={19} aria-hidden />{label}</Link>)}
       </div>
-    </section>
-
-    <section className="ilms-card">
-      <header className="ilms-cardhead"><h2>Needs attention</h2></header>
-      {loading && <p role="status" className="ilms-empty">Checking items that need attention…</p>}
-      {error && <p role="alert" className="ilms-feedback error">Attention items were not loaded. The figures above are not available either.</p>}
-      {!loading && !error && summary && summary.attention.length === 0 && <p className="ilms-empty">{summary.clear}</p>}
-      {!loading && !error && summary && summary.attention.length > 0 && <ul className="ilms-list">
-        {summary.attention.map(item => <li key={item.id} className="ilms-entry">
-          <Link href={item.href}><strong>{item.title}</strong><span>{item.detail}</span></Link>
-        </li>)}
-      </ul>}
-    </section>
+    </section>}
+    {!summary && !error && <p role="status" className="ilms-empty">Checking records and alerts…</p>}
+    {error && <div className="ilms-feedback error" role="alert">
+      <strong>Records and alerts unavailable</strong><p>{error}</p>
+      <button type="button" className="ilms-secondary" onClick={() => { setError(""); setAttempt(n => n + 1); }}>Try again</button>
+    </div>}
+    {summary && <>
+      {alerts.length > 0 && <section className="overview-alerts">
+        <h2><AlertTriangle size={19} aria-hidden />Needs attention</h2>
+        <AttentionList items={alerts.slice(0, visible)} />
+        {alerts.length > visible && <details><summary>More items ({alerts.length - visible})</summary>
+          <AttentionList items={alerts.slice(visible)} />
+        </details>}
+      </section>}
+      <section className="ilms-card">
+        <header><h2>Your records</h2><p>{summary.scope}</p><p>{summary.period}</p></header>
+        {!alerts.length && summary.clear && <p className="ilms-empty">{summary.clear}</p>}
+        {!!counts.length && <div className="overview-counts">{counts.map(item => <Figure key={item.key} item={item} />)}</div>}
+        {!!money.length && <div>
+          <h3>Farm finances · All time</h3>
+          <div className="overview-money">{money.map(item => <Figure key={item.key} item={item} />)}</div>
+        </div>}
+      </section>
+    </>}
   </div>;
+}
+
+function AttentionList({ items }: { items: Attention[] }) {
+  return <ul>{items.map(item => <li key={item.id}>
+    <Link href={item.href}><span><strong>{item.title}</strong><small>{item.detail}</small></span><ArrowRight size={18} aria-hidden /></Link>
+  </li>)}</ul>;
+}
+
+function Figure({ item }: { item: Metric }) {
+  const Icon = icons[item.key] || ClipboardList;
+  const body = <>
+    <span><Icon size={17} aria-hidden />{item.label}</span>
+    <strong>{item.available ? item.value : "Unavailable"}</strong>
+    <small>{item.detail}</small>
+  </>;
+  return item.available ? <Link data-metric={item.key} href={item.href}>{body}</Link>
+    : <div data-metric={item.key}>{body}</div>;
 }
