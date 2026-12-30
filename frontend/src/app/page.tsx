@@ -31,7 +31,7 @@ export default function HomePage() {
   return (
     <div className="public-site landing-page">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-white focus:p-3">Skip to content</a>
-      <PublicHeader />
+      <PublicHeader overPhoto />
       <main id="main-content" tabIndex={-1}>
         <LivestockHero />
         <section id="features" className="field-tools" aria-labelledby="features-title">

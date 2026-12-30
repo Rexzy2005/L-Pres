@@ -1,35 +1,3 @@
-.field-hero {
-  display: grid;
-  grid-template-columns: minmax(0, .97fr) minmax(0, 1.03fr);
-  align-items: center;
-  gap: clamp(1.75rem, 4vw, 4.5rem);
-  padding-block: clamp(1.5rem, 3vw, 3rem) clamp(3.5rem, 6vw, 6.5rem);
-}
-.field-copy h1 {
-  margin: .3em 0 .23em;
-  font-size: clamp(3.55rem, 6.73vw, 6.25rem);
-  line-height: .99;
-  letter-spacing: -.055em;
-}
-.field-copy em { color: #507142; }
-.field-copy-intro {
-  max-width: 38ch;
-  font-size: clamp(1.18rem, 1.6vw, 1.4rem);
-  line-height: 1.48;
-  color: var(--copy);
-  text-wrap: pretty;
-}
-.field-actions { display: flex; align-items: center; gap: .5rem clamp(1rem, 2.3vw, 2.5rem); flex-wrap: wrap; margin-top: 2rem; }
-.field-actions .site-button { min-height: 56px; padding-inline: 1.65rem; }
-.field-scene {
-  position: relative;
-  background: #e9d3a4;
-  aspect-ratio: 1.04;
-  overflow: hidden;
-  border-radius: 48% 48% 5% 5% / 45% 45% 5% 5%;
-}
-.field-scene img { object-fit: cover; object-position: right center; }
-
 .landing-page main h2 {
   font-size: clamp(2.5rem, 4vw, 3.9rem);
   letter-spacing: -.047em;
@@ -74,33 +42,15 @@
 .field-role-options .site-link { margin-top: .4rem; }
 
 @media (max-width: 63.99rem) {
-  .field-actions .site-button { padding-inline: 1rem; }
-  .field-actions a { font-size: .98rem; gap: .35rem; }
   .field-tools ul { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
 @media (max-width: 54rem) {
-  .field-hero { grid-template-columns: minmax(0, 1fr); gap: 2rem; padding-block: 2.25rem 3.5rem; }
-  .field-copy { text-align: center; }
-  .field-copy-intro { margin-inline: auto; max-width: 44ch; text-wrap: balance; }
-  .field-copy h1 { font-size: clamp(2.9rem, 12.9vw, 5rem); }
-  .field-copy .site-label, .field-actions { justify-content: center; }
-  .field-actions { margin-top: 1.35rem; gap: .6rem 1.25rem; }
-  .field-actions .site-button { min-height: 50px; }
-  .field-scene { aspect-ratio: 1.85; border-radius: 48% 48% 1.5rem 1.5rem / 42% 42% 1.5rem 1.5rem; }
-  .field-scene img { object-position: 97% 41%; }
   .field-roles .site-wrap { grid-template-columns: minmax(0, 1fr); gap: 2.2rem; }
   .field-visit { aspect-ratio: 2.1; }
   .field-visit img { object-position: 95% 21%; transform: scale(1.2); transform-origin: 95% 23%; }
   .field-market a span { font-size: 1.3rem; }
 }
 @media (max-width: 40rem) {
-  .field-hero { padding-block: 2rem 2.75rem; gap: 1.7rem; }
-  .field-copy .site-label { font-size: .68rem; }
-  .field-copy-intro { font-size: 1.1rem; max-width: 33ch; }
-  .field-actions { gap: .45rem .9rem; }
-  .field-actions a { font-size: .93rem; }
-  .field-scene { aspect-ratio: 1.12; }
-  .field-scene img { object-position: right center; }
   .field-tools ul { grid-template-columns: minmax(0, 1fr); }
   .field-tools li p { margin-top: .3rem; font-size: 1rem; }
   .field-tools svg { width: 22px; }
@@ -114,11 +64,4 @@
   .field-role-options details { padding-inline: 1rem; }
   .field-role-options p, .field-roles h2 + p { font-size: 1.0625rem; }
   .field-role-options summary { font-size: 1.32rem; }
-}
-@media (max-width: 23.5rem) {
-  .field-copy h1 { font-size: 12.7vw; }
-  .field-actions .site-button { padding-inline: .8rem; }
-  .field-actions .site-button svg { display: none; }
-  .field-actions a { font-size: .875rem; gap: .25rem; }
-  .field-actions { column-gap: .45rem; }
 }

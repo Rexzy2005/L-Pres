@@ -13,7 +13,10 @@ const links = [
   ["About", "/about"],
 ];
 
-export function PublicHeader({ currentPage = "home" }: { currentPage?: "home" | "marketplace" | "about" | "support" }) {
+export function PublicHeader({ currentPage = "home", overPhoto = false }: {
+  currentPage?: "home" | "marketplace" | "about" | "support";
+  overPhoto?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const nav = useRef<HTMLElement>(null);
@@ -58,7 +61,7 @@ export function PublicHeader({ currentPage = "home" }: { currentPage?: "home" | 
   ));
 
   return (
-    <header className="landing-header">
+    <header className="landing-header" data-photo={overPhoto}>
       <nav ref={nav} className="site-wrap" aria-label="Main navigation">
         <div className="landing-header__bar">
           <Link className="landing-header__brand" href="/" aria-label="L-PRES ILMS home" onClick={closeMenu}>
