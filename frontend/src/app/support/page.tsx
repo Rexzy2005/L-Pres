@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { PublicHeader } from "@/components/layout/public-header";
+import { PublicFooter } from "@/components/layout/public-footer";
 
 export const metadata = { title: "Account support | L-PRES ILMS" };
 
@@ -8,7 +10,9 @@ const heading = "mb-1 text-lg font-semibold text-[#244b35]";
 export default function SupportPage() {
   const phone = process.env.ILMS_SUPPORT_PHONE;
   return (
-    <main className="mx-auto grid max-w-2xl gap-6 px-5 py-8 leading-7 text-[#405341] sm:py-12">
+    <div className="public-site">
+      <PublicHeader currentPage="support" />
+      <main className="mx-auto grid max-w-2xl gap-6 px-5 py-8 leading-7 text-[#405341] sm:py-12">
       <header>
         <p className="text-sm font-semibold">L-PRES ILMS</p>
         <h1 className="mt-2 text-3xl font-semibold text-[#244b35]">Account support</h1>
@@ -35,6 +39,8 @@ export default function SupportPage() {
         <p>Never share your password or verification code. This page does not submit a request.</p>
       </section>
       <Link className={link} href="/login">Back to sign in</Link>
-    </main>
+      </main>
+      <PublicFooter />
+    </div>
   );
 }

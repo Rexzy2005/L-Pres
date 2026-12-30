@@ -19,7 +19,7 @@ const purpose = [
 
 export default function AboutPage() {
   return (
-    <div className="min-h-screen bg-[#fbfbf8] text-[#20291f]">
+    <div className="public-site">
       <PublicHeader currentPage="about" />
       <main>
         <section className="bg-[#edf1e7] px-5 py-14 sm:px-8 sm:py-20">
@@ -39,9 +39,9 @@ export default function AboutPage() {
                 Explore the features <ArrowRight size={16} aria-hidden="true" />
               </Link>
             </div>
-            <ul>
+            <ul className="grid gap-3">
               {purpose.map(({ title, detail }) => (
-                <li key={title} className="py-4 shadow-[0_-1px_0_#e0e6dc]">
+                <li key={title} className="rounded-2xl bg-white p-6">
                   <h3 className="font-sans font-semibold text-[#1c3d28]">{title}</h3>
                   <p className="mt-1 max-w-prose text-sm leading-6 text-[#465747]">{detail}</p>
                 </li>

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 280" width="480" height="280">
+  <title>New leaves in enriched soil</title>
+  <rect width="480" height="280" fill="#c9d9b2"/>
+  <circle cx="117" cy="86" r="53" fill="#f5edc3"/>
+  <path fill="#a9c093" d="M0 153Q81 95 172 128L249 147Q337 80 480 115V280H0Z"/>
+  <path fill="#88a478" d="M0 157Q88 132 221 181Q373 103 480 145V280H0Z"/>
+  <path fill="#63845a" d="M0 175Q80 128 236 207Q406 163 480 187V280H0Z"/>
+  <path fill="#b6bd6c" d="M0 204Q201 170 480 240V280H0Z"/>
+  <path fill="#395c42" d="M0 235Q100 203 253 255Q401 201 480 204V280H0Z"/>
+  <g transform="rotate(27 314 160)">
+    <path fill="#995331" d="M305 73H323V209H305Z"/>
+    <path fill="#173e30" fill-rule="evenodd" d="M274 29Q274 20 283 20H345Q354 20 354 29V46Q354 76 322 88H306Q274 76 274 46ZM289 36V45Q289 63 314 74Q339 63 339 45V36Z"/>
+    <path fill="#1e4739" d="M296 163H332V181L355 189V227Q314 272 273 227V189L296 181Z"/>
+    <path fill="#386452" d="M314 177L324 228Q313 239 304 228Z"/>
+  </g>
+  <path fill="#23563d" d="M223 220Q230 132 189 99Q230 116 231 169Q232 112 263 85Q235 127 238 221Z"/>
+  <path fill="#3f7847" d="M221 140Q167 151 141 82Q213 70 221 140Z"/>
+  <path fill="#265a3d" d="M141 82Q209 80 221 140Q193 100 141 82Z"/>
+  <path fill="#174a34" d="M240 116Q224 39 298 31Q300 97 240 116Z"/>
+  <path fill="#63943e" d="M240 116Q264 69 298 31Q300 97 240 116Z"/>
+  <path fill="#944d2b" d="M64 280Q100 214 154 208Q221 159 291 205Q354 198 412 280Z"/>
+  <path fill="#6a3927" d="M27 280Q103 224 148 243Q203 187 253 218Q335 213 425 280Z"/>
+  <path fill="#442e22" d="M122 280Q178 239 236 246Q294 219 366 280Z"/>
+  <g fill="#d49657"><ellipse cx="188" cy="216" rx="9" ry="4"/><ellipse cx="254" cy="203" rx="7" ry="4"/><ellipse cx="127" cy="239" rx="6" ry="3"/><ellipse cx="291" cy="235" rx="6" ry="3"/><ellipse cx="236" cy="258" rx="8" ry="4"/></g>
+</svg>
