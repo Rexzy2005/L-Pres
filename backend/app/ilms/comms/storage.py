@@ -61,17 +61,26 @@ class NeonObjectStorage:
         self.client.delete_object(Bucket=self.bucket,Key=key)
 
 
-@lru_cache(maxsize=1)
-def get_storage() -> ObjectStorage:
+def storage_configuration() -> dict[str, str]:
     if os.environ.get("ILMS_STORAGE_PROVIDER") != "neon":
         raise HTTPException(503,"Private file storage is not configured")
     names=("ENDPOINT","REGION","BUCKET","ACCESS_KEY_ID","SECRET_ACCESS_KEY")
     values={n:os.environ.get("NEON_STORAGE_"+n,"").strip() for n in names}
-    parsed = urlsplit(values["ENDPOINT"])
-    if (not all(values.values()) or parsed.scheme!="https" or not parsed.hostname
+    try:
+        parsed = urlsplit(values["ENDPOINT"])
+        port = parsed.port
+    except ValueError:
+        raise HTTPException(503,"Private file storage configuration is incomplete") from None
+    if (not all(values.values()) or port == 0 or parsed.scheme!="https" or not parsed.hostname
         or not parsed.hostname.endswith(".neon.tech") or parsed.username or parsed.password
         or parsed.query or parsed.fragment or parsed.path not in ("","/")):
         raise HTTPException(503,"Private file storage configuration is incomplete")
+    return values
+
+
+@lru_cache(maxsize=1)
+def get_storage() -> ObjectStorage:
+    values = storage_configuration()
     from boto3 import client
     from botocore.config import Config
     s3=client("s3", endpoint_url=values["ENDPOINT"], region_name=values["REGION"],
