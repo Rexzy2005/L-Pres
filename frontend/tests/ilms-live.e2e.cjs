@@ -106,23 +106,42 @@ test("live workspace preserves records across browser contexts without reading s
     await register(crop,"08002347182",true);
     await crop.goto(site+"/workspace/exchange");
     await visible(crop.getByRole("heading",{name:"Resource exchange",exact:true,level:1}));
-    const listing=await api(crop,"/trade/listings","POST",{
-      title:"Isolated CI feed",resource:"feed",category:"Groundnut haulms",unit:"kg",district:"Jos South",
-      location:"Authorized CI handoff",condition:"Stored dry",quantity:"35",catalogue_visible:true
+    // Only the disposable CI database gets these listings. Exercise each category,
+    // the hidden handoff fields, explicit demo marks and both price treatments.
+    async function publish(seller, details){
+      const entry=await api(seller,"/trade/listings","POST",{
+        district:"Jos South",catalogue_visible:true,...details
+      });
+      assert.equal(entry.status,201,JSON.stringify(entry.body));
+      const published=await api(seller,"/trade/listings/"+entry.body.id+"/status","POST",{status:"active"});
+      assert.equal(published.status,200,JSON.stringify(published.body));
+      return entry;
+    }
+    const animals=await api(farmer,"/animals?farm_id="+foreignId+"&limit=200&offset=0");
+    assert.equal(animals.status,200);
+    assert.equal(animals.body.length,1);
+    await publish(farmer,{
+      title:"White Fulani cow [demo]",resource:"livestock",category:"Cattle",unit:"head",animal_id:animals.body[0].id,
+      location:"Authorized livestock handoff",condition:"Available for inspection",quantity:"1",asking_price:"480000"
     });
-    assert.equal(listing.status,201,JSON.stringify(listing.body));
-    const published=await api(crop,`/trade/listings/${listing.body.id}/status`,"POST",{status:"active"});
-    assert.equal(published.status,200,JSON.stringify(published.body));
+    const manure=await publish(farmer,{
+      title:"Composted manure [demo]",resource:"manure",category:"Composted manure",unit:"bags",
+      location:"Authorized manure handoff",condition:"Composted and bagged",quantity:"12",asking_price:"2500"
+    });
+    const listing=await publish(crop,{
+      title:"Groundnut haulms [demo]",resource:"feed",category:"Groundnut haulms",unit:"kg",
+      location:"Authorized CI handoff",condition:"Stored dry",quantity:"35"
+    });
     await farmer.goto(site+"/workspace/exchange");
-    await visible(farmer.getByText("Isolated CI feed",{exact:true}));
+    await visible(farmer.getByText("Groundnut haulms [demo]",{exact:true}));
     const guest=await (await browser.newContext({viewport:{width:390,height:844}})).newPage();
     await guest.goto(site);
     await guest.getByRole("navigation",{name:"Main navigation"}).getByRole("link",{name:"Marketplace",exact:true}).click();
     await guest.waitForURL("**/marketplace");
-    await visible(guest.getByRole("link",{name:"Isolated CI feed",exact:true}));
+    await visible(guest.getByRole("link",{name:"Groundnut haulms",exact:true}));
     assert(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"mobile marketplace should not overflow");
     assert.equal(await guest.getByText("Authorized CI handoff").count(),0);
-    const feedLink=guest.getByRole("link",{name:"Isolated CI feed",exact:true});
+    const feedLink=guest.getByRole("link",{name:"Groundnut haulms",exact:true});
     const categories=guest.getByRole("navigation",{name:"Filter listings by category"});
     const category=name=>categories.getByRole("link",{name,exact:true});
     for(const name of ["All items","Feed","Manure","Livestock"])await visible(category(name));
@@ -146,6 +165,12 @@ test("live workspace preserves records across browser contexts without reading s
       if(name)await guest.screenshot({path:__dirname+"/../test-results/dashboard/public-"+name+".png",fullPage:true,animations:"disabled"});
     };
     await checkView(true);
+    await visible(guest.getByRole("link",{name:"Composted manure",exact:true}));
+    await visible(guest.getByRole("link",{name:"White Fulani cow",exact:true}));
+    assert.equal(await guest.locator("main .market-demo").count(),3);
+    assert.doesNotMatch(await guest.locator("main").innerText(),/Authorized .*handoff|CI-EAR-TAG-FULL|Persistent CI cow/);
+    await visible(guest.getByText(/₦\s*2,500 \/ bag$/));
+    await visible(guest.getByText(/₦\s*480,000 \/ head$/));
     await publicScreen(390,844,"market-mobile");
     await publicScreen(320,844);
     await publicScreen(1440,900,"market-desktop");
@@ -154,6 +179,7 @@ test("live workspace preserves records across browser contexts without reading s
     await visible(guest.locator("main").getByText("35 kg available",{exact:true}));
     await visible(guest.locator("main").getByText("Ask for price",{exact:true}));
     await publicScreen(1440,900,"market-list");
+    await publicScreen(390,844,"market-list-mobile");
     await click(guest,"Grid view");
     await checkView(true);
     await guest.setViewportSize({width:390,height:844});
@@ -162,21 +188,25 @@ test("live workspace preserves records across browser contexts without reading s
     await guest.waitForURL(filtered);
     await visible(category("Feed").and(guest.locator('[aria-current="page"]')));
     await visible(feedLink);
+    assert.equal(await guest.locator("main .market-items li").count(),1);
+    await publicScreen(1440,900,"market-single");
+    await guest.setViewportSize({width:390,height:844});
     await feedLink.click();
     await guest.waitForURL(site+"/marketplace/"+listing.body.id+"?category=feed");
-    await visible(guest.getByRole("heading",{name:"Isolated CI feed",exact:true}));
+    await visible(guest.getByRole("heading",{name:"Groundnut haulms",exact:true}));
     assert.equal(await guest.getByText("Authorized CI handoff").count(),0);
     await publicScreen(320,844);
     await publicScreen(390,844,"item-mobile");
     await guest.getByRole("link",{name:"Back to marketplace",exact:true}).click();
     await guest.waitForURL(filtered);
     await visible(feedLink);
-    await guest.getByRole("button",{name:"Request Isolated CI feed",exact:true}).click();
+    await guest.getByRole("button",{name:"Request Groundnut haulms",exact:true}).click();
     await guest.waitForURL("**/login?marketListing="+listing.body.id);
     const access=guest.getByRole("navigation",{name:"Account access"});
     await access.getByRole("link",{name:"Create account",exact:true}).click();
     await guest.waitForURL("**/register?marketListing="+listing.body.id);
     await visible(guest.getByRole("radio",{name:/I grow crops/}));
+    await checkSiteStyles(guest);
     await access.getByRole("link",{name:"Sign in",exact:true}).click();
     await guest.waitForURL("**/login?marketListing="+listing.body.id);
     await visible(guest.getByRole("heading",{name:"Welcome back",exact:true}));
@@ -188,22 +218,16 @@ test("live workspace preserves records across browser contexts without reading s
     await click(loginForm,"Sign in");
     assert.equal((await authRequest).status(),200,"marketplace handoff must submit the actual login form");
     await guest.waitForURL("**/marketplace/"+listing.body.id+"?request=1");
-    await visible(guest.getByRole("heading",{name:"Isolated CI feed",exact:true}));
+    await visible(guest.getByRole("heading",{name:"Groundnut haulms",exact:true}));
     await guest.getByRole("link",{name:"Review and request",exact:true}).click();
     await guest.waitForURL("**/workspace/exchange?listing="+listing.body.id);
     await visible(guest.getByRole("button",{name:"Request exchange",exact:true}));
     const engagementBefore=await api(guest,"/trade/engagements?listing_id="+listing.body.id);
     assert.equal(engagementBefore.status,200);
     assert.equal(engagementBefore.body.items.length,0,"auth handoff must not create a request");
-    const manure=await api(farmer,"/trade/listings","POST",{
-      title:"Isolated CI manure",resource:"manure",category:"Composted manure",unit:"bags",district:"Jos South",
-      location:"Authorized manure handoff",condition:"Composted and bagged",quantity:"12",catalogue_visible:true
-    });
-    assert.equal(manure.status,201,JSON.stringify(manure.body));
-    assert.equal((await api(farmer,`/trade/listings/${manure.body.id}/status`,"POST",{status:"active"})).status,200);
     const newCrop=await (await browser.newContext()).newPage();
     await newCrop.goto(site+"/marketplace?category=manure");
-    await newCrop.getByRole("button",{name:"Request Isolated CI manure",exact:true}).click();
+    await newCrop.getByRole("button",{name:"Request Composted manure",exact:true}).click();
     await newCrop.waitForURL("**/login?marketListing="+manure.body.id);
     await newCrop.getByRole("navigation",{name:"Account access"}).getByRole("link",{name:"Create account",exact:true}).click();
     await newCrop.waitForURL("**/register?marketListing="+manure.body.id);
@@ -219,7 +243,7 @@ test("live workspace preserves records across browser contexts without reading s
     await fill(newCrop,"Community","CI crop community");
     await click(newCrop,"Go to workspace");
     await newCrop.waitForURL("**/marketplace/"+manure.body.id+"?request=1");
-    await visible(newCrop.getByRole("heading",{name:"Isolated CI manure",exact:true}));
+    await visible(newCrop.getByRole("heading",{name:"Composted manure",exact:true}));
     await newCrop.getByRole("link",{name:"Review and request",exact:true}).click();
     await newCrop.waitForURL("**/workspace/exchange?listing="+manure.body.id);
     await visible(newCrop.getByRole("button",{name:"Request exchange",exact:true}));

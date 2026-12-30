@@ -129,7 +129,7 @@ for(const [width,height,name] of [[1440,900,"desktop"],[390,844,"mobile"],[768,1
   try{
    const page=await b.newPage({viewport:{width,height},reducedMotion:"reduce"});
    const review=name==="desktop"||name==="mobile";
-   for(const route of ["/","/marketplace","/about","/support","/login"]){
+   for(const route of ["/","/marketplace","/about","/support","/login","/register","/invite"]){
     const response=await page.goto(new URL(route,home).href);
     assert.ok(response.ok(),route+" returned "+response.status());
     assert.equal(new URL(page.url()).pathname,route);
@@ -154,7 +154,7 @@ for(const [width,height,name] of [[1440,900,"desktop"],[390,844,"mobile"],[768,1
     }
     if(route==="/marketplace"&&review)await capture(page,"ilms-market-"+name+".png",true);
     await checkSiteStyles(page);
-    if(route!=="/login"||await page.locator(".landing-header").count())await checkMenu(page);
+    if(["/","/about","/support","/marketplace"].includes(route))await checkMenu(page);
     if(route==="/"){
      await checkFeatures(page);
      if(name==="desktop")await checkDestinations(page);
