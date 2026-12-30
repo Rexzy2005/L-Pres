@@ -82,7 +82,7 @@ export function IncidentsLive({farm,animals,farmer,deepLink}:{farm:Farm;animals:
    {loading&&<p role="status">Loading incident reports…</p>}
    {!loading&&!cases.some(i=>all||unresolved.has(i.status))&&<Empty>{all?"No incidents have been reported on this farm.":"There are no unresolved incidents on this farm."}</Empty>}
    <ol className="grid gap-2">{cases.filter(i=>all||unresolved.has(i.status)).map(i=><li key={i.id}>
-    <button type="button" aria-pressed={selected===i.id} onClick={()=>setSelected(i.id)} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-lg border border-[#d8e5db] p-3 text-left aria-pressed:bg-[#e8f2e9]">
+    <button type="button" aria-pressed={selected===i.id} onClick={()=>setSelected(i.id)} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-lg bg-[#f3f6f1] p-3 text-left aria-pressed:bg-[#cce6d3]">
      <span className="min-w-0"><strong className="block break-words text-sm">{names.get(i.animal_id)??(i.kind==="suspected_theft"?"Suspected theft":"Missing livestock")}</strong><span className="block text-xs leading-5 text-[#4e655a]">{statuses[i.status]??i.status} · {stamp(i.observed_at)}</span></span><ChevronRight size={18} className="shrink-0"/>
     </button>
    </li>)}</ol>

@@ -59,7 +59,7 @@ export default function FarmPage() {
       <section className="grid gap-4 lg:grid-cols-[1.1fr_.9fr]">
         <article className="rounded-[1.35rem] bg-white p-4 sm:p-6">
           <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#82907c]">Farm identity</p><h3 className="mt-1 font-serif text-xl font-medium text-[#29352a]">Owner and location</h3></div>
-          <dl className="mt-4 grid gap-x-6 divide-y divide-[#eef0eb] sm:grid-cols-2 sm:divide-y-0">
+          <dl className="mt-4 grid gap-x-6 gap-y-1 sm:grid-cols-2">
             <ProfileValue label="Farm owner" value={farm.ownerName} />
             <ProfileValue label="Phone number" value={farm.phone} />
             <ProfileValue label="Community" value={farm.community} />
@@ -73,7 +73,7 @@ export default function FarmPage() {
 
         <article className="rounded-[1.35rem] bg-white p-4 sm:p-6">
           <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#82907c]">Farm management</p><h3 className="mt-1 font-serif text-xl font-medium text-[#29352a]">Housing and biosecurity</h3></div>
-          <dl className="mt-4 grid grid-cols-2 gap-x-4 divide-y divide-[#eef0eb]">
+          <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1">
             <ProfileValue label="Production system" value={farm.productionSystem} />
             <ProfileValue label="Operation type" value={farm.operationType} />
             <ProfileValue label="Operating status" value={String(onboardingFarm?.operatingStatus ?? "")} />

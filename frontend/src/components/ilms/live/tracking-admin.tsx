@@ -72,14 +72,14 @@ export function TrackerAdmin({farm,devices,reload}:{farm:Farm;devices:Device[];r
        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="confirmed"/> If revoking, I understand the device credential is permanently disabled.</label>
        <div><button type="submit" className={action} disabled={busy}>Save tracker status</button></div>
       </form>
-      <details className="rounded-lg border border-[#e0e9e2] p-3">
+      <details className="rounded-lg bg-[#f3f6f1] p-3">
        <summary className="cursor-pointer text-sm font-semibold text-[#205840]">Rotate ingest credential</summary>
        <p className="my-2 text-sm text-[#50695c]">The previous credential stops working immediately. Update the approved device or gateway after rotation.</p>
        <button type="button" className={secondary} onClick={()=>void send(async()=>setCredential(await live<Issued>(pathFor(device.id,"/credential"),{method:"POST"})))} disabled={busy}><KeyRound size={16}/> Rotate credential</button>
       </details></>}
     </div>}
    </div>:<div className="mt-4"><Empty>No devices are registered to this farm.</Empty></div>}
-   {credential&&<div className="mt-4 grid gap-2 rounded-xl border border-[#c7dec9] bg-[#ecf6ef] p-4">
+   {credential&&<div className="mt-4 grid gap-2 rounded-xl bg-[#ecf6ef] p-4">
     <p className="font-semibold">One-time device credential</p><p className="text-sm text-[#4f6256]">Store securely and pass only to the approved device integrator. It cannot be retrieved again.</p>
     <p className="break-all text-xs">Device ID: {credential.id}</p><code className="select-all break-all rounded bg-white p-2">{credential.ingest_token}</code>
     <div><button type="button" className={secondary} onClick={()=>setCredential(undefined)}>Hide credential</button></div>

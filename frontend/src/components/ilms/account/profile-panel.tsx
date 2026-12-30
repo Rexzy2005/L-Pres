@@ -42,7 +42,7 @@ export function ProfilePanel({account,onChange}:{account:IlmsSession;onChange:()
       <AuthError error={error} />
       <button className={actionClass} disabled={busy}>{busy ? "Saving…" : "Save profile"}</button>
     </form>
-    {farmer && <section className="mt-8 border-t border-[#dce5d9] pt-6" aria-labelledby="farm-heading">
+    {farmer && <section className="mt-8 pt-6" aria-labelledby="farm-heading">
       <h2 id="farm-heading" className="mb-4 font-serif text-2xl">{session.role === "livestock-farmer" ? "Farm information" : "Farm location"}</h2>
       {session.role === "crop-farmer" && <button className={`mb-4 text-sm ${linkClass}`} type="button" aria-expanded={activation} onClick={() => setActivation(!activation)}>{activation ? "Keep crop farmer account" : "I also rear livestock"}</button>}
       <FarmSetupForm key={String(activation)} session={session} activateLivestock={activation} onSaved={saved => { setSession(saved); setActivation(false); setNotice("Farm information saved."); void onChange(); }} />

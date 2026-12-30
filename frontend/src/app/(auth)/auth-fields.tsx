@@ -6,7 +6,7 @@ import { useEffect, useState, type InputHTMLAttributes } from "react";
 import { afterListingAuth, listingReturn } from "@/lib/marketplace-return";
 import { getRouteSession } from "@/lib/ilms-live-auth";
 
-export const fieldClass = "min-h-12 min-w-0 w-full rounded-xl border border-[#c3cdbf] bg-white px-3.5 py-2.5 text-base text-[#20291f] placeholder:text-[#657664] focus:border-[#2d6447] focus:outline-2 focus:outline-[#2d6447] disabled:cursor-not-allowed disabled:bg-[#f4f5ef] disabled:opacity-70 read-only:bg-[#f4f5ef]";
+export const fieldClass = "min-h-12 min-w-0 w-full rounded-xl bg-[#f0f2ec] px-3.5 py-2.5 text-base text-[#20291f] placeholder:text-[#657664] focus:outline-2 focus:outline-[#2d6447] disabled:cursor-not-allowed disabled:bg-[#f4f5ef] disabled:opacity-70 read-only:bg-[#f4f5ef]";
 export const actionClass = "inline-flex min-h-11 items-center justify-center rounded-lg bg-[#244b35] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#193d2b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244b35] disabled:opacity-60";
 export const linkClass = "font-semibold text-[#285b40] underline underline-offset-4";
 export const errorMessage = (error: unknown) => error instanceof Error ? error.message : "We couldn't save this. Please try again.";

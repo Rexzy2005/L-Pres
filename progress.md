@@ -2,9 +2,17 @@
 
 Last updated: 30 December 2026 (WAT)
 
-## Public landing experience
+## Photographic homepage and marketplace
 
-[Draft PR #20](https://github.com/Rexzy2005/L-Pres/pull/20), branch `feat/ilms-landing-experience`, based on `13f1f6e`. Review only. No production changes, new packages, API contracts, personal data or schema updates.
+[Draft PR #21](https://github.com/Rexzy2005/L-Pres/pull/21) builds on `fa22347`. Following design feedback, the original six photos again fill the homepage hero. The earlier static arch and four marketplace drawings were removed. The slideshow has no counter, divider, thumbnail frames or visible border. Use the arrows, playback control or topic buttons. Reduced motion starts paused. Keyboard entry and manual selection stop playback until Play is selected.
+
+- The [site rule](docs/06-UI-UX-GUIDELINES.md#5-spacing-and-layout) applies to public, account and signed-in screens. Use spacing and tone, real photography, plain punctuation and meaningful text instead of em dash placeholders. Preserve visible keyboard focus.
+- The farm tools and role guide use field photographs. The marketplace pairs an existing herder background with [local category photos](docs/ILMS-EXCHANGE-MEDIA.md) across grid, list and detail views. Photos are labeled as examples, not seller uploads. The detail return link preserves the validated filter and page. No new inventory, API, access or schema changes.
+- [Hosted review](https://github.com/Rexzy2005/L-Pres/pull/21/checks): the public browser workflow covers automatic and manual playback, all six crops, reduced motion, menu, role and category links at four widths. The live suite uses isolated listings to check category labels, photo sources, responsive views and the existing buyer handoff. The [first photographic review](https://github.com/Rexzy2005/L-Pres/actions/runs/52814248951) and [live marketplace checks](https://github.com/Rexzy2005/L-Pres/actions/runs/52814249081) passed on `34209ff`. Screenshot inspection led to a single-row phone action layout, clearer header crops and corrected portrait alt text. Use the most recent artifacts.
+
+## Merged: previous public landing experience
+
+[PR #20](https://github.com/Rexzy2005/L-Pres/pull/20) merged as `fa22347` on 30 December 2026. The original photo set remains in #21 with revised controls and layouts. No production changes, new packages, API contracts, personal data or schema updates.
 
 - The home route uses the existing Plateau photography, crest and six stories. It adds direct story selection, a compact phone menu, a visible marketplace shortcut, accessible playback and a motion-sensitive layout.
 - Added public category links from the marketplace guide, farmer registration and invitation paths from five role descriptions, and a support link in the public footer. There is no public sign-up for staff or partner privileges.

@@ -36,7 +36,7 @@ function Results({data}: {data: Metrics}) {
       : Object.entries(data.breakdowns).map(([name, buckets]) => <section key={name}>
         <h4 className="font-semibold">{label(name)}</h4>
         {!Object.keys(buckets).length && <Notice empty="No matching records."/>}
-        <dl className="divide-y divide-[#dce7dc]">
+        <dl className="space-y-2">
           {Object.entries(buckets).sort(([a], [b]) => a.localeCompare(b)).map(([bucket, count]) =>
             <div key={bucket} className="flex justify-between gap-3 py-2 text-sm">
               <dt>{words(bucket)}</dt><dd className="font-semibold">{count.toLocaleString("en-NG")}</dd>

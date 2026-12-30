@@ -15,7 +15,7 @@ export type Option = {value:string; label:string};
 export type Submit = (data:FormData,key:string)=>Promise<void>;
 
 export const card="min-w-0 bg-white p-4 sm:p-6";
-export const input="min-h-11 min-w-0 w-full bg-[#f3f6f1] px-3 py-2.5 text-sm outline-none focus:bg-white focus:ring-2 focus:ring-[#244a35]/15";
+export const input="min-h-11 min-w-0 w-full bg-[#f3f6f1] px-3 py-2.5 text-sm focus:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-900";
 export const button="inline-flex min-h-11 items-center justify-center gap-2 bg-[#244a35] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1b3b2a] disabled:cursor-not-allowed disabled:opacity-50";
 export const secondary="inline-flex min-h-10 items-center justify-center gap-2 bg-[#e7eee5] px-3 py-2 text-sm font-semibold text-[#244a35] hover:bg-[#dce8d8] disabled:cursor-not-allowed disabled:opacity-50";
 export const text=(data:FormData,key:string)=>String(data.get(key)??"").trim();

@@ -4,6 +4,7 @@ const { mkdirSync } = require("node:fs");
 const path = require("node:path");
 const { test } = require("node:test");
 const { chromium } = require("playwright");
+const { checkSiteStyles } = require("./ilms-site-styles.cjs");
 
 const site = "http://127.0.0.1:3011";
 const password = "isolated-ci-only-password";
@@ -85,6 +86,8 @@ test("authenticated dashboards match PostgreSQL and keep failed loads explicit",
         return getComputedStyle(element).outlineStyle;
       });
       assert.notEqual(outline, "none");
+      await target.blur();
+      await checkSiteStyles(page, role);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, role + " mobile overflow");
       await page.locator(".ilms-content").evaluate(el => { el.scrollTop = 0; });
       await page.screenshot({ path: path.join(shots, role + "-mobile.png"), fullPage: true });
@@ -102,6 +105,7 @@ test("authenticated dashboards match PostgreSQL and keep failed loads explicit",
       }
       await page.locator(".ilms-content").evaluate(el => { el.scrollTop = 0; });
       await page.setViewportSize({ width: 1280, height: 800 });
+      await checkSiteStyles(page, role);
       await page.screenshot({ path: path.join(shots, role + "-desktop.png"), fullPage: true });
       await context.close();
     }
@@ -124,6 +128,7 @@ test("authenticated dashboards match PostgreSQL and keep failed loads explicit",
     assert.equal(/nothing (needs|requires) attention/i.test(text), false);
     assert.equal(/no open illness reports/i.test(text), false);
     assert.equal(/\b0\b/.test(text), false, text);
+    await checkSiteStyles(page, "farmer error");
     await page.screenshot({ path: path.join(shots, "farmer-error-mobile.png"), fullPage: true });
     await page.unroute("**/api/ilms-live");
     await page.getByRole("button", { name: "Try again", exact: true }).click();

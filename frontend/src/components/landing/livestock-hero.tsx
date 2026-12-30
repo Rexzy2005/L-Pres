@@ -2,41 +2,39 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Bell, MapPin, Pause, Play } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, MapPin, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import "./livestock-hero.css";
 
 const slides = [
   {
     id: "livestock", src: "/images/hero/herd.webp", position: "98%", label: "Livestock management",
-    title: "Know your herd.", accent: "At a glance.", detail: "See your animals and groups in one place.",
+    title: "Know your herd.", accent: "At a glance.", detail: "Keep farm records, report illness and reach your local field team with L-PRES.",
   },
   {
     id: "records", src: "/images/hero/records.webp", position: "97%", label: "Farm records",
-    title: "Keep better", accent: "farm records.", detail: "Log births, sales and daily farm activity.",
+    title: "Keep better", accent: "farm records.", detail: "Record births, feeding, expenses and sales as they happen on your farm.",
   },
   {
     id: "communication", src: "/images/hero/communication.webp", position: "94%", label: "Farmer support",
-    title: "Ask for help.", accent: "Stay in touch.", detail: "Message your extension officer and follow up in one place.",
+    title: "Ask for help.", accent: "Stay in touch.", detail: "Message your extension worker, request a farm visit and follow up on your case.",
   },
   {
     id: "tracking", src: "/images/hero/collar.webp", position: "80%", label: "Animal tracking",
-    title: "Track your", accent: "livestock.", detail: "See the last location reported by a supported tracker.",
+    title: "Track your", accent: "livestock.", detail: "See the last location sent by a supported tracker or report a missing animal.",
   },
   {
     id: "reporting", src: "/images/hero/health.webp", position: "91%", label: "Illness reporting",
-    title: "Spot signs of", accent: "illness early.", detail: "Report symptoms you notice in your animals.",
+    title: "Spot signs of", accent: "illness early.", detail: "Tell the veterinary team what you’ve noticed and follow their advice in the app.",
   },
   {
     id: "outbreak", src: "/images/hero/outbreak.webp", position: "83%", label: "Early Disease Alerts",
-    title: "Outbreak nearby?", accent: "Know what to do.",
-    detail: "See warnings about confirmed outbreaks nearby and precautions for your livestock.",
-    channelNote: "SMS and push delivery planned",
+    title: "Local alerts.", accent: "Safer herds.",
+    detail: "Check the app for confirmed outbreaks near your farm and steps to protect your animals.",
   },
 ] as const;
 
-const duration = 6400;
-const twoDigits = (n: number) => String(n).padStart(2, "0");
+const duration = 7000;
 const wrap = (n: number) => (n + slides.length) % slides.length;
 
 type PhotoStatus = "loaded" | "failed";
@@ -84,7 +82,7 @@ export function LivestockHero() {
   function select(index: number) {
     setPaused(true);
     setActive(index);
-    setAnnouncement("Slide " + (index + 1) + " of " + slides.length + ": " + slides[index].label);
+    setAnnouncement(slides[index].label);
   }
 
   function togglePlayback() {
@@ -94,7 +92,7 @@ export function LivestockHero() {
 
   return (
     <section ref={hero} className="field-hero" aria-label="L-PRES product highlights"
-      aria-roledescription="carousel" data-slide={active + 1} data-story={story.id}
+      aria-roledescription="carousel" data-story={story.id}
       onFocus={event => {
         // Stop on keyboard entry. A pointer click on Pause must not toggle it back on.
         if (event.target.matches(":focus-visible") && !event.currentTarget.contains(event.relatedTarget)) {
@@ -112,15 +110,12 @@ export function LivestockHero() {
           </div>
         ))}
       </div>
-      <div className="field-hero-inner landing-wrap">
+      <div className="field-hero-inner site-wrap">
         <div className="field-hero-copy">
           <div className="field-hero-story" key={story.id}>
-            <p className="landing-kicker">{story.label}</p>
+            <p className="site-label">{story.label}</p>
             <h1 id="landing-title">{story.title}<br /><em>{story.accent}</em></h1>
             <p className="field-hero-description">{story.detail}</p>
-            {"channelNote" in story && (
-              <p className="field-hero-channel"><Bell size={15} aria-hidden />{story.channelNote}</p>
-            )}
           </div>
           <div className="field-hero-actions">
             <Link href="/register" className="field-hero-cta">
@@ -132,9 +127,6 @@ export function LivestockHero() {
           </div>
         </div>
         <div className="field-hero-footer">
-          <span className="field-hero-index" aria-hidden="true">
-            {twoDigits(active + 1)} <span>/ {twoDigits(slides.length)}</span>
-          </span>
           <div className="field-hero-controls" role="group" aria-label="Hero slideshow">
             <button type="button" aria-label="Previous slide" onClick={() => select(wrap(active - 1))}>
               <ArrowLeft size={19} aria-hidden />
@@ -146,14 +138,18 @@ export function LivestockHero() {
               <ArrowRight size={19} aria-hidden />
             </button>
           </div>
-          <div className="field-hero-strip" role="group" aria-label="Choose a highlight">
+          <div className="field-hero-picker" role="group" aria-label="Choose a highlight"
+            onKeyDown={event => {
+              if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+                event.preventDefault();
+                const index = wrap(active + (event.key === "ArrowRight" ? 1 : -1));
+                select(index);
+                event.currentTarget.querySelectorAll("button")[index].focus();
+              }
+            }}>
             {slides.map((slide, i) => (
               <button type="button" key={slide.id} onClick={() => select(i)} title={slide.label}
-                aria-pressed={active === i} aria-label={"Show slide " + (i + 1) + ": " + slide.label}>
-                {photos[i] === "loaded" ? (
-                  <span aria-hidden="true" style={{ backgroundImage: "url(" + slide.src + ")", backgroundPosition: slide.position + " center" }} />
-                ) : twoDigits(i + 1)}
-              </button>
+                aria-pressed={active === i} aria-label={slide.label} />
             ))}
           </div>
           <span className="field-hero-place"><MapPin size={16} aria-hidden /> Plateau State, Nigeria</span>

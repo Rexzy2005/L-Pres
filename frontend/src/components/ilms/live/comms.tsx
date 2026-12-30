@@ -234,7 +234,7 @@ function ThreadPanel({ actor, thread, onRead, onClose }: { actor: LiveActor; thr
     </ol>
     {page && <form className="grid gap-2" onSubmit={(e) => void send(e)}>
       <label htmlFor="ilms-live-message" className="text-sm font-semibold text-[#203a2d]">Message</label>
-      <textarea id="ilms-live-message" className="min-h-24 w-full resize-y rounded-lg p-2 ring-1 ring-inset ring-[#c9d8cd]" maxLength={4000} value={body} onChange={(event) => setBody(event.target.value)} />
+      <textarea id="ilms-live-message" className="min-h-24 w-full resize-y rounded-lg p-2 bg-[#e7f0e8]" maxLength={4000} value={body} onChange={(event) => setBody(event.target.value)} />
       {files.map((file) => <AttachmentButton id={file.id} filename={file.filename} key={file.id} remove={async () => {
         await live("/files/" + file.id, { method: "DELETE" });
         setFiles((prev) => prev.filter((item) => item.id !== file.id));

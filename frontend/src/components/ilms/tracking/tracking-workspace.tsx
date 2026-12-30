@@ -20,11 +20,11 @@ type TrackingView = {
 type Action = (name: TrackingAction, input: Record<string, string>) => Promise<void> | void;
 type FormName = "connect" | "missing" | "detach" | "reassign" | "preferences" | "resolve" | "update" | "reopen" | "boundary" | "remove-boundary";
 
-const card = "rounded-xl border border-slate-200 bg-white p-4 sm:p-6";
+const card = "rounded-xl bg-white p-4 sm:p-6";
 const muted = "text-sm leading-6 text-slate-600";
-const input = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700";
+const input = "w-full rounded-lg bg-[#e8efe9] px-3 py-2.5 text-sm text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700";
 const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800 disabled:opacity-50";
-const secondary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800 disabled:opacity-50";
+const secondary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#e8efe9] px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-[#dceade] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800 disabled:opacity-50";
 const humanTime = (at: string) => new Intl.DateTimeFormat("en-NG", {dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Lagos"}).format(new Date(at)) + " WAT";
 
 function SectionTitle({children}:{children: ReactNode}) {
@@ -53,7 +53,7 @@ function TrackingMap({points,boundary}:{points:ReturnType<typeof locationHistory
   const mapFocus=zoom===1?{x:220,y:130}:{x:x(chosen),y:y(chosen)};
   const chronological = points.slice().reverse();
   return <div>
-    <div className="relative mb-3 overflow-hidden rounded-xl border border-emerald-200 bg-emerald-50">
+    <div className="relative mb-3 overflow-hidden rounded-xl bg-emerald-50">
       <svg viewBox={[(mapFocus.x-w/2),(mapFocus.y-h/2),w,h].join(" ")} className="block aspect-[22/13] w-full" role="group" aria-label="Private map of recorded location points, north at top">
         <defs><pattern id={grid} width="22" height="22" patternUnits="userSpaceOnUse"><path d="M22 0H0V22" fill="none" stroke="#c1dbcf" strokeWidth="1"/></pattern></defs>
         <rect x="-440" y="-260" width="1320" height="780" fill={"url(#"+grid+")"}/>
@@ -75,7 +75,7 @@ function TrackingMap({points,boundary}:{points:ReturnType<typeof locationHistory
     <p className="mt-1 text-xs text-slate-600">The path connects recorded positions. It does not show the route taken between them.</p>
     <details className="mt-4 group">
       <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg bg-slate-50 p-3 text-sm font-semibold text-slate-800">Location history <ChevronDown size={16} className="group-open:rotate-180"/></summary>
-      <ol className="mt-2 divide-y divide-slate-100">{points.slice(0,30).map(p=><li key={key(p)}><button type="button" onClick={()=>setSelected(key(p))} aria-pressed={p===chosen} className="block w-full rounded-md px-2 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 aria-pressed:bg-teal-50"><time dateTime={p.at}>{humanTime(p.at)}</time> <span className="text-slate-500">{p===latest?"· Last known":""}</span></button></li>)}</ol>
+      <ol className="mt-2 space-y-2">{points.slice(0,30).map(p=><li key={key(p)}><button type="button" onClick={()=>setSelected(key(p))} aria-pressed={p===chosen} className="block w-full rounded-md px-2 py-2 text-left text-sm text-slate-700 hover:bg-[#dceade] aria-pressed:bg-teal-50"><time dateTime={p.at}>{humanTime(p.at)}</time> <span className="text-slate-500">{p===latest?"· Last known":""}</span></button></li>)}</ol>
     </details>
   </div>;
 }
@@ -165,7 +165,7 @@ export function TrackingWorkspace({data,onAction}:{data:TrackingView;onAction:Ac
           </div>}
           {(current.capabilities?.siteEvents||current.capabilities?.boundary||current.capabilities?.battery||current.capabilities?.connectivityEvents||current.capabilities?.tamper)&&<details className="mt-4 rounded-xl bg-slate-50 p-4">
             <summary className="cursor-pointer font-semibold text-slate-850">Supported device events</summary>
-            {events.length?<ul className="mt-3 divide-y divide-slate-200">{events.map(e=><li key={e.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><span>{trackingEventLabels[e.kind]}</span><time className="text-slate-600" dateTime={e.at}>{humanTime(e.at)}</time></li>)}</ul>:<p className={"mt-2 "+muted}>No supported events have been received for this association.</p>}
+            {events.length?<ul className="mt-3 space-y-2">{events.map(e=><li key={e.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><span>{trackingEventLabels[e.kind]}</span><time className="text-slate-600" dateTime={e.at}>{humanTime(e.at)}</time></li>)}</ul>:<p className={"mt-2 "+muted}>No supported events have been received for this association.</p>}
           </details>}
           {isOwner&&!current.detachedAt&&<div className="mt-4 flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>open("reassign",current.id)}>Reassign device</button><button type="button" className={secondary} onClick={()=>open("detach",current.id)}>Remove association</button></div>}</>:
           <p className={"mt-3 "+muted}><CircleHelp size={16} className="mr-1 inline"/>Select a connected device to see its status and reported activity.</p>}
@@ -175,13 +175,13 @@ export function TrackingWorkspace({data,onAction}:{data:TrackingView;onAction:Ac
       <div className="flex flex-wrap items-center justify-between gap-2"><SectionTitle>Security incidents</SectionTitle><div className="flex gap-1">{(["Open","All"] as const).map(status=><button type="button" key={status} className="min-h-10 rounded-md px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 aria-pressed:bg-teal-100" aria-pressed={incidentFilter===status} onClick={()=>setIncidentFilter(status)}>{status==="All"?"All incidents":"Open"}</button>)}</div></div>
       {data.incidents.filter(x=>incidentFilter==="All"||x.state==="Open").length===0?
         <p className={"mt-3 "+muted}>{incidentFilter==="Open"?"No open security incidents.":"No security incidents recorded."}</p>:
-        <ul className="mt-3 divide-y divide-slate-100">{data.incidents.filter(x=>incidentFilter==="All"||x.state==="Open").map(incident=><li key={incident.id} id={"incident-"+incident.id} className="flex min-w-0 flex-col items-start justify-between gap-3 py-3">
+        <ul className="mt-3 space-y-2">{data.incidents.filter(x=>incidentFilter==="All"||x.state==="Open").map(incident=><li key={incident.id} id={"incident-"+incident.id} className="flex min-w-0 flex-col items-start justify-between gap-3 py-3">
           <div className="min-w-0"><p className="break-words text-sm font-semibold text-slate-900">{incident.reason} · {animals.find(x=>x.id===incident.animal)?.name??"Assigned livestock"}</p>
           <div className="mt-1 flex flex-wrap gap-2 text-xs text-slate-600"><span>Reported <time dateTime={incident.at}>{humanTime(incident.at)}</time></span><span>{incident.state==="Open"?"Open":incident.outcome?incidentOutcomeLabels[incident.outcome]:incident.state==="Recovered"?"Livestock found":"Closed"}</span>{incident.quantity&&<span>{incident.quantity} affected</span>}</div>
           {incident.details&&<p className={"mt-2 break-words "+muted}>{incident.details}</p>}
           {incident.observedAt&&<p className="mt-1 text-xs text-slate-600">Approximate incident time: <time dateTime={incident.observedAt}>{humanTime(incident.observedAt)}</time></p>}
           {incident.resolvedAt&&<p className="mt-1 text-xs text-slate-600">Resolved {humanTime(incident.resolvedAt)}</p>}</div>
-          {!!incident.timeline?.length&&<details className="w-full rounded-xl bg-slate-50 p-3"><summary className="cursor-pointer text-sm font-semibold">Incident timeline</summary><ol className="mt-2 space-y-3">{incident.timeline.map(item=><li key={item.id} className="border-l-2 border-emerald-200 pl-3"><p className="text-sm break-words">{item.text}</p><small className="text-slate-600">{item.role} · <time dateTime={item.at}>{humanTime(item.at)}</time></small></li>)}</ol></details>}
+          {!!incident.timeline?.length&&<details className="w-full rounded-xl bg-slate-50 p-3"><summary className="cursor-pointer text-sm font-semibold">Incident timeline</summary><ol className="mt-2 space-y-3">{incident.timeline.map(item=><li key={item.id} className="bg-emerald-50 p-3"><p className="text-sm break-words">{item.text}</p><small className="text-slate-600">{item.role} · <time dateTime={item.at}>{humanTime(item.at)}</time></small></li>)}</ol></details>}
           {incident.state==="Open"&&<div className="flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>open("update",incident.id)}>Add update</button>{(isOwner||isSecurity)&&<button type="button" className={secondary} onClick={()=>open("resolve",incident.id)}>Record outcome</button>}</div>}
           {incident.state==="Closed"&&incident.outcome!=="duplicate"&&(isOwner||isSecurity)&&<button type="button" className={secondary} onClick={()=>open("reopen",incident.id)}>Reopen incident</button>}
         </li>)}</ul>}

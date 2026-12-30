@@ -11,10 +11,10 @@ import {
 
 type Section = "livestock" | "records" | "finance" | "reports";
 type Props = { data: View; run: (action: string, input: Input) => unknown | Promise<unknown>; section: Section };
-const surface = "min-w-0 rounded-2xl bg-white p-4 ring-1 ring-inset ring-emerald-900/10 shadow-[0_3px_18px_rgba(27,64,48,0.05)] sm:p-6";
-const field = "min-h-12 min-w-0 w-full rounded-xl border border-emerald-950/15 bg-emerald-50/20 px-3 py-2.5 text-sm text-stone-950 outline-none transition placeholder:text-stone-500 hover:border-emerald-800/40 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 file:mr-2 file:rounded-lg file:border-0 file:bg-emerald-100 file:px-3 file:py-1.5 file:font-semibold file:text-emerald-950";
+const surface = "min-w-0 rounded-2xl bg-white p-4 shadow-[0_3px_18px_rgba(27,64,48,0.05)] sm:p-6";
+const field = "min-h-12 min-w-0 w-full rounded-xl bg-[#e8efe9] px-3 py-2.5 text-sm text-stone-950 transition placeholder:text-stone-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-900 file:mr-2 file:rounded-lg file:border-0 file:bg-emerald-100 file:px-3 file:py-1.5 file:font-semibold file:text-emerald-950";
 const actionClass = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-900 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 disabled:opacity-50";
-const secondary = "inline-flex min-h-11 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-900 hover:bg-stone-50";
+const secondary = "inline-flex min-h-11 items-center justify-center rounded-lg bg-[#e8efe9] px-4 py-2 text-sm font-semibold text-stone-900 hover:bg-[#dceade]";
 const recordAnimalKinds = ["Feeding","Livestock purchase","Livestock sale","Vaccination","Illness","Treatment","Breeding","Birth","Production","Weight","Death","Group movement","Inventory correction"];
 const moneyKinds = ["Feed purchase","Expense","Income","Livestock purchase","Livestock sale","Vaccination","Treatment"];
 const feedKinds = ["Feeding","Feed purchase","Feed stock opening","Feed stock loss"];
@@ -136,7 +136,7 @@ function FarmWorkspace({data,run,section}:Props) {
           <Field label="To"><input type="date" className={field} value={to} min={from} onChange={e=>setTo(e.target.value)}/></Field>
         </>}
       </div>
-      <ul className="mt-4 grid gap-2 divide-y divide-stone-100">
+      <ul className="mt-4 grid gap-2">
         {section==="livestock"?filteredAnimals.slice(0,limit).map(a=><li key={a.id}>
           <button type="button" onClick={()=>{setSelection(a.id);setActiveForm(null)}} className="flex min-h-14 w-full flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-3 text-left hover:bg-stone-50">
             <span><strong className="block text-sm">{a.name}</strong><span className="text-sm text-stone-600">{d.animals[a.id]?.otherSpecies??a.species}{a.tag?" · "+a.tag:" · "+livestockCount(a,animals)+" head"}</span></span><span className="text-sm capitalize text-stone-600">{data.incidents.some(i=>i.animal===a.id&&i.state==="Open")?"Missing":a.state}</span>

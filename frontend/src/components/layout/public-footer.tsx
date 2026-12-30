@@ -1,31 +1,30 @@
 import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import { LpresBrand } from "@/components/brand/lpres-brand";
+import "./public-site.css";
 
 export function PublicFooter() {
   return (
-    <footer className="bg-[#e9eee5] px-5 py-10 sm:px-8 sm:py-12">
-      <div className="mx-auto grid max-w-7xl gap-7 sm:grid-cols-[1.4fr_1fr_1fr]">
+    <footer className="site-footer">
+      <div className="site-wrap">
         <div>
-          <Link href="/" aria-label="L-PRES ILMS home" className="inline-flex min-h-11 items-center">
-            <LpresBrand size={34} />
-          </Link>
-          <p className="mt-3 max-w-xs text-sm leading-6 text-[#465747]">
-            Livestock records, farmer services and institutional coordination in one place.
-          </p>
+          <Link href="/" aria-label="L-PRES ILMS home"><LpresBrand size={42} /></Link>
+          <p>Farm records and field support for livestock and crop farmers in Plateau State.</p>
+          <a href="https://lpresnigeria.gov.ng/">L-PRES Nigeria website <ArrowUpRight size={16} aria-hidden /></a>
         </div>
-        <nav aria-label="Explore ILMS" className="flex flex-col items-start text-sm text-[#465747]">
-          <h2 className="font-sans font-semibold text-[#244a35]">Explore</h2>
-          <Link href="/#features" className="inline-flex min-h-11 items-center hover:underline">Platform features</Link>
-          <Link href="/#who-it-is-for" className="inline-flex min-h-11 items-center hover:underline">Who it’s for</Link>
-          <Link href="/marketplace" className="inline-flex min-h-11 items-center hover:underline">Marketplace</Link>
-          <Link href="/about" className="inline-flex min-h-11 items-center hover:underline">About ILMS</Link>
+        <nav aria-label="Explore ILMS">
+          <h2>Explore</h2>
+          <Link href="/#features">Platform features</Link>
+          <Link href="/marketplace" prefetch={false}>Marketplace</Link>
+          <Link href="/#who-it-is-for">Who it’s for</Link>
+          <Link href="/about">About ILMS</Link>
         </nav>
-        <nav aria-label="Account and external resources" className="flex flex-col items-start text-sm text-[#465747]">
-          <h2 className="font-sans font-semibold text-[#244a35]">Get started</h2>
-          <Link href="/register" className="inline-flex min-h-11 items-center hover:underline">Create a farmer account</Link>
-          <Link href="/login" className="inline-flex min-h-11 items-center hover:underline">Sign in</Link>
-          <Link href="/support" className="inline-flex min-h-11 items-center hover:underline">Account support</Link>
-          <a href="https://lpresnigeria.gov.ng/" className="inline-flex min-h-11 items-center hover:underline">L-PRES Nigeria website</a>
+        <nav aria-label="Account and support">
+          <h2>Get started</h2>
+          <Link href="/register">Create a farmer account</Link>
+          <Link href="/invite">Accept an invitation</Link>
+          <Link href="/login">Sign in</Link>
+          <Link href="/support">Account support</Link>
         </nav>
       </div>
     </footer>

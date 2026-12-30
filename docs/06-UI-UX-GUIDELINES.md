@@ -98,7 +98,7 @@ The following palette is the recommended starting point, subject to existing L-P
 | Surface | #FFFFFF | Cards, forms and panels |
 | Text Primary | #202A24 | Main text |
 | Text Secondary | #59665E | Supporting text |
-| Border | #DDE4DC | Subtle separation |
+| Supporting surface | #E9F0DF | Tonal grouping without rules or borders |
 | Success | #24734A | Successful operational states |
 | Warning | #946200 | Attention and warning states |
 | Danger | #B42318 | Errors and critical alerts |
@@ -170,6 +170,8 @@ Recommended spacing values:
 - 32 px for major layout separation.
 
 Use sufficient whitespace to establish hierarchy.
+
+**Standing site rule (30 December 2026):** Separate public pages, account forms and signed-in workspaces with spacing, typography and background tones. Do not draw resting borders, divider lines, inset rings or one-pixel shadows. Preserve visible keyboard focus, native control states, icons and meaningful map or chart lines. Do not use em dashes in interface copy, labels, generated content or missing-value placeholders. Preserve text entered by users.
 
 Do not crowd the farmer dashboard with numerous small cards.
 
@@ -938,7 +940,13 @@ Icons should support understanding rather than replace all labels.
 
 Avoid inconsistent icon styles.
 
-Use livestock imagery only when it improves identification or navigation.
+Use real photographs, not illustrative artwork, throughout the site. Use livestock imagery only when it improves identification or navigation.
+
+The homepage hero rotates through the six original full-bleed background photographs in order: livestock, records, communication, tracking, reporting and outbreak. Keep text and controls legible on every photo. Omit slide numbers, counters and decorative lines.
+
+Provide keyboard-accessible Previous, Next, direct selection by topic and Pause/Play controls with visible focus and accessible names. Indicate the selected topic. Start paused for reduced motion. Stop rotation when keyboard focus enters the slideshow or a user manually selects a slide. Resume only on explicit Play.
+
+Use photographs for the market hero and categories. Label each public listing photo as a category example in grid, list and detail views. Do not display seller images.
 
 Do not use decorative stock photography throughout operational dashboards.
 

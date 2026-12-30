@@ -1,76 +1,73 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, BellRing, ClipboardList, HeartPulse, MapPin, MessagesSquare, Plus, Users } from "lucide-react";
-import { LandingHeader } from "@/components/landing/landing-header";
+import { ArrowRight, ArrowUpRight, BellRing, ChevronDown, ClipboardList, HeartPulse, MapPin, MessagesSquare, Users } from "lucide-react";
 import { LivestockHero } from "@/components/landing/livestock-hero";
 import { PublicFooter } from "@/components/layout/public-footer";
-import { groups, kindSchema } from "./marketplace/_catalogue";
+import { PublicHeader } from "@/components/layout/public-header";
+import { CategoryPhoto } from "./marketplace/category-photo";
+import { kindSchema } from "./marketplace/_catalogue";
 import "@/components/landing/landing-page.css";
 
-const capabilities = [
-  { icon: ClipboardList, title: "Keep farm records", detail: "Register animals and groups. Record births, feed, sales and expenses as they happen." },
-  { icon: MapPin, title: "Locate livestock", detail: "Check the last position from a supported tracker or report a missing animal." },
+const features = [
+  { icon: ClipboardList, title: "Keep farm records", detail: "Register animals and groups. Record births, feeding, sales and expenses as they happen." },
   { icon: HeartPulse, title: "Report animal illness", detail: "Send symptoms you notice in your animals for veterinary review." },
+  { icon: MapPin, title: "Locate livestock", detail: "View the last position from a supported tracker or report a missing animal." },
+  { icon: Users, title: "Ask for field support", detail: "Request help from an extension worker and keep track of farm visits." },
   { icon: BellRing, title: "Early Disease Alerts", detail: "See in-app warnings when authorities confirm an outbreak nearby. SMS delivery is planned." },
-  { icon: Users, title: "Ask for field support", detail: "Request help from an extension worker and follow up on farm visits." },
-  { icon: MessagesSquare, title: "Stay in touch", detail: "Read messages from your support team and check for updates on open cases." },
+  { icon: MessagesSquare, title: "Follow up on a case", detail: "Read messages from your field team and reply to questions about an open case." },
 ];
 
 const workspaces = [
-  { title: "Livestock farmers", detail: "Keep a record of each animal or group, track income and expenses, and ask for help with animal health.", href: "/register" },
-  { title: "Crop farmers", detail: "List crop residues for livestock farmers and look for processed manure for your fields.", href: "/register" },
-  { title: "Market partners", detail: "Use your invitation to set up an account. Approved representatives can enquire about eligible livestock on behalf of their organisation.", href: "/invite" },
-  { title: "Extension workers", detail: "Use your invitation to see your assigned farmers, respond to requests and record field visits.", href: "/invite" },
-  { title: "L-PRES personnel", detail: "Accept your invitation to work on health, security, extension or market activities in your assigned areas.", href: "/invite" },
+  { title: "Livestock farmers", detail: "Register animals, track income and expenses, and ask for help with animal health.", href: "/register" },
+  { title: "Crop farmers", detail: "List crop residues for livestock farmers and find processed manure for your fields.", href: "/register" },
+  { title: "Market partners", detail: "An approved representative can enquire about livestock on behalf of their organisation.", href: "/invite" },
+  { title: "Extension workers", detail: "Respond to requests from your assigned farmers and record visits in the field.", href: "/invite" },
+  { title: "L-PRES personnel", detail: "Manage health, security, extension or market activities in your assigned areas.", href: "/invite" },
 ];
 
 const categories = { feed: "Animal feed", manure: "Processed manure", livestock: "Livestock" };
 
 export default function HomePage() {
   return (
-    <div className="landing-page">
+    <div className="public-site landing-page">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-white focus:p-3">Skip to content</a>
-      <LandingHeader />
+      <PublicHeader overPhoto />
       <main id="main-content" tabIndex={-1}>
         <LivestockHero />
-
-        <section id="features" className="landing-wrap landing-section" aria-labelledby="features-title">
-          <p className="landing-kicker">Platform features</p>
-          <h2 id="features-title">Everyday tools for your farm.</h2>
-          <div className="landing-features">
-            <div className="landing-photo">
-              <Image fill unoptimized src="/images/hero/field.webp" sizes="(min-width: 960px) 34vw, 100vw"
-                alt="A farmer with a collared cow overlooking a pasture" />
-            </div>
+        <section id="features" className="field-tools site-wrap" aria-labelledby="features-title">
+          <div className="field-portrait">
+            <Image fill unoptimized src="/images/hero/health.webp" sizes="(min-width: 960px) 36vw, 100vw"
+              alt="A field worker examining a goat during a farm visit" />
+          </div>
+          <div>
+            <p className="site-label">Farm management</p>
+            <h2 id="features-title">Caring for your herd, <em>day by day.</em></h2>
             <ul>
-              {capabilities.map(({ icon: Icon, title, detail }) => (
+              {features.map(({ icon: Icon, title, detail }) => (
                 <li key={title}>
-                  <Icon aria-hidden size={27} strokeWidth={1.55} />
-                  <h3>{title}</h3>
-                  <p>{detail}</p>
+                  <Icon aria-hidden size={25} strokeWidth={1.7} />
+                  <div><h3>{title}</h3><p>{detail}</p></div>
                 </li>
               ))}
             </ul>
           </div>
         </section>
 
-        <section id="marketplace" className="landing-market" aria-labelledby="market-title">
-          <div className="landing-wrap">
-            <div>
-              <p className="landing-kicker">Marketplace</p>
-              <h2 id="market-title">From farm to farm.</h2>
-              <p>Browse public listings across Plateau State. Sign in to request an item using an eligible account.</p>
-              <Link className="landing-link" href="/marketplace" prefetch={false}>
-                View all listings <ArrowRight size={18} aria-hidden />
-              </Link>
+        <section id="marketplace" className="field-market" aria-labelledby="market-title">
+          <div className="site-wrap">
+            <div className="field-market-heading">
+              <div>
+                <p className="site-label">Across Plateau State</p>
+                <h2 id="market-title">Farm marketplace</h2>
+              </div>
+              <Link className="site-link" href="/marketplace" prefetch={false}>View all listings <ArrowRight size={19} aria-hidden /></Link>
             </div>
             <ul>
               {kindSchema.options.map(kind => (
                 <li key={kind}>
                   <Link href={"/marketplace?category=" + kind} prefetch={false}>
-                    <Image unoptimized width={96} height={64} src={groups[kind].image} alt="" />
-                    {categories[kind]}
-                    <ArrowUpRight aria-hidden size={23} strokeWidth={1.5} />
+                    <CategoryPhoto kind={kind} decorative />
+                    <span>{categories[kind]} <ArrowUpRight size={23} aria-hidden /></span>
                   </Link>
                 </li>
               ))}
@@ -78,26 +75,28 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section id="who-it-is-for" className="landing-wrap landing-section landing-roles" aria-labelledby="workspaces-title">
-          <div>
-            <p className="landing-kicker">Who it’s for</p>
-            <h2 id="workspaces-title">Find your workspace.</h2>
-            <p>Farmers can register directly. Partners and staff need an invitation from L-PRES.</p>
-            <div className="landing-photo">
-              <Image fill unoptimized src="/images/hero/communication.webp" sizes="(min-width: 800px) 40vw, 100vw"
-                alt="A farmer and an extension worker discussing a farm visit" />
+        <section id="who-it-is-for" className="field-roles" aria-labelledby="workspaces-title">
+          <div className="site-wrap">
+            <div className="field-portrait">
+              <Image fill unoptimized src="/images/hero/communication.webp" sizes="(min-width: 960px) 42vw, 100vw"
+                alt="An extension worker talking with a livestock farmer during a field visit" />
             </div>
-          </div>
-          <div className="landing-roles-list">
-            {workspaces.map(({ title, detail, href }, index) => (
-              <details key={title} open={index === 0}>
-                <summary>{title}<Plus size={22} strokeWidth={1.6} aria-hidden /></summary>
-                <p>{detail}</p>
-                <Link className="landing-link" href={href}>
-                  {href === "/register" ? "Create a farmer account" : "Accept an invitation"} <ArrowRight size={18} aria-hidden />
-                </Link>
-              </details>
-            ))}
+            <div>
+              <p className="site-label">Who it’s for</p>
+              <h2 id="workspaces-title">Choose your role.</h2>
+              <p>Farmers can register directly. Partners and staff need an invitation from L-PRES.</p>
+              <div className="field-role-options">
+                {workspaces.map(({ title, detail, href }, index) => (
+                  <details key={title} open={index === 0}>
+                    <summary>{title}<ChevronDown size={20} aria-hidden /></summary>
+                    <p>{detail}</p>
+                    <Link className="site-link" href={href}>
+                      {href === "/register" ? "Create a farmer account" : "Accept an invitation"} <ArrowRight size={17} aria-hidden />
+                    </Link>
+                  </details>
+                ))}
+              </div>
+            </div>
           </div>
         </section>
       </main>

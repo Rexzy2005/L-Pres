@@ -8,7 +8,7 @@ import type { IlmsSession } from "@/lib/ilms-auth";
 import { getRouteSession } from "@/lib/ilms-live-auth";
 import { listingAuthPath } from "@/lib/marketplace-return";
 
-const button = "flex min-h-11 w-full items-center justify-between gap-2 rounded-lg bg-[#edf0e9] px-3 text-left text-sm font-bold text-[#244a35] hover:bg-[#dee8da] disabled:opacity-60";
+const button = "market-request-action";
 
 export function RequestListing({ id, title, buyer, buyerLabel, section, resumed = false }: {
   id: string; title: string; buyer: IlmsSession["role"]; buyerLabel: string; section: "exchange" | "market";
@@ -45,11 +45,11 @@ export function RequestListing({ id, title, buyer, buyerLabel, section, resumed 
       setBusy(false);
     }
   }
-  return <div className="space-y-2">
+  return <div className="market-request">
     {ready ? <Link className={button} href={destination}>Review and request <ArrowRight size={16} aria-hidden="true" /></Link> :
       <button type="button" aria-label={"Request " + title} onClick={() => void request()} disabled={busy} className={button}>
         {busy ? "Opening…" : "Request item"} <ArrowRight size={16} aria-hidden="true" />
       </button>}
-    {notice && <p role="status" className="text-sm leading-5 text-[#435442]">{notice}</p>}
+    {notice && <p role="status">{notice}</p>}
   </div>;
 }

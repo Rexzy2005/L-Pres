@@ -150,7 +150,7 @@ export function LiveWorkspace(){
   return <div className={drawer?"ilms-workspace ilms-drawer-open":"ilms-workspace"}>
     <a className="ilms-skip" href="#workspace-content">Skip to content</a>
     <header className="ilms-top">
-      <div className="ilms-top-identity"><Link href="/workspace" aria-label="ILMS workspace"><LpresBrand size={36}/></Link><span className="ilms-top-divider" aria-hidden/><span className="ilms-top-current">{label}</span></div>
+      <div className="ilms-top-identity"><Link href="/workspace" aria-label="ILMS workspace"><LpresBrand size={36}/></Link><span className="ilms-top-current">{label}</span></div>
       <div className="ilms-top-actions"><Link href="/workspace/notifications" aria-label={unread?"Notifications, "+unread+" unread":"Notifications"} className="ilms-icon"><Bell size={20} aria-hidden/>{!!unread&&<i/>}</Link><Link href="/workspace/account" aria-label="Your account" className="ilms-account"><UserRound size={17} aria-hidden/><span>{first}</span></Link></div>
     </header>
     <div className="ilms-grid">

@@ -37,7 +37,7 @@ export function PreferencePanel({account,onChange}:{account:IlmsSession;onChange
     <form onSubmit={submit} className="grid gap-5">
       <fieldset className="overflow-hidden rounded-xl bg-[#f3f6ef] px-4">
         <legend className="sr-only">In-app notification categories</legend>
-        {categories.map(item => <label key={item.key} className="flex cursor-pointer items-start justify-between gap-4 border-b border-[#e3eadc] py-3.5 last:border-b-0">
+        {categories.map(item => <label key={item.key} className="flex cursor-pointer items-start justify-between gap-4 py-3.5">
           <span className="min-w-0"><span className="block text-sm font-bold">{item.title}</span><span className="block text-sm text-[#526451]">{item.details}</span></span>
           <input className="mt-0.5 h-5 w-5 shrink-0 accent-[#244b35]" type="checkbox" checked={preferences[item.key]} onChange={e => { setNotice(""); setPreferences({ ...preferences, [item.key]: e.target.checked }); }} />
         </label>)}

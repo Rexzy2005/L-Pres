@@ -144,7 +144,7 @@ function ReviewWorkspace(){
  return <div className={menu?"ilms-workspace ilms-drawer-open":"ilms-workspace"}>
  <a className="ilms-skip" href="#workspace-content">Skip to content</a>
  <header className="ilms-top">
-  <div className="ilms-top-identity"><Link href="/workspace" aria-label="ILMS workspace" onClick={()=>setMenu(false)}><LpresBrand size={36}/></Link><span className="ilms-top-divider" aria-hidden/><span className="ilms-top-current">{currentMeta?.label??"Workspace"}</span></div>
+  <div className="ilms-top-identity"><Link href="/workspace" aria-label="ILMS workspace" onClick={()=>setMenu(false)}><LpresBrand size={36}/></Link><span className="ilms-top-current">{currentMeta?.label??"Workspace"}</span></div>
   <div className="ilms-top-actions"><Link href={href("notifications")} aria-label={unread?"Notifications, "+unread+" unread":"Notifications"} className="ilms-icon" onClick={()=>setMenu(false)}><Bell size={20} aria-hidden/>{unread>0&&<i/>}</Link><Link href="/workspace/account" aria-label="Your account" aria-current={current==="account"?"page":undefined} className="ilms-account" onClick={()=>setMenu(false)}><UserRound size={17} aria-hidden/><span>{name}</span></Link></div>
  </header>
  <div className="ilms-grid">

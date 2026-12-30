@@ -3,13 +3,31 @@ import { z } from "zod";
 
 export const pageSize = 18;
 export const groups = {
-  feed: { label: "Feed", image: "/ilms/exchange/maize.jpg", buyer: "livestock-farmer", buyerLabel: "livestock farmers", section: "exchange" },
-  manure: { label: "Manure", image: "/ilms/exchange/compost.jpg", buyer: "crop-farmer", buyerLabel: "crop farmers", section: "exchange" },
-  livestock: { label: "Livestock", image: "/ilms/exchange/goats.jpg", buyer: "market-partner", buyerLabel: "approved market partners", section: "market" },
+  feed: { label: "Feed", buyer: "livestock-farmer", buyerLabel: "livestock farmers", section: "exchange" },
+  manure: { label: "Manure", buyer: "crop-farmer", buyerLabel: "crop farmers", section: "exchange" },
+  livestock: { label: "Livestock", buyer: "market-partner", buyerLabel: "approved market partners", section: "market" },
 } as const;
 
 export const kindSchema = z.enum(["feed", "manure", "livestock"]);
 export type Resource = z.infer<typeof kindSchema>;
+export type MarketParams = Record<string, string | string[] | undefined>;
+
+// The API accepts offsets through 3,600. Never render a Next link back to the same page.
+export const lastPage = Math.floor(3600 / pageSize) + 1;
+
+export function listingContext(params: MarketParams) {
+  const kind = kindSchema.safeParse(params.category).data;
+  const requested = typeof params.page === "string" && /^\d{1,3}$/.test(params.page) ? Number(params.page) : 1;
+  return { kind, page: Math.min(lastPage, Math.max(1, requested)) };
+}
+
+// Rebuild only known catalogue filters. Never forward arbitrary URLs or the resume hint.
+export function marketplaceUrl(kind?: Resource, page = 1, listingId?: string) {
+  const query = new URLSearchParams();
+  if (kind) query.set("category", kind);
+  if (page > 1) query.set("page", String(page));
+  return "/marketplace" + (listingId ? "/" + listingId : "") + (query.size ? "?" + query : "");
+}
 const numeric = z.union([z.number(), z.string().regex(/^\d+(?:\.\d+)?$/)]).pipe(z.coerce.number().finite().nonnegative());
 const productSchema = z.object({
   id: z.string().uuid(), title: z.string().max(150), resource: kindSchema,
@@ -23,9 +41,10 @@ const money = new Intl.NumberFormat("en-NG", {
   style: "currency", currency: "NGN", minimumFractionDigits: 0, maximumFractionDigits: 2,
 });
 const quantity = new Intl.NumberFormat("en-NG", { maximumFractionDigits: 2 });
+const perUnit = { kg: "kg", bags: "bag", bales: "bale", tonnes: "tonne", head: "head" } as const;
 export const formattedPrice = (item: Product) => item.asking_price === null
-  ? "Ask for price" : money.format(item.asking_price) + " / " + item.unit;
-export const formattedQuantity = (item: Product) => quantity.format(item.available) + " " + item.unit + " available";
+  ? "Ask for price" : money.format(item.asking_price) + " / " + perUnit[item.unit];
+export const formattedQuantity = (item: Product) => quantity.format(item.available) + " " + (item.available === 1 ? perUnit[item.unit] : item.unit) + " available";
 export const splitTitle = (item: Product) => ({
   title: item.title.replace(/\s*\[demo\]$/i, ""),
   demo: /\s*\[demo\]$/i.test(item.title),

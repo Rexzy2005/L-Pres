@@ -2,17 +2,8 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const {chromium}=require("playwright");
+const {checkSiteStyles}=require("../tests/ilms-site-styles.cjs");
 
-const stories=[
- ["livestock","herd.webp","Livestock management","Know your herd. At a glance.","See your animals and groups in one place."],
- ["records","records.webp","Farm records","Keep better farm records.","Log births, sales and daily farm activity."],
- ["communication","communication.webp","Farmer support","Ask for help. Stay in touch.","Message your extension officer and follow up in one place."],
- ["tracking","collar.webp","Animal tracking","Track your livestock.","See the last location reported by a supported tracker."],
- ["reporting","health.webp","Illness reporting","Spot signs of illness early.","Report symptoms you notice in your animals."],
- ["outbreak","outbreak.webp","Early Disease Alerts","Outbreak nearby? Know what to do.","See warnings about confirmed outbreaks nearby and precautions for your livestock."],
-];
-const photo=page=>page.waitForFunction(()=>[...document.querySelectorAll(".field-hero-frame img")].length===6&&[...document.querySelectorAll(".field-hero-frame img")].every(img=>img.complete&&img.naturalWidth>0));
-const heroRegion=page=>page.getByRole("region",{name:"L-PRES product highlights"});
 const home="http://127.0.0.1:3000/";
 async function checkMenu(page){
  const header=page.locator(".landing-header");
@@ -56,121 +47,208 @@ async function checkDestinations(page){
   await page.waitForURL(new URL(href,home).href);
  }
 }
-async function checkStory(page,n){
- const [id,image,label,title,message]=stories[n],hero=heroRegion(page);
- await page.waitForFunction(id=>document.querySelector(".field-hero")?.dataset.story===id,id);
- await hero.getByRole("heading",{name:title,exact:true}).waitFor();
- await hero.getByText(label,{exact:true}).waitFor();
- await hero.getByText(message,{exact:true}).waitFor();
- assert.equal(await hero.getByRole("heading",{level:1}).count(),1);
- assert.equal(await hero.getByText("SMS and push delivery planned",{exact:true}).count(),id==="outbreak"?1:0);
- assert.ok((await hero.locator('.field-hero-frame[data-active="true"] img').getAttribute("src")).endsWith("/"+image));
- assert.ok((await hero.locator(".field-hero-index").innerText()).replace(/\s/g,"").startsWith("0"+(n+1)+"/0"+stories.length));
-}
 async function capture(page,file,fullPage=false){
  if(!process.env.CI)return;
  fs.mkdirSync("../review-artifacts",{recursive:true});
  await page.screenshot({path:"../review-artifacts/"+file,animations:"disabled",fullPage});
 }
-async function selectStory(page,index){
- const hero=heroRegion(page),label=stories[index][2];
- await hero.getByRole("button",{name:`Show slide ${index+1}: ${label}`,exact:true}).click();
- await checkStory(page,index);
- await hero.getByRole("button",{name:"Play slideshow"}).waitFor();
+
+const stories=[
+ ["livestock","herd.webp"],["records","records.webp"],["communication","communication.webp"],
+ ["tracking","collar.webp"],["reporting","health.webp"],["outbreak","outbreak.webp"],
+];
+const control=(hero,name)=>hero.locator("button").and(hero.getByRole("button",{name,exact:true}));
+async function checkStory(page,index){
+ const [story,file]=stories[index];
+ const hero=page.locator(`.field-hero[data-story="${story}"]`);
+ await hero.waitFor({timeout:18000});
+ const frame=hero.locator('.field-hero-frame[data-active="true"]');
+ const image=frame.locator("img");
+ await image.waitFor();
+ const src=new URL(await image.evaluate(async img=>{await img.decode();return img.currentSrc}));
+ assert.equal(src.searchParams.get("url")||src.pathname,"/images/hero/"+file);
+ const bounds=await frame.boundingBox();
+ assert.ok(bounds.x<=1&&bounds.x+bounds.width>=page.viewportSize().width-1,story+" frame must span viewport");
+ const pressed=await hero.locator(".field-hero-picker button").evaluateAll(buttons=>buttons.map(button=>button.getAttribute("aria-pressed")));
+ assert.deepEqual(pressed,stories.map((_,i)=>String(i===index)));
+ const title=(await hero.locator("h1").innerText()).trim();
+ assert.ok(title);
+ assert.doesNotMatch(title,/\d/);
+ assert.doesNotMatch(await hero.innerText(),/\d/);
+ assert.equal(await hero.evaluate(el=>el.dataset.testCounter),undefined,"Slide number appeared during transition");
+ return title;
 }
-test("homepage layout, story selectors, menu and destinations",{timeout:90000},async()=>{
- const b=await chromium.launch();
- try{
-  for(const [width,height,name] of [[1440,900,"desktop"],[390,844,"mobile"],[768,1024,"tablet"],[320,700]]){
-   const page=await b.newPage({viewport:{width,height},reducedMotion:"reduce"});
-   await page.goto(home);
-   const hero=heroRegion(page);
-   await hero.getByRole("button",{name:"Play slideshow"}).waitFor();
-   await page.evaluate(async()=>{
-    const images=Array.from(document.images);
-    for(const image of images)image.loading="eager";
-    await Promise.all(images.map(image=>image.decode()));
-    await document.fonts.ready;
-   });
-   await checkStory(page,0);
-   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
-   if(name)await capture(page,`ilms-home-${name}.png`,true);
-   if(width===320){
-    const actions=await hero.locator(".field-hero-actions a").evaluateAll(links=>links.map(a=>a.getBoundingClientRect().top));
-    assert.equal(actions.length,2);
-    assert.equal(actions[0],actions[1],"Keep both landing actions alongside each other");
-    await capture(page,"ilms-small-livestock.png");
-   }
-   await checkMenu(page);
-   assert.equal(await hero.getByRole("button",{name:/^Show slide /}).count(),stories.length);
-   for(let index=stories.length-1;index>=0;index--){
-    await selectStory(page,index);
-    if(width===320&&index===5)await capture(page,"ilms-small-outbreak.png");
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,`${stories[index][0]} at ${width}px`);
-   }
-   if(name==="desktop")await checkDestinations(page);
-   await page.close();
+async function checkHero(page){
+ const hero=page.locator(".field-hero");
+ await hero.waitFor();
+ assert.equal(await hero.getAttribute("aria-roledescription"),"carousel");
+ await hero.evaluate(el=>{
+  function watch(){
+   if(!el.isConnected)return;
+   if(/\d/.test(el.innerText))el.dataset.testCounter="visible";
+   else requestAnimationFrame(watch);
   }
- }finally{await b.close()}
-});
-test("all six images, headlines and one-line stories match on desktop and mobile", {timeout:52000}, async()=>{
- const b=await chromium.launch();
- try{
-  for(const [w,h,name] of [[1440,900,"desktop"],[390,844,"mobile"]]){
-   const page=await b.newPage({viewport:{width:w,height:h},reducedMotion:"reduce"});
-   await page.goto("http://127.0.0.1:3000",{waitUntil:"domcontentloaded"});
-   const hero=heroRegion(page);
-   const brand=page.locator("[data-ilms-brand]").first();
-   await brand.getByText("L-PRES",{exact:true}).waitFor();
-   assert.doesNotMatch(await brand.innerText(),/\(ILMS\)/);
-   await photo(page);
-   await page.evaluate(()=>document.fonts.ready);
-   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),w);
-   const bounds=await hero.boundingBox();
-   assert.equal(Math.round(bounds.y),0);
-   assert.equal(Math.round(bounds.height),h);
-   assert.equal(await page.locator('a[href*="wikimedia.org"], a[href*="creativecommons.org"]').count(),0);
-   assert.equal(await hero.getByRole("link",{name:"Create a farmer account"}).getAttribute("href"),"/register");
-   await hero.getByRole("button",{name:"Play slideshow"}).waitFor();
-   for(let n=0;n<stories.length;n++){
-    if(n>0){await hero.getByRole("button",{name:"Next slide"}).focus();await page.keyboard.press("Enter");}
-    await checkStory(page,n);
-    await capture(page,"ilms-"+name+"-"+stories[n][0]+".png");
-   }
-   await hero.getByRole("button",{name:"Next slide"}).click();
-   await checkStory(page,0);
-   await hero.getByRole("button",{name:"Previous slide"}).click();
-   await checkStory(page,stories.length-1);
-   await hero.getByRole("link",{name:"Explore ILMS"}).click();
-   await page.waitForURL("**/#features");
-   const features=page.locator("#features");
-   await features.getByRole("heading",{name:"Early Disease Alerts",exact:true}).waitFor();
-   await features.getByText(/authorities confirm an outbreak nearby.*SMS delivery is planned/).waitFor();
-   await features.getByRole("heading",{name:"Report animal illness",exact:true}).waitFor();
-   await features.getByText("Send symptoms you notice in your animals for veterinary review.",{exact:true}).waitFor();
-   await page.close();
+  watch();
+ });
+ assert.equal(await page.locator("h1").count(),1);
+ for(const name of ["Previous slide","Next slide"])await control(hero,name).waitFor();
+ for(const [name,href] of [["Create a farmer account","/register"],["Explore ILMS","#features"]]){
+  const link=hero.getByRole("link",{name,exact:true});
+  await link.waitFor();
+  assert.equal(await link.getAttribute("href"),href);
+ }
+ return hero;
+}
+async function checkSlides(page,name){
+ const hero=page.locator(".field-hero");
+ const titles=new Set();
+ const actions=await hero.locator(".field-hero-actions a").evaluateAll(links=>links.map(link=>{
+  const {top,height}=link.getBoundingClientRect();
+  return {top,height};
+ }));
+ assert.ok(actions.every(action=>action.height>=44),"Keep both actions easy to tap");
+ assert.ok(Math.abs(actions[0].top-actions[1].top)<2,"Keep both actions in one row at "+name);
+ for(let index=0;index<stories.length;index++){
+  if(index)await hero.locator(".field-hero-picker button").nth(index).click();
+  await control(hero,"Play slideshow").waitFor();
+  titles.add(await checkStory(page,index));
+  await checkSiteStyles(page,stories[index][0]);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),page.viewportSize().width);
+  if(name==="desktop"||name==="mobile"){
+   await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
+   await capture(page,`ilms-slide-${stories[index][0]}-${name}.png`);
   }
- }finally{await b.close()}
-});
-test("automatic rotation switches the story with its image and can be paused", {timeout:24000}, async()=>{
+ }
+ assert.equal(titles.size,stories.length);
+}
+async function checkPhotography(page){
+ for(const [category,label,file] of [["feed","Animal feed","hay.jpg"],["manure","Processed manure","soil.jpg"],["livestock","Livestock","grazing.jpg"]]){
+  const link=page.locator(`#marketplace a[href="/marketplace?category=${category}"]`);
+  assert.ok((await link.textContent()).includes(label));
+  const photo=link.locator("img");
+  await photo.waitFor();
+  const src=new URL(await photo.evaluate(img=>img.currentSrc));
+  assert.equal(src.searchParams.get("url")||src.pathname,"/ilms/exchange/"+file);
+ }
+ const decorations=await page.locator(".field-hero, .field-hero *, #marketplace *").evaluateAll(nodes=>nodes.filter(node=>{
+  if(node.matches("svg"))return Math.max(node.clientWidth,node.clientHeight)>64;
+  return ["::before","::after"].some(side=>{
+   const style=getComputedStyle(node,side);
+   if(style.content==="none"||style.display==="none")return false;
+   const w=parseFloat(style.width),h=parseFloat(style.height);
+   return Math.min(w,h)>0&&Math.min(w,h)<=2&&Math.max(w,h)>16;
+  });
+ }).map(node=>node.outerHTML.slice(0,100)));
+ assert.deepEqual(decorations,[]);
+}
+async function checkFeatures(page){
+ await page.locator(".field-hero").getByRole("link",{name:"Explore ILMS"}).click();
+ await page.waitForURL("**/#features");
+ const features=page.locator("#features");
+ for(const name of ["Keep farm records","Report animal illness","Locate livestock","Ask for field support","Early Disease Alerts","Follow up on a case"]){
+  await features.getByRole("heading",{level:3,name,exact:true}).waitFor();
+ }
+ await features.getByText(/authorities confirm an outbreak nearby.*SMS delivery is planned/).waitFor();
+ await features.getByText("Send symptoms you notice in your animals for veterinary review.",{exact:true}).waitFor();
+}
+async function checkMarket(page){
+ await page.getByRole("heading",{name:"Marketplace",exact:true}).waitFor();
+ const filters=page.getByRole("navigation",{name:"Filter listings by category",exact:true});
+ for(const name of ["All items","Feed","Manure","Livestock"]){
+  const link=filters.getByRole("link",{name,exact:true});
+  await link.waitFor();
+  const category=name==="All items"?"":"?category="+name.toLowerCase();
+  assert.equal(await link.getAttribute("href"),"/marketplace"+category);
+ }
+ if(process.env.CI)await page.getByText("Listings are temporarily unavailable").first().waitFor();
+}
+
+test("hero rotates, pauses on keyboard entry and stops after manual navigation",{timeout:60000},async()=>{
  const b=await chromium.launch();
  try{
-  const page=await b.newPage({viewport:{width:1280,height:800}});
-  await page.goto("http://127.0.0.1:3000",{waitUntil:"domcontentloaded"});
-  await photo(page);
-  await checkStory(page,1);
-  await page.getByRole("button",{name:"Pause slideshow"}).click();
-  await page.getByRole("button",{name:"Play slideshow"}).waitFor();
-  assert.equal(await page.locator(".field-hero").getAttribute("data-story"),"records");
-  await page.getByRole("button",{name:"Play slideshow"}).click();
+  const page=await b.newPage({viewport:{width:1440,height:900},reducedMotion:"no-preference"});
+  await page.goto(home);
+  const hero=await checkHero(page);
+  const play=control(hero,"Play slideshow"),pause=control(hero,"Pause slideshow");
+  await pause.waitFor();
+  const first=await checkStory(page,0);
+  assert.notEqual(await checkStory(page,1),first);
+  await pause.click();
+  await play.waitFor();
+  assert.equal(await hero.getAttribute("data-story"),"records");
+  await play.click();
   await checkStory(page,2);
-  await selectStory(page,5);
-  await page.getByRole("button",{name:"Play slideshow"}).click();
-  await page.getByRole("button",{name:"Pause slideshow"}).waitFor();
-  await page.locator(".landing-header__signin").focus();
+  await page.locator('.landing-header a[href="/login"]:visible').focus();
   await page.keyboard.press("Tab");
-  const registration=heroRegion(page).getByRole("link",{name:"Create a farmer account"});
-  assert.ok(await registration.evaluate(a=>document.activeElement===a),"Keyboard entry did not reach registration");
-  await page.getByRole("button",{name:"Play slideshow"}).waitFor();
+  assert.ok(await hero.evaluate(el=>el.contains(document.activeElement)&&document.activeElement.matches(":focus-visible")));
+  await play.waitFor();
+  await play.click();
+  await pause.waitFor();
+  await hero.locator(".field-hero-picker button").last().click();
+  await play.waitFor();
+  await checkStory(page,5);
+  await play.click();
+  await pause.waitFor();
+  await control(hero,"Next slide").click();
+  await play.waitFor();
+  await checkStory(page,0);
+  await control(hero,"Previous slide").press("Enter");
+  await checkStory(page,5);
+  const topics=hero.locator(".field-hero-picker button");
+  await topics.last().press("ArrowRight");
+  await checkStory(page,0);
+  assert.ok(await topics.first().evaluate(el=>el===document.activeElement));
+  await page.keyboard.press("ArrowLeft");
+  await checkStory(page,5);
+  assert.ok(await topics.last().evaluate(el=>el===document.activeElement));
  }finally{await b.close()}
 });
+
+for(const [width,height,name] of [[1440,900,"desktop"],[390,844,"mobile"],[768,1024,"tablet"],[320,700,"small"]]){
+ test("public layout, navigation and destinations: "+name,{timeout:90000},async()=>{
+  const b=await chromium.launch();
+  try{
+   const page=await b.newPage({viewport:{width,height},reducedMotion:"reduce"});
+   const review=name==="desktop"||name==="mobile";
+   for(const route of ["/","/marketplace","/about","/support","/login","/register","/invite"]){
+    const response=await page.goto(new URL(route,home).href);
+    assert.ok(response.ok(),route+" returned "+response.status());
+    assert.equal(new URL(page.url()).pathname,route);
+    if(route==="/"){
+     const hero=await checkHero(page);
+     await control(hero,"Play slideshow").waitFor();
+     await checkStory(page,0);
+     if(name==="desktop"){
+      await page.waitForTimeout(8000);
+      assert.equal(await hero.getAttribute("data-story"),"livestock","Reduced motion must prevent autoplay");
+     }
+     const brand=page.locator("[data-ilms-brand]").first();
+     await brand.getByText("L-PRES",{exact:true}).waitFor();
+     assert.doesNotMatch(await brand.innerText(),/\(ILMS\)/);
+     assert.equal(await page.locator('a[href*="wikimedia.org"], a[href*="creativecommons.org"]').count(),0);
+    }
+    if(route==="/marketplace")await checkMarket(page);
+    await page.evaluate(async()=>{
+     const images=Array.from(document.images);
+     for(const image of images)image.loading="eager";
+     await Promise.all(images.map(image=>image.decode()));
+     await document.fonts.ready;
+    });
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,route);
+    if(route==="/"){
+     await capture(page,"ilms-home-"+name+".png",true);
+     if(review)await capture(page,"ilms-hero-"+name+".png");
+    }
+    if(route==="/marketplace"&&review)await capture(page,"ilms-market-"+name+".png",true);
+    await checkSiteStyles(page);
+    if(["/","/about","/support","/marketplace"].includes(route))await checkMenu(page);
+    if(route==="/"){
+     await checkPhotography(page);
+     await checkSlides(page,name);
+     await checkFeatures(page);
+     if(name==="desktop")await checkDestinations(page);
+    }
+   }
+  }finally{await b.close()}
+ });
+}
