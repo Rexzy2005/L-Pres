@@ -33,7 +33,7 @@ function Livestock({farm,farms,species,animals,section,revision,refresh,owner,re
   </div>
   <div className="mt-4"><Loading {...list}>
    {list.data?.length===0&&<Empty>No livestock match these filters.</Empty>}
-   <ul className="divide-y divide-emerald-900/10">{list.data?.map(a=><li key={a.id}><button className="flex min-h-14 w-full flex-wrap items-center justify-between gap-2 text-left text-sm hover:text-emerald-900" type="button" onClick={()=>setSelected(a.id===selected?"":a.id)} aria-expanded={selected===a.id}>
+   <ul className="space-y-2">{list.data?.map(a=><li key={a.id}><button className="flex min-h-14 w-full flex-wrap items-center justify-between gap-2 text-left text-sm hover:text-emerald-900" type="button" onClick={()=>setSelected(a.id===selected?"":a.id)} aria-expanded={selected===a.id}>
     <span><strong className="block">{a.name}</strong><small>{human(a.species)} · {a.kind==="group"?a.unidentified_count+" unidentified head":"Individual"}{section==="registry"&&farms.find(f=>f.id===a.farm_id)?" · "+farms.find(f=>f.id===a.farm_id)?.name:""}</small></span>
     <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs">{human(a.status)}</span></button></li>)}</ul>
    <Pager offset={offset} count={list.data?.length??0} update={v=>{setOffset(v);setSelected("")}}/>
@@ -69,7 +69,7 @@ function Custody({farm,animals,revision,refresh}:{farm:Farm;animals:Animal[];rev
  </SaveForm>
  <div className="mt-4"><Loading {...transfers}>
  {transfers.data?.length===0&&<Empty>No custody transfers recorded.</Empty>}
- <ul className="divide-y divide-emerald-900/10">{transfers.data?.map(r=><li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"><div><strong>{r.target_farm_id===farm.id?"Incoming":"Outgoing"} · {r.quantity} head</strong><p>{human(r.status)} · {formatDate(r.created_at)} · Ref {r.id.slice(0,8)}</p></div>
+ <ul className="space-y-2">{transfers.data?.map(r=><li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"><div><strong>{r.target_farm_id===farm.id?"Incoming":"Outgoing"} · {r.quantity} head</strong><p>{human(r.status)} · {formatDate(r.created_at)} · Ref {r.id.slice(0,8)}</p></div>
  {r.status==="pending"&&<div className="flex flex-wrap gap-2">{(r.target_farm_id===farm.id?["accept","decline"]:["cancel"]).map(action=><button className={secondary} key={action} type="button" disabled={busy} onClick={()=>void decide(r.id,action)}>{human(action)}</button>)}</div>}</li>)}</ul>
  <Pager offset={offset} count={transfers.data?.length??0} update={setOffset}/>
  </Loading></div>
@@ -88,7 +88,7 @@ function Records({farm,animals,species,revision,refresh,assisted,anchor,linked}:
  return <div className="grid gap-4">
  <Box title="Feed inventory" aside={!assisted&&<button type="button" className={secondary} onClick={()=>setAdd(!add)}>{add?"Close feed setup":"Add inventory item"}</button>}><Loading {...stocks}>
   {stocks.data?.length===0&&<Empty>No feed inventory has been registered.</Empty>}
-  <ul className="divide-y divide-emerald-900/10">{stocks.data?.map(s=><li className="flex flex-wrap justify-between gap-2 py-2 text-sm" key={s.id}><strong>{s.name}</strong><span>{s.balance} {s.unit}{Number(s.balance)<=Number(s.reorder_level)?" · Low stock":""}</span></li>)}</ul>
+  <ul className="space-y-2">{stocks.data?.map(s=><li className="flex flex-wrap justify-between gap-2 py-2 text-sm" key={s.id}><strong>{s.name}</strong><span>{s.balance} {s.unit}{Number(s.balance)<=Number(s.reorder_level)?" · Low stock":""}</span></li>)}</ul>
  </Loading></Box>
  {add&&!assisted&&<Box title="Register a feed inventory item"><SaveForm label="Register item" onSave={async(v,idempotency_key)=>{
   await live("/farms/"+farm.id+"/feed-stock",{method:"POST",data:{name:text(v,"name"),unit:text(v,"unit"),reorder_level:text(v,"reorder_level")||"0",idempotency_key}});refresh();
@@ -106,7 +106,7 @@ function Records({farm,animals,species,revision,refresh,assisted,anchor,linked}:
   </div>
   <div className="mt-3"><Loading {...records}>
    {records.data?.length===0&&<Empty>No activity is recorded for these filters.</Empty>}
-   <ul className="divide-y divide-emerald-900/10">{records.data?.map(r=><li key={r.id} className="flex flex-wrap items-start justify-between gap-2 py-3 text-sm"><div>
+   <ul className="space-y-2">{records.data?.map(r=><li key={r.id} className="flex flex-wrap items-start justify-between gap-2 py-3 text-sm"><div>
     <strong>{human(r.activity)} · {formatDate(r.effective_on)}</strong><p>{animals.find(a=>a.id===r.animal_id)?.name??(r.animal_id?"Livestock reference "+r.animal_id.slice(0,8):"Whole farm")} · {r.quantity} {r.unit}</p>
     {r.note&&<p className="max-w-prose break-words text-stone-700">{r.note}</p>}{r.follow_up_on&&<p>Follow-up {formatDate(r.follow_up_on)}</p>}</div>
     {!assisted&&<button type="button" className={secondary} onClick={()=>setRecord(record?.id===r.id?null:r)}>Review or correct</button>}
@@ -140,7 +140,7 @@ function Finance({farm,revision,refresh}:{farm:Farm;revision:number;refresh:()=>
  <Field label="From"><input className={input} type="date" value={start} onChange={e=>{setStart(e.target.value);setOffset(0)}}/></Field><Field label="To"><input className={input} type="date" value={end} min={start||undefined} onChange={e=>{setEnd(e.target.value);setOffset(0)}}/></Field></div>
  <div className="mt-3"><Loading {...summary}>{summary.data&&<dl className="grid gap-3 sm:grid-cols-4">{Object.entries(summary.data.metrics).filter(([key])=>["received","paid","receivable","payable"].includes(key)).map(([key,value])=><div className="rounded-xl bg-stone-50 p-3" key={key}><dt className="text-sm">{human(key)}</dt><dd className="font-semibold">{money(value)}</dd></div>)}</dl>}</Loading></div>
  <div className="mt-3"><Loading {...ledger}>{ledger.data?.length===0&&<Empty>No financial entries in this view.</Empty>}
-  <ul className="divide-y divide-emerald-900/10">{ledger.data?.map(e=><li className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm" key={e.id}><div><strong>{human(e.direction)} · {money(e.amount)}</strong><p>{money(e.settled)} exchanged · {money(e.outstanding)} outstanding · {human(e.payment_status)}</p></div><button className={secondary} type="button" onClick={()=>setActive(active===e.id?"":e.id)}>View settlement history</button></li>)}</ul>
+  <ul className="space-y-2">{ledger.data?.map(e=><li className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm" key={e.id}><div><strong>{human(e.direction)} · {money(e.amount)}</strong><p>{money(e.settled)} exchanged · {money(e.outstanding)} outstanding · {human(e.payment_status)}</p></div><button className={secondary} type="button" onClick={()=>setActive(active===e.id?"":e.id)}>View settlement history</button></li>)}</ul>
   <Pager offset={offset} count={ledger.data?.length??0} update={v=>{setOffset(v);setActive("")}}/></Loading></div>
  </Box>{active&&<Box title={"Settlement history · "+active.slice(0,8)}>
   <div className="mb-3"><Loading {...payments}>{payments.data?.length?<ul>{payments.data.map(p=><li className="py-2 text-sm" key={p.id}>{formatDate(p.effective_on)} · {money(p.amount)} · {p.reason}</li>)}</ul>:<Empty>No settlements have been recorded.</Empty>}</Loading></div>

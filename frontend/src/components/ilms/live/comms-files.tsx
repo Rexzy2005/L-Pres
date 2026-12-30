@@ -16,9 +16,9 @@ export type PrivateFile = {
 
 export type Page<T> = { items: T[]; next_offset: number | null };
 export const note = (error: unknown, fallback: string) => error instanceof Error && error.message ? error.message : fallback;
-export const button = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold text-[#245139] ring-1 ring-inset ring-[#c9d8cd] hover:bg-[#edf4ec] disabled:opacity-50";
+export const button = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold text-[#245139] bg-[#e7f0e8] hover:bg-[#d6e7d8] disabled:opacity-50";
 export const action = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#245139] px-3 text-sm font-semibold text-white hover:bg-[#193c28] disabled:opacity-50";
-export const card = "grid min-w-0 gap-3 rounded-xl bg-white p-4 ring-1 ring-inset ring-[#dce5db] sm:p-5";
+export const card = "grid min-w-0 gap-3 rounded-xl bg-white p-4 sm:p-5";
 export const red = "rounded-lg bg-[#faefe9] px-3 py-2 text-sm text-[#842d23]";
 export const soft = "text-sm text-[#51665a]";
 const MAX_FILE_SIZE = 5 * 1024 * 1024;

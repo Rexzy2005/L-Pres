@@ -56,7 +56,7 @@ export function LiveReport({farm,farms,institution,species,revision,refresh}:{fa
  </Box>
  {!bad&&<Box title="Report results"><Loading {...data}>{data.data&&<><Metrics data={data.data}/><h3 className="mt-5 text-sm font-semibold">Matching report rows</h3>
  {!data.data.rows.length&&<Empty>No records match these filters.</Empty>}
- <ul className="mt-2 divide-y divide-emerald-900/10">{data.data.rows.map((r,i)=><li key={r.record_id??i} className="flex flex-wrap items-baseline justify-between gap-2 py-3 text-sm">
+ <ul className="mt-2 space-y-2">{data.data.rows.map((r,i)=><li key={r.record_id??i} className="flex flex-wrap items-baseline justify-between gap-2 py-3 text-sm">
   <strong>{human(r.activity)}{r.species?" · "+human(r.species):""}</strong>
   <span>{institution?(r.verified_count??0)+" verified · "+(r.reported_count??0)+" reported":(r.effective_on?formatDate(r.effective_on)+" · ":"")+(r.quantity??"")+(r.unit?" "+r.unit:"")+" · "+(r.evidence==="verified"?"Institutionally verified":"Reported, not verified")}</span>
  </li>)}</ul>

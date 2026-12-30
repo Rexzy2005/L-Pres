@@ -11,10 +11,10 @@ import { listingDetails, photoFor, reservedFor, type TradeListing, type TradeReq
 
 type Props = {view:View;mode:"exchange"|"market";initialTab?:Tab;run:(action:string,input:Input)=>Promise<unknown>|unknown};
 type Tab = "browse" | "listings" | "requests";
-const field = "mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800";
+const field = "mt-1 min-h-11 w-full rounded-xl bg-[#e8efe9] px-3 py-2 text-base sm:text-sm text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800";
 const label = "block text-sm font-medium text-slate-700";
 const cta = "inline-flex min-h-10 items-center justify-center rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800";
-const basic = "inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800";
+const basic = "inline-flex min-h-10 items-center justify-center rounded-lg bg-[#e8efe9] px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-[#dceade] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800";
 const cash = (price:number) => new Intl.NumberFormat("en-NG",{ maximumFractionDigits:2,style:"currency",currency:"NGN" }).format(price);
 const values = (e:FormEvent<HTMLFormElement>):Input => Object.fromEntries(Array.from(new FormData(e.currentTarget), ([key,value])=>[key,String(value)]));
 
@@ -177,7 +177,7 @@ export function ExchangePanel({view,mode,initialTab,run}:Props) {
         {item.owner!==user.id&&item.available&&!oversight&&<ExchangeReport listing={item.id} run={reportRun}/>}
       </div></article>;
     })()}
-    {tab==="listings"&&!editing&&!item&&<>{listings.filter(x=>oversight||x.owner===user.id).length===0?<Empty>No listings have been created yet.</Empty>:<ul className="divide-y rounded-xl border border-slate-200 bg-white">{listings.filter(x=>oversight||x.owner===user.id).map(x=>{
+    {tab==="listings"&&!editing&&!item&&<>{listings.filter(x=>oversight||x.owner===user.id).length===0?<Empty>No listings have been created yet.</Empty>:<ul className="space-y-2 rounded-xl bg-white">{listings.filter(x=>oversight||x.owner===user.id).map(x=>{
       const d=listingDetails(x);const terminal=["Closed","Exhausted"].includes(d.status);const reserved=x.reserved??reservedFor(requests,x.id);
       return <li key={x.id} className="exchange-manage-row"><div className="min-w-0">
         <h3 className="font-semibold">{x.title}</h3><p className="text-sm text-slate-600">{d.status} · {x.quantity} {x.unit} remaining · {reserved} reserved · {d.sold} completed</p>

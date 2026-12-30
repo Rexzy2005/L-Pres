@@ -131,7 +131,7 @@ export function DeviceLive({device,animals,canEdit,reload}:{device:Device;animal
    {associationBefore&&<button type="button" className={secondary+" mb-4"} onClick={()=>void moreAssociations()}>Load earlier pairings</button>}
    {latest.capabilities.includes("coordinates")&&<TrackingMap key={activePair} records={shown} latest={picture} zone={realZone}/>}
    <details className="mt-4"><summary className="cursor-pointer text-sm font-semibold text-[#205840]">Tracker event history</summary>
-    {liveEvents.length>0?<ol className="mt-2 divide-y divide-[#e4ece6]">{liveEvents.map(p=><li key={p.cursor} className="flex flex-wrap justify-between gap-2 p-2 text-sm"><span>{eventLabels[p.kind]??p.kind}{p.battery!==null?" · "+p.battery+"%":""}</span><time dateTime={p.at}>{stamp(p.at)}</time></li>)}</ol>:<div className="mt-2"><Empty>No events have been recorded for this pairing.</Empty></div>}
+    {liveEvents.length>0?<ol className="mt-2 space-y-2">{liveEvents.map(p=><li key={p.cursor} className="flex flex-wrap justify-between gap-2 p-2 text-sm"><span>{eventLabels[p.kind]??p.kind}{p.battery!==null?" · "+p.battery+"%":""}</span><time dateTime={p.at}>{stamp(p.at)}</time></li>)}</ol>:<div className="mt-2"><Empty>No events have been recorded for this pairing.</Empty></div>}
     {before!==null&&<button type="button" className={secondary+" mt-2"} onClick={()=>void moreHistory()}>Load older events</button>}
    </details>
    {signals.length>0&&<div className="mt-4 rounded-lg bg-[#edf5ef] p-3 text-sm"><p className="mb-2 font-semibold">New security signals</p><ul className="space-y-1">{signals.map(s=><li key={s.id}>{eventLabels[s.kind]??s.kind} · {stamp(s.at)}</li>)}</ul></div>}

@@ -16,7 +16,7 @@ export function FarmerVerification({onVerified}: {onVerified: () => void}) {
   return <Card title="Farmer verification" description="Only active farmers awaiting verification in your permitted districts appear here. Check the farmer and account ID against institutional records before saving.">
     {saved && <p className="mb-3 text-sm font-semibold" role="status">Verification recorded for {saved}.</p>}
     <Notice {...queue} empty={!items.length ? (offset ? "No more farmers on this page." : "No farmers are awaiting verification.") : undefined}/>
-    <div className="grid divide-y divide-[#dce7dc]">
+    <div className="grid gap-2">
       {items.map(person => <article key={person.id} className="grid gap-2 py-4">
         <h3 className="font-semibold">{person.fullName}</h3>
         <p className="text-sm">{words(person.role)} · {person.district}</p>

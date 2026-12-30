@@ -198,4 +198,4 @@ export function reportCsv(report:ReportDocument,query:ReportQuery):string{
     ["Area",query.area||"Authorized scope"],["Evidence",EVIDENCE_OPTIONS.find(x=>x.value===query.evidence)?.label??""],["Basis",report.note],
     [],["Indicator","Value"],...report.stats.map(x=>[x.label,x.value]),[],...(report.summaryRows.length?[report.summaryHeaders,...report.summaryRows,[]]:[]),report.headers,...report.rows]);
 }
-export const formatReportCell=(cell:string|number)=>typeof cell==="number"?numberFormat.format(cell):cell||"—";
+export const formatReportCell=(cell:string|number)=>typeof cell==="number"?numberFormat.format(cell):cell||"Not available";

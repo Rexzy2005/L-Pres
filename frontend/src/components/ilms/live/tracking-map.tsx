@@ -29,7 +29,7 @@ export function TrackingMap({records,latest,zone}:{records:Point[];latest:Point|
  const y=(p:Coordinate)=>130-(p.latitude-last.latitude-y0)*scale;
  const cx=zoom!==1?x(focus):240,cy=zoom!==1?y(focus):130,W=480/zoom,H=260/zoom;
  return <div className="space-y-3">
-  <div className="relative overflow-hidden rounded-xl border border-[#d4e4d6] bg-[#eff6f1]">
+  <div className="relative overflow-hidden rounded-xl bg-[#eff6f1]">
    <svg role="img" aria-label="Private coordinate chart of tracker reports, with north at the top" className="block aspect-[24/13] w-full" viewBox={[(cx-W/2),(cy-H/2),W,H].join(" ")}>
     <defs><pattern id={mark} width="22" height="22" patternUnits="userSpaceOnUse"><path d="M22 0H0V22" fill="none" stroke="#c9ded0" strokeWidth="1"/></pattern></defs>
     <rect width="1440" height="780" x="-480" y="-260" fill={"url(#"+mark+")"}/>
@@ -41,7 +41,7 @@ export function TrackingMap({records,latest,zone}:{records:Point[];latest:Point|
    <div className="absolute right-2 top-2 flex gap-1"><button type="button" className={secondary} aria-label="Zoom in" disabled={zoom>=3} onClick={()=>setZoom(Math.min(3,zoom+.5))}><Plus size={16}/></button><button type="button" className={secondary} aria-label="Zoom out" disabled={zoom<=1} onClick={()=>setZoom(Math.max(1,zoom-.5))}><Minus size={16}/></button></div>
   </div>
   <div className="rounded-lg bg-[#f2f6f1] p-3 text-sm text-[#324f41]"><p className="flex items-center gap-2 font-semibold"><MapPin size={15}/> {focus.latitude.toFixed(5)}, {focus.longitude.toFixed(5)}</p><p className="mt-1">{stamp(focus.at)}{focus.accuracy_m!==null?" · Approx. "+focus.accuracy_m+" m accuracy":""}</p></div>
-  <details><summary className="cursor-pointer text-sm font-semibold text-[#235640]">Choose a recorded position</summary><ol className="mt-2 divide-y divide-[#e3ebe4]">{points.map(p=><li key={p.cursor}><button type="button" onClick={()=>setSelected(p.cursor)} aria-pressed={p===focus} className="min-h-11 w-full rounded-lg px-3 text-left text-sm text-[#345549] aria-pressed:bg-[#e1efe5]">{stamp(p.at)} {p===last?" · Last known":""}</button></li>)}</ol></details>
+  <details><summary className="cursor-pointer text-sm font-semibold text-[#235640]">Choose a recorded position</summary><ol className="mt-2 space-y-2">{points.map(p=><li key={p.cursor}><button type="button" onClick={()=>setSelected(p.cursor)} aria-pressed={p===focus} className="min-h-11 w-full rounded-lg px-3 text-left text-sm text-[#345549] aria-pressed:bg-[#e1efe5]">{stamp(p.at)} {p===last?" · Last known":""}</button></li>)}</ol></details>
   <p className="text-xs text-[#4e665b]">The lines join recorded positions; they do not show the route taken between them.</p>
  </div>
 }

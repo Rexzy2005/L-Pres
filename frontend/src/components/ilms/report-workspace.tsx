@@ -11,19 +11,19 @@ import { Select } from "./select";
 
 type Run = (action:string,input:Input)=>unknown|Promise<unknown>;
 const INITIAL_QUERY:ReportQuery={type:"activity",from:"",to:"",area:"",evidence:""};
-const panel="min-w-0 rounded-2xl bg-white p-4 shadow-[0_3px_18px_rgba(27,64,48,0.05)] ring-1 ring-inset ring-emerald-900/10 sm:p-6";
-const input="h-12 w-full min-w-0 rounded-xl border border-emerald-950/15 bg-emerald-50/20 px-3 text-sm text-stone-950 outline-none transition hover:border-emerald-800/40 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20";
+const panel="min-w-0 rounded-2xl bg-white p-4 shadow-[0_3px_18px_rgba(27,64,48,0.05)] sm:p-6";
+const input="h-12 w-full min-w-0 rounded-xl bg-[#e8efe9] px-3 text-sm text-stone-950 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-900";
 const button="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-900 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-900 disabled:cursor-not-allowed disabled:opacity-50";
-const neutral="inline-flex min-h-11 items-center justify-center rounded-xl border border-emerald-900/15 px-4 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-900";
+const neutral="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#f3f6f1] px-4 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-900";
 
 function Table({headers,rows,caption}:{headers:string[];rows:(string|number)[][];caption:string}){
   const [limit,setLimit]=useState(12);
   return <>
-    {rows.length?<div className="overflow-x-auto rounded-xl ring-1 ring-emerald-900/10" aria-label={caption} role="region" tabIndex={0}>
+    {rows.length?<div className="overflow-x-auto rounded-xl" aria-label={caption} role="region" tabIndex={0}>
       <table className="w-full min-w-[28rem] text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-emerald-50/60 text-emerald-950"><tr>{headers.map(h=><th className="px-3 py-3 align-top font-semibold" key={h} scope="col">{h}</th>)}</tr></thead>
-        <tbody className="divide-y divide-emerald-900/10">{rows.slice(0,limit).map((row,index)=><tr key={index} className="align-top hover:bg-emerald-50/30">
+        <tbody>{rows.slice(0,limit).map((row,index)=><tr key={index} className="align-top even:bg-stone-50 hover:bg-emerald-50">
           {row.map((value,column)=><td className="max-w-[24rem] px-3 py-3 [overflow-wrap:anywhere] tabular-nums" key={column}>{formatReportCell(value)}</td>)}
         </tr>)}</tbody>
       </table>
