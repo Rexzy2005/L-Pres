@@ -24,7 +24,7 @@ export function FarmerVerification({onVerified}: {onVerified: () => void}) {
         <details>
           <summary className="cursor-pointer py-2 text-sm font-semibold">Record farmer verification</summary>
           <Action label="Save verification" run={form => live("/staff/accounts/" + person.id + "/verification", {
-            method: "POST", data: {reference: read(form, "reference")},
+            method: "POST", data: {reference: read(form, "reference"), expectedVerifiedAt: null},
           })} onDone={() => {
             setSaved(person.fullName);
             if (offset && items.length === 1) setOffset(offset - limit);

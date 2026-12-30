@@ -1,7 +1,7 @@
 """HTTP contracts for ILMS identity, profile, recovery and institutional access."""
 import re
 import secrets
-from datetime import timedelta
+from datetime import datetime, timedelta
 from functools import lru_cache
 from typing import Literal
 from uuid import UUID, uuid4
@@ -127,6 +127,7 @@ class Grant(Body):
 
 class Verification(Body):
     reference: str = Field(min_length=3, max_length=160)
+    expected_verified_at: datetime | None = Field(default=None, alias="expectedVerifiedAt")
 
 
 def phone_number(value: str) -> str:
@@ -674,10 +675,16 @@ def verify_farmer(account_id: UUID, body: Verification, actor: Actor = Depends(g
     reference = body.reference.strip()
     if len(reference) < 3:
         raise HTTPException(422, "Enter an institutional verification reference.")
+    # controlled_target holds the account lock. Queue entries assert a pending
+    # decision. Only an account manager can deliberately revise existing evidence.
+    manager = actor.can("manage-accounts", profile.district)
+    if ((not manager and profile.verified_at is not None) or
+            ("expected_verified_at" in body.model_fields_set and profile.verified_at != body.expected_verified_at)):
+        raise HTTPException(409, "Farmer verification changed. Refresh before saving.")
     profile.verified_at = utcnow()
     profile.verification_reference = reference
     audit(db, actor, "identity.farmer_verified", "account", account_id)
-    if not actor.can("manage-accounts", profile.district):
+    if not manager:
         # Verification authority is not a grant to read phone or profile details.
         result = {"id": account_id, "verifiedAt": profile.verified_at}
         db.commit()

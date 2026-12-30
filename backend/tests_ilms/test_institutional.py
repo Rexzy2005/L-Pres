@@ -89,7 +89,7 @@ def test_supervisor_verifies_without_account_access(client, db_session):
     assert client.get(QUEUE, headers=headers).json()["items"] == [
         {"id": str(local.id), "fullName": local.full_name, "role": "livestock-farmer", "district": "Jos South"}
     ]
-    body = {"reference": "CI review 1"}
+    body = {"reference": "CI review 1", "expectedVerifiedAt": None}
     assert client.post(f"{ACCOUNTS}/{outside.id}/verification", headers=headers, json=body).status_code == 404
     result = client.post(f"{ACCOUNTS}/{local.id}/verification", headers=headers, json=body)
     assert result.status_code == 200, result.text
@@ -107,3 +107,15 @@ def test_supervisor_verifies_without_account_access(client, db_session):
     assert client.post(f"{ACCOUNTS}/{outside.id}/verification", headers=headers, json=body).status_code == 200
     assert len(client.get(QUEUE, headers=headers).json()["items"]) == 1
     assert client.get(ACCOUNTS, headers=headers).status_code == 403
+
+    # An old queue, even one which omits the version, must not replace a decision.
+    path = f"{ACCOUNTS}/{local.id}/verification"
+    assert client.post(path, headers=headers, json={"reference": "Other evidence"}).status_code == 409
+    grant(db_session, supervisor.id, admin.id, "manage-accounts", "Jos South")
+    db_session.commit()
+    assert client.post(path, headers=headers, json=body).status_code == 409
+    correction = {"reference": "Reviewed correction", "expectedVerifiedAt": result.json()["verifiedAt"]}
+    assert client.post(path, headers=headers, json=correction).status_code == 200
+    assert client.post(path, headers=headers, json=correction).status_code == 409
+    db_session.expire_all()
+    assert db_session.get(Profile, local.id).verification_reference == "Reviewed correction"
