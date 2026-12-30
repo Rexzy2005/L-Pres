@@ -2,9 +2,17 @@
 
 Last updated: 30 December 2026 (WAT)
 
-## Current candidate: operational delivery
+## Public landing experience
 
-[Draft PR #19](https://github.com/Rexzy2005/L-Pres/pull/19), branch `feat/ilms-operational-delivery`, based on `004e50c`. This entry supersedes earlier pending-integration notes for this branch. Earlier deployment observations are historical, not an assessment of the current hosted revision.
+[Draft PR #20](https://github.com/Rexzy2005/L-Pres/pull/20), branch `feat/ilms-landing-experience`, based on `13f1f6e`. Review only. No production changes, new packages, API contracts, personal data or schema updates.
+
+- The home route uses the existing Plateau photography, crest and six stories. It adds direct story selection, a compact phone menu, a visible marketplace shortcut, accessible playback and a motion-sensitive layout.
+- Added public category links from the marketplace guide, farmer registration and invitation paths from five role descriptions, and a support link in the public footer. There is no public sign-up for staff or partner privileges.
+- Hosted verification: [landing Chromium](https://github.com/Rexzy2005/L-Pres/actions/runs/52762775817), [frontend](https://github.com/Rexzy2005/L-Pres/actions/runs/52762775732) and [PostgreSQL browser](https://github.com/Rexzy2005/L-Pres/actions/runs/52762775670) passed for `e235f1e`. Full-page screenshots were inspected at 390, 768 and 1440 px. Follow-up: keyboard-entry pause, tracker crop and short-screen checks at 320 px. See the [current review checks](https://github.com/Rexzy2005/L-Pres/pull/20/checks) for the tested revision.
+
+## Merged: operational delivery
+
+[PR #19](https://github.com/Rexzy2005/L-Pres/pull/19) merged as `13f1f6e` on 30 December 2026. This is a source merge, not confirmation of a production deployment.
 
 - Connected first-holding setup, explicit farm selection, paged animal and participant choices, safe retry behavior, record links, role-specific queues, specialist metrics and scoped CSV ranges. Verification and correction decisions are separated. Closed extension requests no longer count as waiting.
 - Prioritized mobile actions and urgent cases, readable all-time amounts, recent and upcoming records, tracker age per current pairing, support contact, message links and clear failed-load states. Hosted production builds reject review mode.
