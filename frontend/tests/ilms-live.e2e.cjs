@@ -121,6 +121,59 @@ test("live workspace preserves records across browser contexts without reading s
     await visible(guest.getByRole("link",{name:"Isolated CI feed",exact:true}));
     assert(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"mobile marketplace should not overflow");
     assert.equal(await guest.getByText("Authorized CI handoff").count(),0);
+    const feedLink=guest.getByRole("link",{name:"Isolated CI feed",exact:true});
+    const categories=guest.getByRole("navigation",{name:"Filter listings by category"});
+    const category=name=>categories.getByRole("link",{name,exact:true});
+    for(const name of ["All items","Feed","Manure","Livestock"])await visible(category(name));
+    const checkView=async grid=>{
+      await visible(guest.getByRole("button",{name:"Grid view",exact:true,pressed:grid}));
+      await visible(guest.getByRole("button",{name:"List view",exact:true,pressed:!grid}));
+      await visible(feedLink);
+    };
+    const publicScreen=async(width,height,name)=>{
+      await guest.setViewportSize({width,height});
+      const borders=await guest.evaluate(async()=>{
+        window.scrollTo({top:0,behavior:"instant"});
+        await document.fonts.ready;
+        await Promise.all([...document.images].filter(img=>img.checkVisibility()).map(img=>img.decode()));
+        return [...document.querySelectorAll("main *")].filter(el=>{
+          if(el.matches("input,select,textarea,button")||!el.checkVisibility({opacityProperty:true,visibilityProperty:true}))return false;
+          const style=getComputedStyle(el);
+          return ["Top","Right","Bottom","Left"].some(side=>
+            parseFloat(style["border"+side+"Width"])>0&&!/^(transparent|rgba\(.*?, 0\))$/.test(style["border"+side+"Color"]));
+        }).map(el=>el.outerHTML.split(">")[0]);
+      });
+      assert.deepEqual(borders,[],"Visible marketplace borders at "+width+"px: "+borders.join(", "));
+      assert.doesNotMatch(await guest.locator("body").innerText(),/\u2014/);
+      assert(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Marketplace overflow at "+width+"px");
+      if(name)await guest.screenshot({path:__dirname+"/../test-results/dashboard/public-"+name+".png",fullPage:true,animations:"disabled"});
+    };
+    await checkView(true);
+    await publicScreen(390,844,"market-mobile");
+    await publicScreen(320,844);
+    await publicScreen(1440,900,"market-desktop");
+    await click(guest,"List view");
+    await checkView(false);
+    await visible(guest.locator("main").getByText("35 kg available",{exact:true}));
+    await visible(guest.locator("main").getByText("Ask for price",{exact:true}));
+    await publicScreen(1440,900,"market-list");
+    await click(guest,"Grid view");
+    await checkView(true);
+    await guest.setViewportSize({width:390,height:844});
+    const filtered=site+"/marketplace?category=feed";
+    await category("Feed").click();
+    await guest.waitForURL(filtered);
+    await visible(category("Feed").and(guest.locator('[aria-current="page"]')));
+    await visible(feedLink);
+    await feedLink.click();
+    await guest.waitForURL(site+"/marketplace/"+listing.body.id+"?category=feed");
+    await visible(guest.getByRole("heading",{name:"Isolated CI feed",exact:true}));
+    assert.equal(await guest.getByText("Authorized CI handoff").count(),0);
+    await publicScreen(320,844);
+    await publicScreen(390,844,"item-mobile");
+    await guest.getByRole("link",{name:"Back to marketplace",exact:true}).click();
+    await guest.waitForURL(filtered);
+    await visible(feedLink);
     await guest.getByRole("button",{name:"Request Isolated CI feed",exact:true}).click();
     await guest.waitForURL("**/login?marketListing="+listing.body.id);
     const access=guest.getByRole("navigation",{name:"Account access"});

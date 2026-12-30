@@ -1,4 +1,4 @@
-name: Landing hero review
+name: Public site review
 on:
   pull_request:
     branches: [main]
@@ -10,6 +10,13 @@ on:
       - 'frontend/src/app/page.tsx'
       - 'frontend/src/app/loading.tsx'
       - 'frontend/src/components/layout/public-footer.tsx'
+      - 'frontend/src/components/layout/public-header.tsx'
+      - 'frontend/src/components/layout/public-site.css'
+      - 'frontend/src/app/globals.css'
+      - 'frontend/src/app/marketplace/**'
+      - 'frontend/src/app/about/**'
+      - 'frontend/src/app/support/**'
+      - 'frontend/public/ilms/exchange/**'
       - 'frontend/scripts/ilms-hero.test.cjs'
 permissions:
   contents: read
@@ -36,14 +43,14 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.57.0
           npx playwright install --with-deps chromium
-      - name: Verify slideshow and capture the hero
+      - name: Verify the static homepage, borderless public pages and marketplace
         run: |
           npm run start -- --hostname 127.0.0.1 > /tmp/ilms-hero.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true; cat /tmp/ilms-hero.log' EXIT
           for i in $(seq 1 30); do curl --fail --silent http://127.0.0.1:3000/ > /dev/null && break; sleep 1; done
           node --test scripts/ilms-hero.test.cjs
-      - name: Upload desktop and mobile hero screenshots
+      - name: Upload public desktop, tablet and mobile screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
