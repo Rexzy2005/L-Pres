@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 360" width="900" height="360">
+  <title>A farm between the hills of the Plateau</title>
+  <defs>
+    <g id="tree">
+      <path d="M-3 0L-1-33L-13-51L-1-41L5-58L3-40L17-52L3-33L5 0Z" fill="#253c2d"/>
+      <path d="M-37-40Q-51-51-28-56Q-28-65-10-62Q5-77 21-60Q38-61 34-54Q55-48 36-42Q20-38 0-44Q-27-36-37-40Z" fill="#1c4233"/>
+      <path d="M-38-50Q-30-60-20-55Q-17-63-9-60Q8-75 19-60Q7-63 1-57Q-6-59-10-53Z" fill="#497048"/>
+    </g>
+    <g id="cow" fill="#163d31">
+      <path d="M0 0Q-2-20 3-32Q10-39 33-36Q44-35 48-40Q53-44 61-37L65-30Q73-31 80-24L85-23L80-21Q82-15 74-10Q69-8 70-16L68-20Q64-13 57-12L54 0H51L51-13H46L43 0H40L41-14Q24-11 17-16L12-1H9L11-16L5-26L2 0ZM69-27Q62-31 64-38Q68-32 71-32L78-29L84-36Q83-27 75-26Z"/>
+    </g>
+  </defs>
+  <circle cx="588" cy="129" r="81" fill="#f8c874"/>
+  <path fill="#517b61" d="M62 244Q190 147 313 154Q377 159 429 124Q476 88 535 126L607 174Q650 178 730 122Q824 63 900 105V360H0Z"/>
+  <path fill="#90a566" d="M145 192Q264 134 409 188Q543 232 641 167Q667 149 708 156Q767 175 810 167L900 135V360H0Z"/>
+  <path fill="#6e9258" d="M0 224Q161 139 332 184Q535 260 620 200Q790 129 900 163V360H0Z"/>
+  <path fill="#e0b75e" d="M336 240Q441 195 548 213Q636 206 735 184Q844 164 900 190V360H332Z"/>
+  <path fill="#b8954e" d="M358 259Q502 209 617 228Q721 178 900 189V203Q788 190 662 240L702 251Q824 201 900 210V224Q766 220 734 259L791 272Q860 236 900 235V360H345Z"/>
+  <path fill="#426d48" d="M0 219Q114 179 276 212Q409 196 568 262Q805 227 900 255V360H0Z"/>
+  <g transform="translate(658 197)">
+    <path fill="#fff0c4" d="M0 0V-31L23-48L42-31V0Z"/>
+    <path fill="#cd9453" d="M42-31H101V0H42Z"/>
+    <path fill="#ab4c2e" d="M-7-30L22-54H85L108-29H42L22-47L3-30Z"/>
+    <path fill="#173f31" d="M14-22H27V0H14ZM55-21H67V-10H55ZM79-21H91V-10H79Z"/>
+  </g>
+  <use href="#tree" transform="translate(621 209) scale(.95)"/>
+  <use href="#tree" transform="translate(797 194) scale(1.48)"/>
+  <use href="#tree" transform="translate(863 196) scale(1.05)"/>
+  <use href="#tree" transform="translate(286 224) scale(.9)"/>
+  <use href="#tree" transform="translate(340 224) scale(.62)"/>
+  <path fill="#90a748" d="M0 292Q251 182 503 272Q616 212 900 278V360H0Z"/>
+  <path fill="#597a33" d="M0 290Q180 235 344 268Q481 308 634 265Q773 229 900 299V360H0Z"/>
+  <path fill="#e7bc67" d="M400 360Q444 305 574 291Q713 277 708 245Q732 288 579 305Q486 329 492 360Z"/>
+  <use href="#cow" transform="translate(371 285) scale(1.3)"/>
+  <use href="#cow" transform="translate(351 280) scale(-.85 .85)"/>
+  <use href="#cow" transform="translate(729 303) scale(-1.15 1.15)"/>
+  <path fill="#264f37" d="M0 216Q155 215 426 360H0ZM567 360Q750 266 900 286V360Z"/>
+  <use href="#tree" transform="translate(186 294) scale(2.08)"/>
+  <use href="#tree" transform="translate(827 312) scale(2.56)"/>
+  <path fill="#113d30" d="M0 247Q240 272 337 360H0ZM704 360Q813 300 900 308V360Z"/>
+</svg>
