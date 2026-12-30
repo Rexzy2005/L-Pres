@@ -73,6 +73,11 @@ test("authenticated dashboards match PostgreSQL and keep failed loads explicit",
           assert.ok((await action.boundingBox()).height >= 44);
         }
       }
+      if (role === "partner_pending") {
+        const support = page.getByRole("link", { name: "Contact L-PRES", exact: true });
+        assert.equal(await support.getAttribute("href"), "/support");
+        assert.equal(await page.locator("a[data-metric=listings]").count(), 0);
+      }
       const metrics = page.locator("a[data-metric]");
       const target = await metrics.count() ? metrics.first() : page.locator(".ilms-top a").first();
       const outline = await target.evaluate((element) => {

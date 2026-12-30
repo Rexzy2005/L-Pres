@@ -155,6 +155,7 @@ def seed(db):
     holder = person(db, "08090000012", "farmer", "Mikang", "holder")
     outsider = person(db, "08090000013", "farmer", "Bokkos", "outsider")
     admin_id = users["admin"].id
+    # A legacy grant is not worker coverage. Worker detail and summary must agree.
     grant(db, users["extension"].id, admin_id, "manage-extension", "Riyom")
     grant(db, users["health"].id, admin_id, "review-health", "Mangu")
     grant(db, users["supervisor"].id, admin_id, "institutional-reports", "Kanke")
@@ -237,6 +238,7 @@ def seed(db):
     assignment(db, holder_id, coordinator_id, "Wase", admin_id)
     for worker, district, status in (
         (extension_id, "Jos East", "submitted"), (extension_id, "Riyom", "assigned"),
+        (extension_id, "Jos East", "closed"), (coordinator_id, "Langtang North", "closed"),
         (extension_id, "Mangu", "submitted"), (extension_id, "Jos East", "resolved"),
         (coordinator_id, "Langtang North", "submitted"), (coordinator_id, "Langtang South", "assigned"),
         (coordinator_id, "Langtang South", "resolved"), (coordinator_id, "Wase", "submitted"),
@@ -327,6 +329,7 @@ def assert_summary(db, role, seeded, body):
             assert item["href"] == "/workspace/support#request-" + item["id"]
         elif role in {"farmer", "security"} and item["title"] == "Livestock security report":
             assert item["href"] == "/workspace/tracking#incident-" + item["id"]
+            assert " WAT · Ref " + item["id"][:8] in item["detail"]
             assert item["priority"]
         elif role in {"health", "farmer"} and item["id"] != "feed":
             assert item["href"] == "/workspace/health#case-" + item["id"]
@@ -429,21 +432,22 @@ def assert_summary(db, role, seeded, body):
         worker = ids["extension"]
         assignments = count("""
             SELECT count(*) FROM ilms_extension_assignments
-            WHERE worker_id = :worker AND ended_at IS NULL AND district IN ('Jos East','Riyom')
+            WHERE worker_id = :worker AND ended_at IS NULL AND district = 'Jos East'
         """, worker=worker)
         requests = count("""
             SELECT count(*) FROM ilms_support_requests
-            WHERE worker_id = :worker AND status <> 'resolved' AND district IN ('Jos East','Riyom')
+            WHERE worker_id = :worker AND status NOT IN ('resolved','closed') AND district = 'Jos East'
         """, worker=worker)
         activities = count("""
             SELECT count(*) FROM ilms_extension_activities
-            WHERE worker_id = :worker AND district IN ('Jos East','Riyom')
+            WHERE worker_id = :worker AND district = 'Jos East'
         """, worker=worker)
-        assert (assignments, requests, activities) == (2, 2, 2)
-        assert metrics["assignments"]["value"] == "2"
-        assert metrics["requests"]["value"] == "2"
-        assert metrics["activities"]["value"] == "2"
-        assert "Jos East" in body["scope"] and "Riyom" in body["scope"] and "Mangu" not in body["scope"]
+        assert (assignments, requests, activities) == (1, 1, 1)
+        assert metrics["assignments"]["value"] == str(assignments)
+        assert metrics["requests"]["value"] == str(requests)
+        assert metrics["activities"]["value"] == str(activities)
+        assert len(body["attention"]) == requests
+        assert "Jos East" in body["scope"] and "Riyom" not in body["scope"] and "Mangu" not in body["scope"]
         return
 
     if role == "coordinator":
@@ -453,13 +457,15 @@ def assert_summary(db, role, seeded, body):
         """)
         requests = count("""
             SELECT count(*) FROM ilms_support_requests
-            WHERE status <> 'resolved' AND district IN ('Langtang North','Langtang South')
+            WHERE status NOT IN ('resolved','closed') AND district IN ('Langtang North','Langtang South')
         """)
         activities = count("""
             SELECT count(*) FROM ilms_extension_activities
             WHERE district IN ('Langtang North','Langtang South')
         """)
         assert (assignments, requests, activities) == (2, 2, 2)
+        assert metrics["requests"]["value"] == str(requests)
+        assert len(body["attention"]) == requests
         assert "Langtang North" in body["scope"] and "Langtang South" in body["scope"] and "Wase" not in body["scope"]
         assert metrics["assignments"]["value"] == "2"
         return

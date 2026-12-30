@@ -14,7 +14,14 @@ def test_workspace_summary_matches_postgres_for_every_role(client, db_session):
             headers={"Authorization": "Bearer " + signed.json()["accessToken"]},
         )
         assert response.status_code == 200, response.text
-        assert_summary(db_session, role, seeded, response.json())
+        body = response.json()
+        assert_summary(db_session, role, seeded, body)
+        if role in {"extension", "coordinator"}:
+            queued = client.get("/api/v1/ilms/extension/requests",
+                                headers={"Authorization": "Bearer " + signed.json()["accessToken"]})
+            assert queued.status_code == 200
+            expected = {item["id"] for item in queued.json()["items"] if item["status"] not in {"resolved", "closed"}}
+            assert {alert["id"] for alert in body["attention"]} == expected
 
     # A short preview must not truncate the totals or hide high-priority cases.
     owner = seeded["ids"]["farmer"]

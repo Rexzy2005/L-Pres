@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -15,6 +16,7 @@ from app.ilms.gps_models import SecurityIncident, TrackerDevice, TrackingGrant
 from app.ilms.health.models import (
     DiseaseAdvisory, ExtensionActivity, ExtensionAssignment, HealthCase, IllnessReport, SupportRequest,
 )
+from app.ilms.health.service import support_scope
 from app.ilms.identity_models import Profile
 from app.ilms.institutional import ACCESS
 from app.ilms.records_models import IlmsAnimal, IlmsFarm, IlmsFarmRecord, IlmsFeedStock, IlmsFinancialEntry, IlmsSpecies
@@ -154,7 +156,9 @@ def case_alert(row, district=False):
 
 
 def incident_alert(row):
-    return Attention(id=str(row.id), title="Livestock security report", detail=row.status.replace("_", " "),
+    stamp = row.reported_at.astimezone(ZoneInfo("Africa/Lagos")).strftime("%d %b %Y, %H:%M WAT")
+    return Attention(id=str(row.id), title="Livestock security report",
+                     detail=f"{row.status.replace('_', ' ').capitalize()} · {stamp} · Ref {str(row.id)[:8]}",
                      href=f"/workspace/tracking#incident-{row.id}", priority=True)
 
 
@@ -191,7 +195,7 @@ def farmer_summary(db: Session, actor: Actor) -> Summary:
     devices = position_counts(db, farms=farms)
     position_detail = (f"Positions: {devices['recent']} recent · {devices['stale']} stale · "
                        f"{devices['unclassified']} unknown" if devices["total"] else "Set up a device to see recorded positions")
-    incidents_total, incidents = preview(db, select(SecurityIncident.id, SecurityIncident.status).where(
+    incidents_total, incidents = preview(db, select(SecurityIncident.id, SecurityIncident.status, SecurityIncident.reported_at).where(
         SecurityIncident.farm_id.in_(farms), SecurityIncident.status.in_(OPEN_INCIDENTS)
     ).order_by(SecurityIncident.reported_at.desc(), SecurityIncident.id), 3)
     low_stock = int(db.scalar(select(func.count()).select_from(IlmsFeedStock).where(
@@ -235,7 +239,7 @@ def trade_summary(db: Session, actor: Actor) -> Summary:
             return Summary(scope="No approved market organisation is linked to this account.", period=PERIOD, metrics=[
                 metric("listings", "Eligible livestock", "", "Approved organisation membership is required", "/workspace/market", False),
                 metric("requests", "Requests", "", "Request totals are hidden until membership is confirmed", "/workspace/market", False),
-            ], attention=[], clear="Request totals are not shown because organisation membership could not be confirmed.")
+            ], attention=[], clear="Ask L-PRES to confirm your organisation and your access as its representative.")
     listing_filter = [listings.c.owner_id == actor.user_id, listings.c.status == "active"] if own else [
         listings.c.owner_id != actor.user_id, listings.c.resource == "livestock", listings.c.status == "active",
         listings.c.offered > listings.c.reserved + listings.c.completed,
@@ -263,25 +267,22 @@ def trade_summary(db: Session, actor: Actor) -> Summary:
 
 
 def extension_districts(actor: Actor) -> list[str]:
-    found = [actor.district] if actor.district in DISTRICTS else []
-    for _permission, district in actor.scoped_grants:
-        if district in DISTRICTS and district not in found:
-            found.append(district)
-    return sorted(found)
+    # Worker lists are limited to the worker's own coverage. A separate staff
+    # permission must not reveal extra assignments, support or field activity.
+    return sorted(district for district in DISTRICTS if actor.covers(district))
 
 
 def extension_summary(db: Session, actor: Actor) -> Summary:
     districts = extension_districts(actor)
 
     def zone(column):
-        return column.in_(districts) if districts else column.is_(None)
+        return column.in_(districts)
     assignments = int(db.scalar(select(func.count()).select_from(ExtensionAssignment).where(
         ExtensionAssignment.worker_id == actor.user_id, ExtensionAssignment.ended_at.is_(None),
         zone(ExtensionAssignment.district),
     )) or 0)
     requests_total, requests = preview(db, select(SupportRequest.id, SupportRequest.category, SupportRequest.status).where(
-        SupportRequest.worker_id == actor.user_id, SupportRequest.status != "resolved",
-        zone(SupportRequest.district),
+        support_scope(actor), SupportRequest.status.not_in(("resolved", "closed")),
     ).order_by(SupportRequest.created_at.desc(), SupportRequest.id))
     activities = int(db.scalar(select(func.count()).select_from(ExtensionActivity).where(
         ExtensionActivity.worker_id == actor.user_id, zone(ExtensionActivity.district)
@@ -291,7 +292,7 @@ def extension_summary(db: Session, actor: Actor) -> Summary:
         period=PERIOD,
         metrics=[
             metric("assignments", "Assigned farmers", assignments, "Active assignments in this scope", "/workspace/support"),
-            metric("requests", "Open requests", requests_total, "Support that is not resolved", "/workspace/support"),
+            metric("requests", "Open requests", requests_total, "Assigned requests still awaiting action", "/workspace/support"),
             metric("activities", "Field activities", activities, "Visits and follow-up recorded in this scope", "/workspace/field-activity"),
             message_metric(db, actor),
         ],
@@ -306,7 +307,7 @@ def coordinator_summary(db: Session, actor: Actor) -> Summary:
     assignments = int(db.scalar(select(func.count()).select_from(ExtensionAssignment).where(
         ExtensionAssignment.ended_at.is_(None), zone)) or 0)
     requests_total, requests = preview(db, select(SupportRequest.id, SupportRequest.category, SupportRequest.status, SupportRequest.district).where(
-        SupportRequest.status != "resolved", SupportRequest.district.in_(districts) if districts else SupportRequest.id.is_(None)
+        support_scope(actor), SupportRequest.status.not_in(("resolved", "closed")),
     ).order_by(SupportRequest.created_at.desc(), SupportRequest.id))
     activities = int(db.scalar(select(func.count()).select_from(ExtensionActivity).where(
         ExtensionActivity.district.in_(districts) if districts else ExtensionActivity.id.is_(None))) or 0)
@@ -315,7 +316,7 @@ def coordinator_summary(db: Session, actor: Actor) -> Summary:
         period=PERIOD,
         metrics=[
             metric("assignments", "Assigned farmers", assignments, "Active assignments in every authorized area", "/workspace/support"),
-            metric("requests", "Open requests", requests_total, "Unresolved support in every authorized area", "/workspace/support"),
+            metric("requests", "Open requests", requests_total, "Requests still awaiting action in authorized areas", "/workspace/support"),
             metric("activities", "Field activities", activities, "Recorded across every authorized area", "/workspace/field-activity"),
             message_metric(db, actor),
         ],
@@ -389,7 +390,7 @@ def security_summary(db: Session, actor: Actor) -> Summary:
     farms = select(IlmsFarm.id).where(IlmsFarm.id.in_(granted), IlmsFarm.district.in_(districts)) if districts else select(IlmsFarm.id).where(IlmsFarm.id.is_(None))
     farm_count = int(db.scalar(select(func.count()).select_from(farms.subquery())) or 0)
     devices = int(db.scalar(select(func.count()).select_from(TrackerDevice).where(TrackerDevice.farm_id.in_(farms))) or 0)
-    incidents_total, incidents = preview(db, select(SecurityIncident.id, SecurityIncident.status).where(
+    incidents_total, incidents = preview(db, select(SecurityIncident.id, SecurityIncident.status, SecurityIncident.reported_at).where(
         SecurityIncident.farm_id.in_(farms), SecurityIncident.status.in_(OPEN_INCIDENTS)
     ).order_by(SecurityIncident.reported_at.desc(), SecurityIncident.id))
     return Summary(

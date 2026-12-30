@@ -46,6 +46,7 @@ function Dashboard({ actions }: { actions: Action[] }) {
 
   const money = summary?.metrics.filter(item => item.href === "/workspace/finance") ?? [];
   const counts = summary?.metrics.filter(item => item.href !== "/workspace/finance") ?? [];
+  const needsMembership = counts.some(item => item.key === "listings" && !item.available);
   const firstAnimal = counts.some(item => item.key === "livestock" && item.available && item.value === "0")
     && actions.some(action => action.href === "/workspace/livestock#register");
   const alerts = summary?.attention ?? [];
@@ -77,7 +78,9 @@ function Dashboard({ actions }: { actions: Action[] }) {
       </section>}
       <section className="ilms-card">
         <header><h2>Your records</h2><p>{summary.scope}</p><p>{summary.period}</p></header>
-        {!alerts.length && summary.clear && <p className="ilms-empty">{summary.clear}</p>}
+        {!alerts.length && summary.clear && <p className="ilms-empty">{summary.clear}
+          {needsMembership && <> <Link href="/support" className="font-semibold underline">Contact L-PRES</Link></>}
+        </p>}
         {!!counts.length && <div className="overview-counts">{counts.map(item => <Figure key={item.key} item={item} />)}</div>}
         {!!money.length && <div>
           <h3>Farm finances · All time</h3>
@@ -102,7 +105,7 @@ function Figure({ item }: { item: Metric }) {
   const body = <>
     <span><Icon size={17} aria-hidden />{item.label}</span>
     <strong>{item.available ? item.value : "Unavailable"}</strong>
-    <small>{item.detail}</small>
+    {item.available && <small>{item.detail}</small>}
   </>;
   return item.available ? <Link data-metric={item.key} href={item.href}>{body}</Link>
     : <div data-metric={item.key}>{body}</div>;
