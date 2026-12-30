@@ -167,7 +167,7 @@ export function LiveWorkspace(){
         {error&&<p role="alert" className="ilms-feedback error">{error}</p>}
         {!section&&<Link className="ilms-primary" href="/workspace">Return to your workspace</Link>}
         {section==="overview"&&<OperationalOverview actorId={actor.id} actions={role==="farmer" ? farmerActions :
-          authorized.filter(item=>item!=="overview").slice(0,5).map(item=>({href:sectionPath(item),label:modules[item].label,icon:modules[item].icon}))}/>
+          authorized.filter(item=>item!=="overview").slice(0,5).map(item=>({href:sectionPath(item),label:modules[item].label,icon:modules[item].icon}))}/>}
         {section==="institutional-reports"&&role!=="supervisor" ? <SpecialistReports actor={actor}/> :
           section&&farmPages.has(section)&&<FarmLive key={section} actor={actor} section={section}/>}
         {section&&healthPages.has(section)&&<HealthLive key={section} actor={{...actor,role}} section={section}/>}
