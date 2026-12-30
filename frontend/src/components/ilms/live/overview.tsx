@@ -11,7 +11,7 @@ import { live } from "@/lib/ilms-live-client";
 type Action = { href: string; label: string; icon: LucideIcon };
 type Metric = { key: string; label: string; value: string; detail: string; href: string; available: boolean };
 type Attention = { priority: boolean; id: string; title: string; detail: string; href: string };
-type Summary = { scope: string; period: string; metrics: Metric[]; attention: Attention[]; clear: string };
+type Summary = { scope: string; period: string; metrics: Metric[]; attention: Attention[]; upcoming?: Attention[]; recent?: Attention[]; clear: string };
 
 const icons: Record<string, LucideIcon> = {
   livestock: Tractor, expense: Wallet, difference: Wallet, income: Wallet, outstanding: Wallet, illness: Stethoscope, trackers: MapPin,
@@ -72,6 +72,9 @@ function Dashboard({ actions }: { actions: Action[] }) {
           <AttentionList items={alerts.slice(visible)} />
         </details>}
       </section>}
+      {!!summary.upcoming?.length && <section className="overview-timeline ilms-card">
+        <h2>Upcoming vaccination follow-ups</h2><AttentionList items={summary.upcoming}/>
+      </section>}
       <section className="ilms-card">
         <header><h2>Your records</h2><p>{summary.scope}</p><p>{summary.period}</p></header>
         {!alerts.length && summary.clear && <p className="ilms-empty">{summary.clear}</p>}
@@ -81,6 +84,9 @@ function Dashboard({ actions }: { actions: Action[] }) {
           <div className="overview-money">{money.map(item => <Figure key={item.key} item={item} />)}</div>
         </div>}
       </section>
+      {!!summary.recent?.length && <section className="overview-timeline ilms-card">
+        <h2>Recently added records</h2><AttentionList items={summary.recent}/>
+      </section>}
     </>}
   </div>;
 }

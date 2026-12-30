@@ -149,8 +149,12 @@
 .overview-actions a:first-child { background:var(--green); color:white }
 .overview-actions a:hover,.overview-alerts a:hover { text-decoration:underline; text-underline-offset:3px }
 .overview-alerts { background:#fff2dc; color:#673613; padding:1rem 1rem .55rem }
-.overview-alerts ul { display:grid; column-gap:1.5rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr)) }
-.overview-alerts a { display:flex; align-items:center; justify-content:space-between; gap:.6rem; min-height:48px; padding:.55rem 0; font-size:.95rem }
+.overview-alerts ul,.overview-timeline ul { display:grid; column-gap:1.5rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr)) }
+.overview-alerts a,.overview-timeline a { display:flex; align-items:center; justify-content:space-between; gap:.6rem; min-height:48px; padding:.55rem 0; font-size:.95rem }
+.overview-timeline a { padding:.8rem; background:#f4f7f1; color:#20452f; overflow-wrap:anywhere }
+.overview-timeline a:hover { background:#e4efe2 }
+.overview-timeline ul { gap:.55rem }
+.overview-timeline small { display:block; color:#445e4c }
 .overview-alerts summary { cursor:pointer; font-weight:650; font-size:.9rem; min-height:44px; padding:.65rem 0 }
 .overview small { display:block; font-size:.84rem; line-height:1.4 }
 .overview .ilms-card { grid-template-columns:minmax(0,1fr) }

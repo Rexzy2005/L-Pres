@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import case, func, select, text
 from sqlalchemy.orm import Session
 
@@ -17,7 +17,9 @@ from app.ilms.health.models import (
 )
 from app.ilms.identity_models import Profile
 from app.ilms.institutional import ACCESS
-from app.ilms.records_models import IlmsAnimal, IlmsFarm, IlmsFeedStock, IlmsFinancialEntry, IlmsSpecies
+from app.ilms.records_models import IlmsAnimal, IlmsFarm, IlmsFarmRecord, IlmsFeedStock, IlmsFinancialEntry, IlmsSpecies
+from app.ilms.records_service import when
+from app.ilms.tracker_status import position_counts
 from app.ilms.trade_models import engagements, listings, members, organizations
 from app.models.user import User
 
@@ -49,6 +51,8 @@ class Summary(BaseModel):
     metrics: list[Metric]
     attention: list[Attention]
     clear: str
+    upcoming: list[Attention] = Field(default_factory=list)
+    recent: list[Attention] = Field(default_factory=list)
 
 
 def naira(value) -> str:
@@ -154,6 +158,25 @@ def incident_alert(row):
                      href=f"/workspace/tracking#incident-{row.id}", priority=True)
 
 
+def record_preview(db: Session, farms, *, upcoming: bool) -> list[Attention]:
+    rec = IlmsFarmRecord
+    date_column = rec.follow_up_on if upcoming else rec.effective_on
+    query = (select(rec.id, rec.activity, date_column.label("day"), IlmsFarm.name.label("holding"),
+                    IlmsAnimal.name.label("animal"))
+             .select_from(rec).join(IlmsFarm, IlmsFarm.id == rec.farm_id)
+             .outerjoin(IlmsAnimal, (IlmsAnimal.id == rec.animal_id) & (IlmsAnimal.farm_id == rec.farm_id))
+             .where(rec.farm_id.in_(farms)))
+    if upcoming:
+        query = query.where(rec.activity == "vaccination", rec.follow_up_on >= when(),
+                            IlmsAnimal.status == "active").order_by(rec.follow_up_on, rec.id)
+    else:
+        query = query.order_by(rec.created_at.desc(), rec.id)
+    return [Attention(id=str(row.id), title=row.activity.replace("_", " ").capitalize()
+                      + (" · " + row.animal if row.animal else ""),
+                      detail=row.day.strftime("%d %b %Y") + " · " + row.holding,
+                      href=f"/workspace/records#record-{row.id}") for row in db.execute(query.limit(3))]
+
+
 def farmer_summary(db: Session, actor: Actor) -> Summary:
     farms = livestock_farms(db, actor)
     farm_count = int(db.scalar(select(func.count()).select_from(farms.subquery())) or 0)
@@ -165,7 +188,9 @@ def farmer_summary(db: Session, actor: Actor) -> Summary:
         func.coalesce(func.sum(entry.settled).filter(entry.direction == "expense"), 0),
     ).where(entry.farm_id.in_(farms))).one()
     cases_total, cases = open_cases(db, IllnessReport.farmer_id == actor.user_id, 4)
-    devices = int(db.scalar(select(func.count()).select_from(TrackerDevice).where(TrackerDevice.farm_id.in_(farms))) or 0)
+    devices = position_counts(db, farms=farms)
+    position_detail = (f"Positions: {devices['recent']} recent · {devices['stale']} stale · "
+                       f"{devices['unclassified']} unknown" if devices["total"] else "Set up a device to see recorded positions")
     incidents_total, incidents = preview(db, select(SecurityIncident.id, SecurityIncident.status).where(
         SecurityIncident.farm_id.in_(farms), SecurityIncident.status.in_(OPEN_INCIDENTS)
     ).order_by(SecurityIncident.reported_at.desc(), SecurityIncident.id), 3)
@@ -190,11 +215,12 @@ def farmer_summary(db: Session, actor: Actor) -> Summary:
             metric("difference", "Difference", naira(income - paid), "Received less paid, not profit", "/workspace/finance"),
             metric("outstanding", "Outstanding", naira(outstanding), "Recorded income that is not yet received", "/workspace/finance"),
             metric("illness", "Illness reports", cases_total, "Open reports on this account", "/workspace/health"),
-            metric("trackers", "Trackers", devices, "Devices on every active livestock farm", "/workspace/tracking"),
+            metric("trackers", "Trackers", devices["total"], position_detail, "/workspace/tracking"),
             metric("incidents", "Security reports", incidents_total, "Open reports on every active livestock farm", "/workspace/tracking"),
             message_metric(db, actor),
         ],
         attention=attention,
+        upcoming=record_preview(db, farms, upcoming=True), recent=record_preview(db, farms, upcoming=False),
         clear="No open illness reports, low feed stock, or open security reports.",
     )
 
@@ -231,7 +257,7 @@ def trade_summary(db: Session, actor: Actor) -> Summary:
             metric("requests", "Requests", waiting_total, "Requested or accepted, across the full list", href),
             message_metric(db, actor),
         ],
-        attention=[Attention(id=str(row.id), title=row.title, detail=row.status, href=href) for row in waiting],
+        attention=[Attention(id=str(row.id), title=row.title, detail=row.status, href=f"{href}?request={row.id}") for row in waiting],
         clear="No exchange requests are waiting.",
     )
 
