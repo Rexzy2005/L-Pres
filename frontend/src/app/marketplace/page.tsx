@@ -18,6 +18,7 @@ const icons = { feed: Wheat, manure: Sprout, livestock: Tractor };
 export default async function MarketplacePage({ searchParams }: { searchParams: MarketParams }) {
   const { kind, page } = listingContext(searchParams);
   const data = await catalogue(kind, page);
+  const paginated = page > 1 || data?.has_more;
   const filters = (
     <nav className="market-filters" aria-label="Filter listings by category">
       <Link href="/marketplace" prefetch={false} aria-current={!kind ? "page" : undefined}>
@@ -39,7 +40,7 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
       <CatalogueView filters={filters} hasItems={Boolean(data?.items.length)}>
         <div className="market-results-heading">
           <h2 id="listings-title">{kind ? groups[kind].label + " listings" : "Available listings"}</h2>
-          {data && data.items.length > 0 && <p>Page {page} · {data.items.length} {data.items.length === 1 ? "item" : "items"} on this page</p>}
+          {data && data.items.length > 0 && <p>{paginated && `Page ${page} · `}{data.items.length} {data.items.length === 1 ? "item" : "items"}{paginated && " on this page"}</p>}
         </div>
         {data === null ? (
           <div className="market-message" role="status">

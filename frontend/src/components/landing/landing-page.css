@@ -28,7 +28,7 @@
   overflow: hidden;
   border-radius: 48% 48% 5% 5% / 45% 45% 5% 5%;
 }
-.field-scene img { object-fit: cover; object-position: 97% center; }
+.field-scene img { object-fit: cover; object-position: right center; }
 
 .landing-page main h2 {
   font-size: clamp(2.5rem, 4vw, 3.9rem);
@@ -61,7 +61,7 @@
 .field-roles { padding-block: var(--space); background: #e5ecdb; }
 .field-roles .site-wrap { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: start; gap: clamp(2.5rem, 6vw, 6.5rem); }
 .field-roles h2 + p, .field-role-options p { max-width: 47ch; color: var(--copy); line-height: 1.45; font-size: 1.125rem; }
-.field-roles h2 + p { margin-top: .7rem; }
+.field-roles h2 + p { margin-top: .7rem; text-wrap: balance; }
 .field-visit { position: relative; overflow: hidden; border-radius: 1.5rem; aspect-ratio: .88; }
 .field-visit img { object-fit: cover; object-position: 97% center; }
 .field-role-options { margin-top: 1.65rem; display: grid; gap: .4rem; }
@@ -81,7 +81,7 @@
 @media (max-width: 54rem) {
   .field-hero { grid-template-columns: minmax(0, 1fr); gap: 2rem; padding-block: 2.25rem 3.5rem; }
   .field-copy { text-align: center; }
-  .field-copy-intro { margin-inline: auto; }
+  .field-copy-intro { margin-inline: auto; max-width: 44ch; text-wrap: balance; }
   .field-copy h1 { font-size: clamp(2.9rem, 12.9vw, 5rem); }
   .field-copy .site-label, .field-actions { justify-content: center; }
   .field-actions { margin-top: 1.35rem; gap: .6rem 1.25rem; }
@@ -100,7 +100,7 @@
   .field-actions { gap: .45rem .9rem; }
   .field-actions a { font-size: .93rem; }
   .field-scene { aspect-ratio: 1.12; }
-  .field-scene img { object-position: 99% center; }
+  .field-scene img { object-position: right center; }
   .field-tools ul { grid-template-columns: minmax(0, 1fr); }
   .field-tools li p { margin-top: .3rem; font-size: 1rem; }
   .field-tools svg { width: 22px; }

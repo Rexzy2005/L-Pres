@@ -67,7 +67,7 @@
 .site-footer > .site-wrap { display: grid; grid-template-columns: 1.6fr .85fr .85fr; gap: 2.25rem; }
 .site-footer a { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; color: var(--forest); }
 .site-footer a:hover { color: #854d1b; }
-.site-footer p { max-width: 34ch; margin-block: .9rem .5rem; color: var(--copy); }
+.site-footer p { max-width: 38ch; margin-block: .9rem .5rem; color: var(--copy); text-wrap: balance; }
 .site-footer > div > div > a { font-weight: 600; }
 .site-footer nav { display: flex; flex-direction: column; align-items: flex-start; }
 .site-footer h2 { font-family: inherit; margin-bottom: .75rem; font-size: .82rem; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }

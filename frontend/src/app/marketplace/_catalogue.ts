@@ -41,9 +41,10 @@ const money = new Intl.NumberFormat("en-NG", {
   style: "currency", currency: "NGN", minimumFractionDigits: 0, maximumFractionDigits: 2,
 });
 const quantity = new Intl.NumberFormat("en-NG", { maximumFractionDigits: 2 });
+const perUnit = { kg: "kg", bags: "bag", bales: "bale", tonnes: "tonne", head: "head" } as const;
 export const formattedPrice = (item: Product) => item.asking_price === null
-  ? "Ask for price" : money.format(item.asking_price) + " / " + item.unit;
-export const formattedQuantity = (item: Product) => quantity.format(item.available) + " " + item.unit + " available";
+  ? "Ask for price" : money.format(item.asking_price) + " / " + perUnit[item.unit];
+export const formattedQuantity = (item: Product) => quantity.format(item.available) + " " + (item.available === 1 ? perUnit[item.unit] : item.unit) + " available";
 export const splitTitle = (item: Product) => ({
   title: item.title.replace(/\s*\[demo\]$/i, ""),
   demo: /\s*\[demo\]$/i.test(item.title),
