@@ -95,10 +95,17 @@ test("homepage layout, story selectors, menu and destinations",{timeout:90000},a
    await checkStory(page,0);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
    if(name)await capture(page,`ilms-home-${name}.png`,true);
+   if(width===320){
+    const actions=await hero.locator(".field-hero-actions a").evaluateAll(links=>links.map(a=>a.getBoundingClientRect().top));
+    assert.equal(actions.length,2);
+    assert.equal(actions[0],actions[1],"Keep both landing actions alongside each other");
+    await capture(page,"ilms-small-livestock.png");
+   }
    await checkMenu(page);
    assert.equal(await hero.getByRole("button",{name:/^Show slide /}).count(),stories.length);
    for(let index=stories.length-1;index>=0;index--){
     await selectStory(page,index);
+    if(width===320&&index===5)await capture(page,"ilms-small-outbreak.png");
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,`${stories[index][0]} at ${width}px`);
    }
    if(name==="desktop")await checkDestinations(page);
@@ -158,5 +165,12 @@ test("automatic rotation switches the story with its image and can be paused", {
   await page.getByRole("button",{name:"Play slideshow"}).click();
   await checkStory(page,2);
   await selectStory(page,5);
+  await page.getByRole("button",{name:"Play slideshow"}).click();
+  await page.getByRole("button",{name:"Pause slideshow"}).waitFor();
+  await page.locator(".landing-header__signin").focus();
+  await page.keyboard.press("Tab");
+  const registration=heroRegion(page).getByRole("link",{name:"Create a farmer account"});
+  assert.ok(await registration.evaluate(a=>document.activeElement===a),"Keyboard entry did not reach registration");
+  await page.getByRole("button",{name:"Play slideshow"}).waitFor();
  }finally{await b.close()}
 });

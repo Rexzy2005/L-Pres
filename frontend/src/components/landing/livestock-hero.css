@@ -177,13 +177,7 @@
     grid-template-columns: auto 1fr auto;
     gap: 1rem;
   }
-  .field-hero-strip {
-    grid-row: 1;
-    grid-column: 1 / -1;
-    max-width: none;
-    width: 100%;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
+  .field-hero-strip { grid-area: 1 / 1 / auto / -1; width: 100%; }
   .field-hero-strip button { aspect-ratio: 1.8; }
 }
 
@@ -207,6 +201,7 @@
 
 @media (max-width: 32rem) {
   .field-hero-media { bottom: 30%; }
+  .field-hero[data-story="tracking"] .field-hero-media { bottom: 34%; }
   .field-hero-copy h1 { margin-block: .42em .27em; }
   .field-hero-actions { gap: .3rem 1.1rem; }
   .field-hero-actions a { min-height: 48px; gap: .35rem; font-size: .9375rem; }
@@ -226,6 +221,23 @@
   .field-hero-actions a { font-size: .875rem; }
   .field-hero-cta { padding-inline: .7rem; }
   .field-hero-strip { gap: .25rem; }
+}
+
+@media (max-width: 22rem) {
+  .field-hero-cta svg { display: none; }
+  .field-hero-cta { padding-inline: .55rem; }
+  .field-hero-actions a { gap: .2rem; }
+}
+
+@media (max-width: 32rem) and (max-height: 45rem) {
+  .field-hero { min-height: max(100svh, 40rem); }
+  .field-hero .field-hero-media { bottom: 39%; }
+  .field-hero-media::after {
+    background: linear-gradient(180deg, rgb(5 19 15 / 82%), transparent 37%, rgb(5 19 15 / 10%) 46%, #0b241d 100%);
+  }
+  .field-hero-inner { gap: 1.25rem; }
+  .field-hero-actions { margin-top: 1rem; }
+  .field-hero-copy h1 { margin-block: .34em .2em; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

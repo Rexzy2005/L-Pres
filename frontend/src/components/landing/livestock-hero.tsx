@@ -20,7 +20,7 @@ const slides = [
     title: "Ask for help.", accent: "Stay in touch.", detail: "Message your extension officer and follow up in one place.",
   },
   {
-    id: "tracking", src: "/images/hero/collar.webp", position: "87%", label: "Animal tracking",
+    id: "tracking", src: "/images/hero/collar.webp", position: "80%", label: "Animal tracking",
     title: "Track your", accent: "livestock.", detail: "See the last location reported by a supported tracker.",
   },
   {
@@ -60,12 +60,13 @@ export function LivestockHero() {
     const check = () => setPageVisible(!document.hidden);
     check();
     document.addEventListener("visibilitychange", check);
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
-    if (hero.current) observer.observe(hero.current);
+    const observer = typeof IntersectionObserver === "undefined" ? null
+      : new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    if (hero.current) observer?.observe(hero.current);
     return () => {
       motion.removeEventListener("change", respectMotion);
       document.removeEventListener("visibilitychange", check);
-      observer.disconnect();
+      observer?.disconnect();
     };
   }, []);
 
@@ -93,7 +94,13 @@ export function LivestockHero() {
 
   return (
     <section ref={hero} className="field-hero" aria-label="L-PRES product highlights"
-      aria-roledescription="carousel" data-slide={active + 1} data-story={story.id}>
+      aria-roledescription="carousel" data-slide={active + 1} data-story={story.id}
+      onFocus={event => {
+        // Stop on keyboard entry. A pointer click on Pause must not toggle it back on.
+        if (event.target.matches(":focus-visible") && !event.currentTarget.contains(event.relatedTarget)) {
+          setPaused(true);
+        }
+      }}>
       <div className="field-hero-media" aria-hidden="true">
         {slides.map((slide, i) => (
           <div key={slide.id} className="field-hero-frame" data-active={active === i}
