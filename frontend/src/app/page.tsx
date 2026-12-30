@@ -1,69 +1,103 @@
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BellRing, ClipboardList, Handshake, HeartPulse, MapPin, MessageSquare, Sprout, Users } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BellRing, ClipboardList, HeartPulse, MapPin, MessagesSquare, Plus, Users } from "lucide-react";
+import { LandingHeader } from "@/components/landing/landing-header";
 import { LivestockHero } from "@/components/landing/livestock-hero";
 import { PublicFooter } from "@/components/layout/public-footer";
-import { PublicHeader } from "@/components/layout/public-header";
+import { groups, kindSchema } from "./marketplace/_catalogue";
+import "@/components/landing/landing-page.css";
 
 const capabilities = [
-  { icon: ClipboardList, title: "Manage livestock records", detail: "Register individual animals and groups. Keep feeding, production, breeding, sales and expenses together." },
-  { icon: BellRing, title: "Early Disease Alerts", detail: "Get in-app warnings when authorities confirm an outbreak nearby, with precautions for your livestock. SMS delivery is planned." },
+  { icon: ClipboardList, title: "Keep farm records", detail: "Register animals and groups. Record births, feed, sales and expenses as they happen." },
+  { icon: MapPin, title: "Locate livestock", detail: "Check the last position from a supported tracker or report a missing animal." },
   { icon: HeartPulse, title: "Report animal illness", detail: "Send symptoms you notice in your animals for veterinary review." },
-  { icon: MapPin, title: "Track and protect livestock", detail: "Connect supported devices, check last reported locations and report missing animals." },
-  { icon: Sprout, title: "Exchange feed and manure", detail: "Find agricultural by-products or processed manure and contact the farmer who listed it." },
-  { icon: Handshake, title: "Connect with market partners", detail: "Make eligible livestock available to approved commodity marketing institutions." },
-  { icon: Users, title: "Request extension support", detail: "Ask for help, follow requests and receive guidance from the relevant extension team." },
-  { icon: MessageSquare, title: "Keep conversations in context", detail: "Follow messages, case updates and announcements from the people involved." },
+  { icon: BellRing, title: "Early Disease Alerts", detail: "See in-app warnings when authorities confirm an outbreak nearby. SMS delivery is planned." },
+  { icon: Users, title: "Ask for field support", detail: "Request help from an extension worker and follow up on farm visits." },
+  { icon: MessagesSquare, title: "Stay in touch", detail: "Read messages from your support team and check for updates on open cases." },
 ];
 
 const workspaces = [
-  { title: "Livestock farmers", detail: "Manage animals, farm activity and tracking across species." },
-  { title: "Crop farmers", detail: "List agricultural by-products and find processed manure." },
-  { title: "Market partners", detail: "Find eligible livestock and contact farmers through an approved account." },
-  { title: "Extension workers", detail: "Follow assigned farmers, cases and field activities." },
-  { title: "L-PRES personnel", detail: "Coordinate health, extension, market and security operations within assigned responsibilities." },
+  { title: "Livestock farmers", detail: "Keep a record of each animal or group, track income and expenses, and ask for help with animal health.", href: "/register" },
+  { title: "Crop farmers", detail: "List crop residues for livestock farmers and look for processed manure for your fields.", href: "/register" },
+  { title: "Market partners", detail: "Use your invitation to set up an account. Approved representatives can enquire about eligible livestock on behalf of their organisation.", href: "/invite" },
+  { title: "Extension workers", detail: "Use your invitation to see your assigned farmers, respond to requests and record field visits.", href: "/invite" },
+  { title: "L-PRES personnel", detail: "Accept your invitation to work on health, security, extension or market activities in your assigned areas.", href: "/invite" },
 ];
+
+const categories = { feed: "Animal feed", manure: "Processed manure", livestock: "Livestock" };
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-[#fbfbf8] text-[#20291f]">
+    <div className="landing-page">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-white focus:p-3">Skip to content</a>
-      <div className="field-home-header"><PublicHeader /></div>
-      <main id="main-content">
+      <LandingHeader />
+      <main id="main-content" tabIndex={-1}>
         <LivestockHero />
 
-        <section id="features" aria-labelledby="features-title" className="scroll-mt-24 px-5 py-12 sm:px-8 sm:py-20">
-          <div className="mx-auto max-w-7xl">
-            <p className="text-xs font-bold uppercase tracking-[.13em] text-[#4d644b]">Platform features</p>
-            <h2 id="features-title" className="mt-3 text-4xl leading-tight tracking-tight sm:text-5xl">From daily records to coordinated support</h2>
-            <ul className="mt-7 grid gap-x-9 sm:grid-cols-2 lg:grid-cols-3">
+        <section id="features" className="landing-wrap landing-section" aria-labelledby="features-title">
+          <p className="landing-kicker">Platform features</p>
+          <h2 id="features-title">Everyday tools for your farm.</h2>
+          <div className="landing-features">
+            <div className="landing-photo">
+              <Image fill unoptimized src="/images/hero/field.webp" sizes="(min-width: 960px) 34vw, 100vw"
+                alt="A farmer with a collared cow overlooking a pasture" />
+            </div>
+            <ul>
               {capabilities.map(({ icon: Icon, title, detail }) => (
-                <li key={title} className="grid grid-cols-[2.75rem_1fr] gap-3 py-5 shadow-[0_-1px_0_#e0e6dc]">
-                  <span className="grid size-10 place-items-center rounded-lg bg-[#e8eee3] text-[#244a35]"><Icon size={20} aria-hidden="true" /></span>
-                  <div>
-                    <h3 className="font-sans text-base font-semibold text-[#1c3d28]">{title}</h3>
-                    <p className="mt-1 max-w-md text-sm leading-6 text-[#465747]">{detail}</p>
-                  </div>
+                <li key={title}>
+                  <Icon aria-hidden size={27} strokeWidth={1.55} />
+                  <h3>{title}</h3>
+                  <p>{detail}</p>
                 </li>
               ))}
             </ul>
           </div>
         </section>
 
-        <section id="who-it-is-for" aria-labelledby="workspaces-title" className="scroll-mt-24 bg-[#f0f3ec] px-5 py-12 sm:px-8 sm:py-16">
-          <div className="mx-auto grid max-w-7xl gap-9 lg:grid-cols-[.9fr_1.1fr] lg:gap-16">
+        <section id="marketplace" className="landing-market" aria-labelledby="market-title">
+          <div className="landing-wrap">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[.13em] text-[#4d644b]">Who it’s for</p>
-              <h2 id="workspaces-title" className="mt-3 max-w-[16ch] text-4xl leading-tight tracking-tight sm:text-5xl">The right tools for each role</h2>
-              <Link href="/login" className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#244a35] hover:underline">Sign in to your account <ArrowRight size={16} aria-hidden="true" /></Link>
+              <p className="landing-kicker">Marketplace</p>
+              <h2 id="market-title">From farm to farm.</h2>
+              <p>Browse public listings across Plateau State. Sign in to request an item using an eligible account.</p>
+              <Link className="landing-link" href="/marketplace" prefetch={false}>
+                View all listings <ArrowRight size={18} aria-hidden />
+              </Link>
             </div>
             <ul>
-              {workspaces.map(({ title, detail }) => (
-                <li key={title} className="grid gap-1 py-3 shadow-[0_-1px_0_#d9e2d5] sm:grid-cols-[minmax(0,11rem)_1fr] sm:gap-4">
-                  <h3 className="font-sans text-base font-semibold text-[#1c3d28]">{title}</h3>
-                  <p className="text-sm leading-6 text-[#465747]">{detail}</p>
+              {kindSchema.options.map(kind => (
+                <li key={kind}>
+                  <Link href={"/marketplace?category=" + kind} prefetch={false}>
+                    <Image unoptimized width={96} height={64} src={groups[kind].image} alt="" />
+                    {categories[kind]}
+                    <ArrowUpRight aria-hidden size={23} strokeWidth={1.5} />
+                  </Link>
                 </li>
               ))}
             </ul>
+          </div>
+        </section>
+
+        <section id="who-it-is-for" className="landing-wrap landing-section landing-roles" aria-labelledby="workspaces-title">
+          <div>
+            <p className="landing-kicker">Who it’s for</p>
+            <h2 id="workspaces-title">Find your workspace.</h2>
+            <p>Farmers can register directly. Partners and staff need an invitation from L-PRES.</p>
+            <div className="landing-photo">
+              <Image fill unoptimized src="/images/hero/communication.webp" sizes="(min-width: 800px) 40vw, 100vw"
+                alt="A farmer and an extension worker discussing a farm visit" />
+            </div>
+          </div>
+          <div className="landing-roles-list">
+            {workspaces.map(({ title, detail, href }, index) => (
+              <details key={title} open={index === 0}>
+                <summary>{title}<Plus size={22} strokeWidth={1.6} aria-hidden /></summary>
+                <p>{detail}</p>
+                <Link className="landing-link" href={href}>
+                  {href === "/register" ? "Create a farmer account" : "Accept an invitation"} <ArrowRight size={18} aria-hidden />
+                </Link>
+              </details>
+            ))}
           </div>
         </section>
       </main>
