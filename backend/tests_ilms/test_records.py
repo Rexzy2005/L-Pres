@@ -200,6 +200,13 @@ def test_vaccination_reminder_is_deduplicated_and_still_scoped(db_session, accou
         response = client.get(path)
         assert response.status_code == 200, response.text
         assert response.json()["items"][0]["resource_id"] == str(record.id)
+        record_url = f"/api/v1/ilms/records/{record.id}"
+        assert client.get(record_url).json()["farm_id"] == str(profile.id)
+        app.dependency_overrides[get_actor] = lambda: accounts.recipient
+        assert client.get(record_url).status_code == 404
+        app.dependency_overrides[get_actor] = lambda: accounts.extension
+        assert client.get(record_url).status_code == 404
+        app.dependency_overrides[get_actor] = lambda: owner
         animal.status = "sold"
         db.commit()
         assert client.get(path).json()["items"] == []
