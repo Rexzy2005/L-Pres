@@ -47,7 +47,7 @@ export function FarmSetupForm({ session, activateLivestock = false, onSaved }: {
     {livestock && <fieldset>
       <legend className="mb-1 text-sm font-semibold">Livestock species</legend>
       <p className="mb-2 text-sm text-[#526451]">Select all the species you currently rear.</p>
-      <div className="grid grid-cols-2 gap-2">{choices.map(species => <label key={species.code} className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#b9c6b6] p-2.5 text-sm has-checked:border-[#36724b] has-checked:bg-[#f2f7ee]"><input type="checkbox" name="species" value={species.code} defaultChecked={selected.has(species.code) || selected.has(species.label)} className="accent-[#244b35]" />{species.label}</label>)}</div>
+      <div className="grid grid-cols-2 gap-2">{choices.map(species => <label key={species.code} className="flex cursor-pointer items-center gap-2.5 rounded-lg bg-[#f3f5f0] p-2.5 text-sm has-checked:bg-[#dcebd6]"><input type="checkbox" name="species" value={species.code} defaultChecked={selected.has(species.code) || selected.has(species.label)} className="accent-[#244b35]" />{species.label}</label>)}</div>
     </fieldset>}
     {ilmsLiveEnabled && livestock && <p className="text-sm text-[#526451]">If you have no livestock farm yet, these details will register your first one. To edit a registered farm, select it in Livestock.</p>}
     <p className="text-sm text-[#526451]">Current language: English</p>

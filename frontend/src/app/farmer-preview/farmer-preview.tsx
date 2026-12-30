@@ -86,7 +86,7 @@ export function FarmerPreview({initialRegister}:{initialRegister:boolean}) {
   }
 
   return <div className="min-h-screen bg-[#fbfbf8] text-[#20291f]">
-    <header className="border-b border-[#e1e7dd] bg-white">
+    <header className="bg-white">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 sm:px-6">
         <Link href="/" className="flex items-center gap-2 whitespace-nowrap text-lg font-bold"><Sprout size={21} aria-hidden/> L-PRES</Link>
         <div className="flex items-center gap-3"><span className="rounded-full bg-[#edf3e9] px-3 py-1 text-xs font-semibold">Farmer preview</span>
@@ -168,11 +168,11 @@ export function FarmerPreview({initialRegister}:{initialRegister:boolean}) {
           <Panel title="Your animals">
             {loadingFarm&&<p role="status" className="text-sm">Loading farm…</p>}
             {!loadingFarm&&!animals.length&&<p className="text-sm text-[#526451]">No active animals yet.</p>}
-            <ul className="divide-y divide-[#e1e7dd]">{animals.map(a=><li key={a.id} className="py-2"><p className="font-semibold break-words">{a.name}</p><p className="text-sm text-[#526451]">{speciesName(a.species)} · {a.kind==="group"?`${a.unidentified_count} unidentified`:"Individual"}</p></li>)}</ul>
+            <ul className="space-y-1">{animals.map(a=><li key={a.id} className="py-2"><p className="font-semibold break-words">{a.name}</p><p className="text-sm text-[#526451]">{speciesName(a.species)} · {a.kind==="group"?`${a.unidentified_count} unidentified`:"Individual"}</p></li>)}</ul>
           </Panel>
           <Panel title="Saved farm records">
             {!loadingFarm&&!records.length&&<p className="text-sm text-[#526451]">No records on this page.</p>}
-            <ul className="divide-y divide-[#e1e7dd]">{records.map(r=><li key={r.id} className="py-2">
+            <ul className="space-y-1">{records.map(r=><li key={r.id} className="py-2">
               <p className="font-semibold capitalize">{r.activity.replaceAll("_"," ")}{r.unit? ` · ${r.quantity} ${r.unit}`:""}</p>
               <p className="text-sm text-[#526451]">{r.effective_on}{animals.find(a=>a.id===r.animal_id)?.name?` · ${animals.find(a=>a.id===r.animal_id)?.name}`:""}</p>
               {r.note&&<p className="break-words text-sm">{r.note}</p>}

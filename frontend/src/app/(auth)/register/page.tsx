@@ -29,8 +29,8 @@ export default function RegisterPage() {
       <fieldset>
         <legend className="mb-2 text-sm font-semibold">What do you do?</legend>
         <div className="grid gap-2 sm:grid-cols-2">
-          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#b9c6b6] p-3 has-checked:border-[#36724b] has-checked:bg-[#f2f7ee]"><input className="mt-1 accent-[#244b35]" name="role" type="radio" value="livestock-farmer" required /><span><strong className="block text-sm">I rear livestock</strong><span className="text-sm text-[#526451]">Manage animals and farm records.</span></span></label>
-          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#b9c6b6] p-3 has-checked:border-[#36724b] has-checked:bg-[#f2f7ee]"><input className="mt-1 accent-[#244b35]" name="role" type="radio" value="crop-farmer" required /><span><strong className="block text-sm">I grow crops</strong><span className="text-sm text-[#526451]">Offer crop by-products and find manure.</span></span></label>
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-[#f3f5f0] p-3 has-checked:bg-[#dcebd6]"><input className="mt-1 accent-[#244b35]" name="role" type="radio" value="livestock-farmer" required /><span><strong className="block text-sm">I rear livestock</strong><span className="text-sm text-[#526451]">Manage animals and farm records.</span></span></label>
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-[#f3f5f0] p-3 has-checked:bg-[#dcebd6]"><input className="mt-1 accent-[#244b35]" name="role" type="radio" value="crop-farmer" required /><span><strong className="block text-sm">I grow crops</strong><span className="text-sm text-[#526451]">Offer crop by-products and find manure.</span></span></label>
         </div>
       </fieldset>
       <AuthField label="Full name" name="name" autoComplete="name" required minLength={2} maxLength={100} />
